@@ -735,8 +735,9 @@ async function init() {
   S.events = (await db.all('events')).sort((a, b) => a.t - b.t);
   S.events.forEach(e => S.byId.set(e.id, e));
   (await db.all('ledger')).forEach(({ k, m }) => S.ledger.set(k, m));
-  S.clf.fit(S.events);
   navigator.storage?.persist?.();
+  // Re-predict on load so stored predictions follow classifier fixes.
+  await refit();
   renderAll();
   purgeAudio();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

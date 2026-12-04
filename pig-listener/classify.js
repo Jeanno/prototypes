@@ -32,7 +32,7 @@ export function guess(d) {
 }
 
 export class Classifier {
-  constructor() { this.mu = null; this.sd = null; this.L = []; this.novelD = Infinity; }
+  constructor() { this.mu = null; this.sd = null; this.L = []; this.R = 2; }
 
   fit(events) {
     const src = events.length >= 10 ? events : events.filter(e => e.label);
@@ -47,8 +47,9 @@ export class Classifier {
     let L = events.filter(e => e.label);
     if (L.length > 1500) L = L.slice(-1500);
     this.L = L.map(e => ({ z: this.z(e.vec), type: e.label, id: e.id }));
-    const nn = this.L.map((a, i) => { let m = Infinity; this.L.forEach((b, j) => { if (i !== j) m = Math.min(m, dist(a.z, b.z)); }); return m; }).filter(isFinite).sort((a, b) => a - b);
-    this.novelD = nn.length >= 5 ? Math.max(1.5, 3 * nn[nn.length >> 1]) : Infinity;
+    // A label only reaches sounds about as close as its own examples are to each other; otherwise one label (often "Not a pig") swallows everything.
+    const nn = this.L.map((a, i) => { let m = Infinity; this.L.forEach((b, j) => { if (i !== j && a.type === b.type) m = Math.min(m, dist(a.z, b.z)); }); return m; }).filter(isFinite).sort((a, b) => a - b);
+    this.R = nn.length >= 3 ? Math.min(2.5, Math.max(1, 1.5 * nn[nn.length >> 1])) : 2;
   }
 
   z(vec) { return Float32Array.from(vec, (v, i) => (v - this.mu[i]) / this.sd[i] * WEIGHTS[i]); }
@@ -56,16 +57,17 @@ export class Classifier {
   get trained() { return this.L.length >= 3; }
 
   predict(e) {
-    if (!this.trained) { const [type, conf] = guess(e.d); return { type, conf, guess: true }; }
+    const fallback = () => { const [type, conf] = guess(e.d); return { type, conf, guess: true }; };
+    if (!this.trained) return fallback();
     const z = this.z(e.vec);
-    const near = this.L.map(l => [dist(z, l.z), l.type]).sort((a, b) => a[0] - b[0]).slice(0, Math.min(7, this.L.length));
+    const all = this.L.map(l => [dist(z, l.z), l.type]).sort((a, b) => a[0] - b[0]);
+    const near = all.filter(([d]) => d <= this.R).slice(0, 7);
+    if (!near.length) { const g = fallback(); return g.type === 'unknown' ? { ...g, hint: all[0][1] } : g; }
     const votes = {};
     let tot = 0;
     for (const [d, t] of near) { const w = 1 / (d + 0.05); votes[t] = (votes[t] || 0) + w; tot += w; }
     const [type, w] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
-    const conf = w / tot;
-    if (near[0][0] > this.novelD) return { type: 'unknown', conf: 0, hint: type };
-    return { type, conf };
+    return { type, conf: w / tot };
   }
 }
 
