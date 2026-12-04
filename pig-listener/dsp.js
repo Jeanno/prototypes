@@ -59,8 +59,10 @@ export class Analyzer {
     this.k0 = Math.ceil(150 * FRAME / sr); this.k1 = Math.floor(this.hi * FRAME / sr);
     this.ringLen = Math.ceil(sr * 6); this.ring = new Float32Array(this.ringLen);
     this.written = 0; this.nextAt = FRAME; this.idx = 0;
-    this.floor = null; this.ev = null; this.above = 0; this.recent = []; this.muteUntil = 0;
-    this.hang = Math.round(0.1 * this.fps);
+    this.floor = null; this.ev = null; this.above = 0; this.recent = []; this.muteUntil = 0; this.pending = [];
+    this.hang = Math.round(0.18 * this.fps);
+    this.back = Math.round(0.3 * this.fps);
+    this.pre = Math.round(0.3 * sr); this.post = Math.round(0.3 * sr);
     this.maxFrames = Math.round(4 * this.fps);
     this.minFrames = Math.max(2, Math.round(0.04 * this.fps));
   }
@@ -75,7 +77,11 @@ export class Analyzer {
       off += n; this.written += n;
     }
     while (this.written >= this.nextAt) { this.frame(this.nextAt - FRAME); this.nextAt += HOP; }
+    while (this.pending.length && this.written >= this.pending[0].due) this.finish(this.pending.shift());
   }
+
+  // End of a file: emit sounds still waiting for their trailing padding.
+  flush() { while (this.pending.length) this.finish(this.pending.shift()); }
 
   read(s0, s1) {
     s0 = Math.max(s0, this.written - this.ringLen, 0); s1 = Math.min(s1, this.written);
@@ -113,6 +119,8 @@ export class Analyzer {
     if (!this.ev && !muted) this.floor += (db - this.floor) * (db < this.floor ? 0.1 : 0.001);
     this.floor = Math.max(this.floor, -140);
     const thr = this.floor + this.sens, above = db > thr;
+    // Triggered at thr, but a sound's soft start and fading tail count down to this lower level.
+    const low = this.floor + Math.max(3, this.sens / 2);
 
     if (this.onFrame) {
       applyBank(this.disp, pow, this.dispE);
@@ -120,18 +128,21 @@ export class Analyzer {
       this.onFrame({ db: db - this.floor, thr: this.sens, col: this.dispE, active: !!this.ev, muted });
     }
 
-    this.recent.push(st); if (this.recent.length > 8) this.recent.shift();
+    this.recent.push(st); if (this.recent.length > this.back + 4) this.recent.shift();
     if (muted) { this.idx++; return; }
     if (!this.ev) {
       this.above = above ? this.above + 1 : 0;
       if (this.above >= 2) {
-        this.ev = { start: this.idx - this.above + 1, frames: this.recent.slice(-this.above), last: this.idx, peak: db - this.floor, floor: this.floor };
+        let n = this.above;
+        const max = Math.min(this.recent.length, this.above + this.back);
+        while (n < max && this.recent[this.recent.length - 1 - n].db > low) n++;
+        this.ev = { start: this.idx - n + 1, frames: this.recent.slice(-n), last: this.idx, peak: db - this.floor, floor: this.floor };
         this.above = 0;
       }
     } else {
       const ev = this.ev;
       ev.frames.push(st);
-      if (db > thr - 3) ev.last = this.idx;
+      if (db > low) ev.last = this.idx;
       if (above) ev.peak = Math.max(ev.peak, db - ev.floor);
       if (this.idx - ev.last > this.hang || ev.frames.length >= this.maxFrames) this.close();
     }
@@ -141,12 +152,19 @@ export class Analyzer {
   close() {
     const ev = this.ev; this.ev = null;
     const frames = ev.frames.slice(0, ev.last - ev.start + 1);
+    // A sound that runs to the 4 s cap is most likely steady noise (TV, vacuum): make it the new background.
+    if (frames.length >= this.maxFrames) {
+      const dbs = frames.map(f => f.db).sort((a, b) => a - b);
+      this.floor = Math.max(this.floor, dbs[Math.floor(dbs.length * 0.2)]);
+    }
     if (frames.length < this.minFrames) return;
     const s0 = ev.start * HOP, s1 = ev.last * HOP + FRAME;
-    const core = this.read(s0, s1);
-    const clip = this.read(s0 - Math.round(0.1 * this.sr), s1 + Math.round(0.08 * this.sr));
-    const sum = summarize(frames, this.fps, core, this.sr);
-    this.onEvent?.({ ...sum, loud: ev.peak, clip, sr: this.sr, endSample: s1 });
+    this.pending.push({ frames, s0, s1, peak: ev.peak, due: s1 + this.post });
+  }
+
+  finish({ frames, s0, s1, peak }) {
+    const core = this.read(s0, s1), clip = this.read(s0 - this.pre, s1 + this.post);
+    this.onEvent?.({ ...summarize(frames, this.fps, core, this.sr), loud: peak, clip, sr: this.sr, endSample: s1 });
   }
 }
 

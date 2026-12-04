@@ -349,6 +349,7 @@ async function analyzeFile(file) {
     if (i % (sr * 15) === 0) { $('status').lastElementChild.textContent = `Analyzing ${Math.round(i / n * 100)}%`; await frame(); }
   }
   an.push(new Float32Array(sr));
+  an.flush();
   for (const e of found) await addEvent(e, 'file', t0 + (e.endSample / sr - e.dur) * 1000);
   addMinutes(t0, null, buf.duration / 60); flushLedger();
   renderStatus(); renderFeed(); renderView();
