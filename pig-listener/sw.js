@@ -1,5 +1,5 @@
 // Stale-while-revalidate: instant and offline from cache, refreshed in the background.
-const CACHE = 'wheekwatch-v3';
+const CACHE = 'wheekwatch-v4';
 const CORE = ['./', 'index.html', 'app.js', 'dsp.js', 'classify.js', 'store.js', 'synth.js', 'worklet.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const CACHEABLE = url => url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$|cdn\.jsdelivr\.net$/.test(url.hostname);
 

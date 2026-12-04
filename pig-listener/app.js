@@ -219,7 +219,7 @@ const spec = $('spec'), sctx = spec.getContext('2d');
 sctx.fillStyle = '#0b0a09'; sctx.fillRect(0, 0, spec.width, spec.height);
 const col = sctx.createImageData(1, spec.height);
 let lastMeter = 0;
-function drawColumn({ db: lvl, thr, col: bands, active, muted }) {
+function drawColumn({ db: lvl, thr, col: bands, active, muted, dropout }) {
   if (document.hidden || document.body.classList.contains('dim')) return;
   sctx.drawImage(spec, -1, 0);
   const H = spec.height;
@@ -236,7 +236,7 @@ function drawColumn({ db: lvl, thr, col: bands, active, muted }) {
     const range = 40;
     $('lvl').style.width = `${Math.max(0, Math.min(100, (lvl + 5) / range * 100))}%`;
     $('thr').style.left = `${(thr + 5) / range * 100}%`;
-    $('lvlTxt').textContent = `${lvl >= 0 ? '+' : ''}${lvl.toFixed(0)} dB`;
+    $('lvlTxt').textContent = dropout ? 'no input' : `${lvl >= 0 ? '+' : ''}${lvl.toFixed(0)} dB`;
   }
 }
 

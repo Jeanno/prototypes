@@ -59,7 +59,7 @@ export class Analyzer {
     this.k0 = Math.ceil(150 * FRAME / sr); this.k1 = Math.floor(this.hi * FRAME / sr);
     this.ringLen = Math.ceil(sr * 6); this.ring = new Float32Array(this.ringLen);
     this.written = 0; this.nextAt = FRAME; this.idx = 0;
-    this.floor = null; this.ev = null; this.above = 0; this.recent = []; this.muteUntil = 0; this.pending = [];
+    this.floor = null; this.ev = null; this.above = 0; this.recent = []; this.muteUntil = 0; this.pending = []; this.dropHold = 0;
     this.hang = Math.round(0.18 * this.fps);
     this.back = Math.round(0.3 * this.fps);
     this.pre = Math.round(0.3 * sr); this.post = Math.round(0.3 * sr);
@@ -115,9 +115,16 @@ export class Analyzer {
     const st = { db, c: cb * bin, s: Math.sqrt(sum ? ssum / sum : 0) * bin, f: mean ? Math.exp(lsum / nb) / mean : 1, p: peak * bin, m };
 
     const muted = this.idx < this.muteUntil;
-    if (this.floor === null || !isFinite(this.floor)) this.floor = db;
-    if (!this.ev && !muted) this.floor += (db - this.floor) * (db < this.floor ? 0.1 : 0.001);
-    this.floor = Math.max(this.floor, -140);
+    // Exact or near-zero input is a mic dropout (start-up, iOS interruption), far below any real room. Never learn from it.
+    let dropout = db < -100;
+    // Frames whose window still overlaps the dropout read falsely low too.
+    if (dropout) this.dropHold = FRAME / HOP; else if (this.dropHold > 0) { this.dropHold--; dropout = true; }
+    if (this.floor === null) {
+      if (dropout) { this.onFrame?.({ db: 0, thr: this.sens, col: this.dispE.fill(-99), active: false, muted, dropout }); this.idx++; return; }
+      this.floor = db;
+    }
+    if (!this.ev && !muted && !dropout) this.floor += (db - this.floor) * (db < this.floor ? 0.02 : 0.001);
+    this.floor = Math.max(this.floor, -100);
     const thr = this.floor + this.sens, above = db > thr;
     // Triggered at thr, but a sound's soft start and fading tail count down to this lower level.
     const low = this.floor + Math.max(3, this.sens / 2);
@@ -125,11 +132,11 @@ export class Analyzer {
     if (this.onFrame) {
       applyBank(this.disp, pow, this.dispE);
       for (let i = 0; i < NDISP; i++) this.dispE[i] = 10 * Math.log10(this.dispE[i] + 1e-20) - this.floor;
-      this.onFrame({ db: db - this.floor, thr: this.sens, col: this.dispE, active: !!this.ev, muted });
+      this.onFrame({ db: dropout ? 0 : db - this.floor, thr: this.sens, col: this.dispE, active: !!this.ev, muted, dropout });
     }
 
     this.recent.push(st); if (this.recent.length > this.back + 4) this.recent.shift();
-    if (muted) { this.idx++; return; }
+    if (muted || dropout) { this.idx++; return; }
     if (!this.ev) {
       this.above = above ? this.above + 1 : 0;
       if (this.above >= 2) {
@@ -199,13 +206,17 @@ export const WEIGHTS = FEATURES.map(f => /^[ms]\d/.test(f) ? 0.45 : 1);
 
 export function summarize(frames, fps, core, sr) {
   const n = frames.length, dur = n / fps;
+  // Describe the sound by its loud frames; quiet gaps (between purr pulses, soft tails) are mostly room noise.
+  const top = Math.max(...frames.map(f => f.db));
+  const isLoud = frames.map(f => f.db >= top - 15);
+  const loud = frames.filter((_, i) => isLoud[i]);
   const mm = [], ms = [];
-  for (let i = 1; i < 13; i++) { const v = frames.map(f => f.m[i]); const mu = mean(v); mm.push(mu); ms.push(std(v, mu)); }
-  const cent = frames.map(f => f.c / 1000), spread = mean(frames.map(f => f.s / 1000));
-  const flat = mean(frames.map(f => Math.log10(f.f + 1e-6)));
-  const tonalIdx = frames.map((f, i) => f.f < 0.12 ? i : -1).filter(i => i >= 0);
-  const tonal = tonalIdx.length / n;
-  const use = tonalIdx.length >= 3 ? tonalIdx : frames.map((_, i) => i);
+  for (let i = 1; i < 13; i++) { const v = loud.map(f => f.m[i]); const mu = mean(v); mm.push(mu); ms.push(std(v, mu)); }
+  const cent = loud.map(f => f.c / 1000), spread = mean(loud.map(f => f.s / 1000));
+  const flat = mean(loud.map(f => Math.log10(f.f + 1e-6)));
+  const tonalIdx = frames.map((f, i) => isLoud[i] && f.f < 0.12 ? i : -1).filter(i => i >= 0);
+  const tonal = tonalIdx.length / loud.length;
+  const use = tonalIdx.length >= 3 ? tonalIdx : frames.map((_, i) => i).filter(i => isLoud[i]);
   const pk = use.map(i => frames[i].p / 1000), pkM = mean(pk);
   let slope = 0;
   if (tonalIdx.length >= 3) {
