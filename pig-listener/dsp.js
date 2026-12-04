@@ -165,14 +165,49 @@ export class Analyzer {
       this.floor = Math.max(this.floor, dbs[Math.floor(dbs.length * 0.2)]);
     }
     if (frames.length < this.minFrames) return;
-    const s0 = ev.start * HOP, s1 = ev.last * HOP + FRAME;
-    this.pending.push({ frames, s0, s1, peak: ev.peak, due: s1 + this.post });
+    // Calls in quick succession, or from several pigs, rarely fall back to the background between them: split at clear dips.
+    for (const [a, b] of splitAtDips(frames.map(f => f.db), Math.round(0.08 * this.fps), Math.max(3, Math.round(0.15 * this.fps)))) {
+      const part = frames.slice(a, b + 1);
+      if (part.length < this.minFrames) continue;
+      const s0 = (ev.start + a) * HOP, s1 = (ev.start + b) * HOP + FRAME;
+      this.pending.push({ frames: part, s0, s1, peak: Math.max(...part.map(f => f.db)) - ev.floor, due: s1 + this.post });
+    }
   }
 
   finish({ frames, s0, s1, peak }) {
     const core = this.read(s0, s1), clip = this.read(s0 - this.pre, s1 + this.post);
     this.onEvent?.({ ...summarize(frames, this.fps, core, this.sr), loud: peak, clip, sr: this.sr, endSample: s1 });
   }
+}
+
+// A split needs a dip at least `depth` dB deep and `gap` frames wide, so the pulses of a purr or rumble stay one sound.
+export function splitAtDips(db, minLen, gap, depth = 8) {
+  const n = db.length, sm = db.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 1); j++) { s += db[j]; c++; } return s / c; });
+  const out = [];
+  const rec = (a, b, cutL, cutR) => {
+    let best = -1;
+    if (b - a + 1 >= 2 * minLen) {
+      const lmax = [], rmax = [], cand = [];
+      for (let i = a, m = -Infinity; i <= b; i++) lmax[i] = m = Math.max(m, sm[i]);
+      for (let i = b, m = -Infinity; i >= a; i--) rmax[i] = m = Math.max(m, sm[i]);
+      for (let i = a + minLen; i <= b - minLen; i++) { const d = Math.min(lmax[i], rmax[i]) - sm[i]; if (d >= depth) cand.push([d, i]); }
+      for (const [, i] of cand.sort((x, y) => y[0] - x[0])) {
+        const lim = Math.min(lmax[i], rmax[i]) - depth / 2;
+        let l = i, r = i; while (l > a && sm[l - 1] < lim) l--; while (r < b && sm[r + 1] < lim) r++;
+        if (r - l + 1 >= gap) { best = i; break; }
+      }
+    }
+    if (best < 0) {
+      // Trim the dip's low frames, but only on sides that were cut, so a sound's own fading tail stays.
+      const top = Math.max(...sm.slice(a, b + 1));
+      if (cutL) while (a < b && sm[a] < top - depth) a++;
+      if (cutR) while (b > a && sm[b] < top - depth) b--;
+      out.push([a, b]); return;
+    }
+    rec(a, best - 1, cutL, true); rec(best + 1, b, true, cutR);
+  };
+  rec(0, n - 1, false, false);
+  return out;
 }
 
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
