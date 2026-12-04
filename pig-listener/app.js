@@ -30,9 +30,11 @@ const activeCtx = () => S.ctx && Date.now() < S.ctx.until ? S.ctx.id : null;
 
 // ---------- Audio ----------
 async function start(kind) {
-  if (S.run) await stop();
+  audioSession(kind === 'mic' ? 'play-and-record' : 'playback');
   const ac = new (window.AudioContext || window.webkitAudioContext)();
-  await ac.resume();
+  const resumed = ac.resume();
+  if (S.run) await stop();
+  await resumed;
   let src, stream;
   try {
     if (kind === 'mic') {
@@ -174,12 +176,25 @@ addEventListener('pagehide', flushLedger);
 // ---------- Playback ----------
 let playing = null;
 function stopPlay() { try { playing?.src.stop(); } catch {} playing?.btn?.classList.remove('on'); playing = null; }
+// Must run inside the tap, before any await: iOS only unlocks audio within the user gesture.
+function playbackContext() {
+  if (S.run?.ac.state === 'running') return S.run.ac;
+  audioSession('playback');
+  const ac = S.pac ||= new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume().catch(() => {});
+  return ac;
+}
+
+// 'playback' ignores the iPhone silent switch; Web Audio is muted by it otherwise.
+function audioSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} }
+
 async function play(id, btn) {
   stopPlay();
+  const ac = playbackContext();
   const c = await db.get('clips', id);
   if (!c) { toast("This sound's audio wasn't kept"); return; }
-  const ac = S.run?.ac.state === 'running' ? S.run.ac : (S.pac ||= new (window.AudioContext || window.webkitAudioContext)());
-  await ac.resume();
+  if (ac.state !== 'running') await ac.resume().catch(() => {});
+  if (ac.state !== 'running') { toast('Audio is blocked. Tap play again.'); return; }
   const buf = ac.createBuffer(1, c.pcm.length, c.sr);
   buf.copyToChannel(Float32Array.from(c.pcm, v => v / 32768), 0);
   const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
