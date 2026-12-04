@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pig labeller</title>
+<style>
+:root{--bg:#141210;--s1:#1d1a17;--s2:#27231f;--line:#3a352f;--text:#ece5da;--dim:#a39b8f;--faint:#6f675c;--acc:#ff8f3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,system-ui,Inter,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0} header .stat{color:var(--dim)} header .sp{flex:1}
+.wrap{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 50px)}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}.recs{max-height:220px}}
+.recs{border-right:1px solid var(--line);overflow:auto;max-height:calc(100vh - 50px);position:sticky;top:50px}
+.rec{padding:8px 14px;border-bottom:1px solid #24201c;cursor:pointer}
+.rec:hover{background:var(--s1)} .rec.on{background:var(--s2);box-shadow:inset 3px 0 var(--acc)}
+.rec b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec span{color:var(--faint);font-size:12px}
+.rec .dots{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap} .rec .dots i{width:7px;height:7px;border-radius:50%}
+main{padding:14px 18px;min-width:0}
+h2{font-size:18px;margin:0} .note{color:var(--dim);margin:2px 0 10px}
+.tl{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0d0b09}
+.tl-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.tl-cv{position:sticky;left:0;display:block}
+.ctl{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+button{font:inherit;background:var(--s2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:#5a534a} button.on{background:#4a2e15;border-color:var(--acc)} button.primary{background:var(--acc);color:#1b120a;border-color:var(--acc);font-weight:600}
+.time{font-variant-numeric:tabular-nums;color:var(--dim);min-width:120px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
+.panel h3{margin:0 0 6px;font-size:15px}
+.types{display:flex;gap:6px;flex-wrap:wrap}
+.types button{border-color:color-mix(in srgb,var(--c) 60%,var(--line))} .types button i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.types button.on{background:color-mix(in srgb,var(--c) 30%,var(--s2))}
+kbd{background:#332e29;border-radius:3px;padding:0 4px;font-size:11px;color:var(--dim)}
+.help{color:var(--faint);font-size:12.5px;margin-top:8px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:12px;margin-top:8px} .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.big{font-size:20px;font-weight:600;margin:2px 0 4px}
+.saved{font-size:12px;color:var(--faint)}
+.only{display:flex;gap:5px;align-items:center;color:var(--dim);font-size:12px}
+.only button{padding:2px 8px;font-size:12px;opacity:.45} .only button.on{opacity:1;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,var(--s2))}
+</style></head><body>
+<header><h1>Pig labeller</h1><span class="stat" id="stat"></span><span class="sp"></span><span class="saved" id="saved"></span><span class="only" id="only"></span><button id="btnSeeds">Find seeds</button><button id="btnSuggest" class="primary">Suggest similar</button></header>
+<div class="wrap">
+  <div class="recs" id="recs"></div>
+  <main>
+    <h2 id="title">Loading…</h2><p class="note" id="sub"></p>
+    <div class="tl" id="tl"></div>
+    <div class="ctl">
+      <button id="prev" title="Previous moment (←)">◀ moment</button>
+      <button id="play" title="Play / pause (Space)">▶ Play</button>
+      <button id="next" title="Next moment (→)">moment ▶</button>
+      <span class="time" id="time"></span>
+      <button id="zout" title="Zoom out (−)">−</button><button id="zin" title="Zoom in (+)">+</button>
+    </div>
+    <div id="panel"></div>
+    <div class="legend" id="legend"></div>
+    <p class="help">Click the timeline to play from there. Drag over a call to select it, then pick the label (or press its number). Scroll sideways with the trackpad or the scrollbar. Tap a label in the bottom strip to change or remove it. Orange ticks on top are where the detector heard something. Label only what you're sure of; mixed or unclear bits can stay unlabelled.</p>
+  </main>
+</div>
+<script type="module">
+import { Timeline } from './lib/timeline.js';
+import { TYPE, LABELABLE } from './lib/classify.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = ms => { const s = Math.max(0, ms / 1000); return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
+const LUT = (() => {
+  const stops = [[0, [11, 10, 9]], [0.22, [48, 12, 92]], [0.45, [150, 38, 110]], [0.68, [240, 100, 60]], [0.86, [252, 190, 70]], [1, [252, 250, 200]]];
+  return Array.from({ length: 256 }, (_, i) => {
+    const v = i / 255, j = stops.findIndex(s => s[0] >= v), [a, ca] = stops[Math.max(0, j - 1)], [b, cb] = stops[j];
+    const f = b > a ? (v - a) / (b - a) : 0;
+    return ca.map((c, k) => Math.round(c + (cb[k] - c) * f));
+  });
+})();
+const KEYS = LABELABLE.map(t => t.id);
+
+const S = { off: new Set(JSON.parse(localStorage.getItem('suggestOff') || '[]')), recs: [], data: new Map(), cur: null, labels: [], rejects: [], sel: null, picked: null, sugg: null };
+const ac = new AudioContext();
+const bufs = new Map();
+let player = null;
+
+const tl = new Timeline($('tl'), {
+  lut: LUT, fmt: ms => mmss(ms).replace(/\.\d$/, ''), specH: 240, pps: 80,
+  onSeek: t => { S.sel = null; S.picked = null; playFrom(t - 300); renderPanel(); },
+  onSelect: (a, b) => { S.sel = [a, b]; S.picked = null; renderPanel(); playFrom(a, b); },
+  onLabel: l => { S.picked = S.labels.find(x => x.id === l.id); S.sel = [l.t0, l.t1]; tl.setSel(S.sel); renderPanel(); playFrom(l.t0, l.t1); },
+});
+
+// ---------- Data ----------
+async function init() {
+  S.recs = await (await fetch('data/recordings.json')).json();
+  await Promise.all(S.recs.map(async r => { const d = await (await fetch(`data/${r.id}.json`)).json(); d.stripMap = new Map(Object.entries(d.strips).map(([ci, b64]) => [+ci, Uint8Array.from(atob(b64), c => c.charCodeAt(0))])); S.data.set(r.id, d); }));
+  S.recs = S.recs.filter(r => S.data.get(r.id).dur > 0);
+  try { const j = await (await fetch('labels.json')).json(); S.labels = j.labels || []; S.rejects = j.rejects || []; } catch {}
+  // Older saves kept rejects by detector moment id.
+  if (!Array.isArray(S.rejects)) {
+    const ms = new Map([...S.data.values()].flatMap(d => d.markers.map(m => [m.id, m])));
+    S.rejects = Object.entries(S.rejects).flatMap(([id, ts]) => { const m = ms.get(id); return m ? ts.map(type => ({ rec: m.rec, t0: m.t, t1: Math.round(m.t + m.dur * 1000), type })) : []; });
+  }
+  open(S.recs.find(r => S.labels.some(l => l.rec === r.id))?.id || S.recs[0].id);
+}
+
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  $('saved').textContent = 'Saving…';
+  saveT = setTimeout(async () => {
+    try {
+      const r = await fetch('save', { method: 'POST', body: JSON.stringify({ app: 'pig-labeller', v: 1, saved: new Date().toISOString(), labels: S.labels, rejects: S.rejects }, null, 1) });
+      $('saved').textContent = r.ok ? `Saved ${new Date().toLocaleTimeString()}` : 'Save failed!';
+    } catch { $('saved').textContent = 'Save failed: is the server running?'; }
+  }, 300);
+}
+
+const labelAt = (rec, t) => S.labels.find(l => l.rec === rec && t >= l.t0 && t <= l.t1);
+const mid = m => m.t + m.dur * 500;
+
+// ---------- Views ----------
+function renderRecs() {
+  $('recs').innerHTML = S.recs.map(r => {
+    const ls = S.labels.filter(l => l.rec === r.id), d = S.data.get(r.id);
+    return `<div class="rec${S.cur === r.id ? ' on' : ''}" data-r="${r.id}"><b>${esc(r.title)}</b><span>${mmss(d.dur).replace(/\.\d$/, '')} · ${d.markers.length} moments${ls.length ? ` · ${ls.length} labels` : ''}</span>
+      ${ls.length ? `<div class="dots">${ls.slice(0, 40).map(l => `<i style="background:${TYPE[l.type].color}"></i>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const by = {}; S.labels.forEach(l => by[l.type] = (by[l.type] || 0) + 1);
+  const types = LABELABLE.filter(t => by[t.id]);
+  $('only').innerHTML = types.length ? 'Suggest:' + types.map(t => `<button data-only="${t.id}" style="--c:${t.color}" class="${S.off.has(t.id) ? '' : 'on'}" title="Include ${esc(t.name)} in suggestions">${esc(t.name)} ${by[t.id]}</button>`).join('') : '';
+  $('stat').textContent = `${S.labels.length} labels in ${new Set(S.labels.map(l => l.rec)).size} recordings`;
+  $('legend').innerHTML = LABELABLE.map(t => `<span><i style="background:${t.color}"></i>${esc(t.name)} ${by[t.id] || 0}</span>`).join('') + '<span><i style="background:#e8e2d8;opacity:.5"></i>unlabelled moment</span>';
+}
+$('recs').addEventListener('click', e => { const r = e.target.closest('[data-r]')?.dataset.r; if (r) { S.sugg = null; open(r); } });
+
+function tlData() {
+  const d = S.data.get(S.cur);
+  return {
+    id: S.cur, t0: 0, t1: d.dur, strips: d.stripMap, spec: d.spec,
+    markers: d.markers.map(m => { const l = labelAt(S.cur, mid(m)); return { t: m.t, dur: m.dur, color: l ? TYPE[l.type].color : '#e8e2d8', unsure: !l }; }),
+    labels: S.labels.filter(l => l.rec === S.cur).map(l => ({ ...l, color: TYPE[l.type].color, name: TYPE[l.type].name })),
+  };
+}
+function open(id, at) {
+  stopPlay();
+  S.cur = id; S.sel = null; S.picked = null;
+  const r = S.recs.find(x => x.id === id);
+  $('title').textContent = r.title;
+  $('sub').innerHTML = `${esc(r.note || '')} · by ${esc(r.user)} (${esc(r.lic)}) · <a href="https://freesound.org/s/${r.id}/" target="_blank" style="color:var(--dim)">Freesound</a>`;
+  tl.setData(tlData()); tl.setSel(null); tl.setHead(null);
+  tl.scrollTo(at ?? 0, at == null ? false : 0.35);
+  renderRecs(); renderPanel(); renderTime(at ?? 0);
+  ensureSpec(id);
+}
+function refresh() { tl.setData(tlData(), true); tl.setSel(S.sel); renderRecs(); }
+
+function typeButtons(sel) { return `<div class="types">${LABELABLE.map((t, i) => `<button data-type="${t.id}" style="--c:${t.color}" class="${sel === t.id ? 'on' : ''}"><i></i>${i < 9 ? `<kbd>${i + 1}</kbd> ` : ''}${esc(t.name)}</button>`).join('')}</div>`; }
+
+function renderPanel() {
+  const p = $('panel');
+  if (S.busy) {
+    const [i, n] = S.busy;
+    p.innerHTML = `<div class="panel"><h3>Matching your labels against every recording…</h3><div class="note">${n ? `${i} of ${n} new examples` : 'Loading'}</div></div>`;
+    return;
+  }
+  if (S.seedPick) {
+    const by = {}; S.labels.forEach(l => by[l.type] = (by[l.type] || 0) + 1);
+    p.innerHTML = `<div class="panel"><h3>Find seeds</h3><div class="note">Pick a type to hunt for. I'll play likely candidates; say yes to the real ones. Two or three each is enough to start Suggest on it.</div>
+      <div class="types">${LABELABLE.filter(t => t.id !== 'wheek').map(t => `<button data-hunt="${t.id}" style="--c:${t.color}"><i></i>${esc(t.name)} <span class="note">${by[t.id] || 0}</span></button>`).join('')}<button data-hunt="new" style="--c:#e8e2d8"><i></i>Anything new</button></div>
+      <div class="ctl"><button id="hClose">Close</button></div></div>`;
+    p.querySelectorAll('[data-hunt]').forEach(b => b.onclick = () => hunt(b.dataset.hunt));
+    p.querySelector('#hClose').onclick = () => { S.seedPick = false; renderPanel(); };
+    return;
+  }
+  if (S.seed) {
+    const z = S.seed, c = seedCur(), ty = TYPE[z.type];
+    p.innerHTML = `<div class="panel"><h3>Seed hunt: ${z.type === 'new' ? 'anything new' : esc(ty.name)} · ${z.i + 1} of ${z.list.length}</h3>
+      <div class="big">${z.type === 'new' ? 'What is this?' : `Is this a <span style="color:${ty.color}">${esc(ty.name)}</span>?`}</div>
+      <div class="note">${esc(c.why.join(' · ') || 'best remaining guess')}</div>
+      <div class="ctl">${z.type === 'new' ? '' : `<button class="primary" id="sdYes"><kbd>Y</kbd> Yes, ${esc(ty.name)}</button>`}<button id="sdReplay">Replay <kbd>R</kbd></button><button id="sdNo"><kbd>N</kbd> ${z.type === 'new' ? 'Skip' : 'No / not sure'}</button><button id="sdStop">Stop</button></div>
+      <div class="help" style="margin:4px 0 6px">${z.type === 'new' ? 'Label it:' : "Or it's something else:"}</div>${typeButtons(null)}</div>`;
+    p.querySelector('#sdYes')?.addEventListener('click', () => seedAnswer(z.type));
+    p.querySelector('#sdNo').onclick = () => seedAnswer(null);
+    p.querySelector('#sdReplay').onclick = playSeed;
+    p.querySelector('#sdStop').onclick = () => { S.seed = null; renderPanel(); };
+    p.querySelectorAll('[data-type]').forEach(b => b.onclick = () => seedAnswer(b.dataset.type));
+    return;
+  }
+  if (S.sugg) {
+    const s = S.sugg, ty = TYPE[s.type], title = id => esc(S.recs.find(r => r.id === id).title);
+    p.innerHTML = `<div class="panel"><h3>Suggestion · ${s.list.length}${s.list.length >= 300 ? '+' : ''} to go</h3>
+      <div class="big">Also a <span style="color:${ty.color}">${esc(ty.name)}</span>?</div>
+      <div class="note">${Math.round(s.score * 100)}% match with your ${esc(ty.name)} in “${title(s.from.rec)}” at ${mmss(s.from.t0)} <button id="sgEx">▶ Hear yours <kbd>E</kbd></button></div>
+      <div class="ctl"><button class="primary" id="sgYes"><kbd>Y</kbd> Yes, ${esc(ty.name)}</button><button id="sgReplay">Replay <kbd>R</kbd></button><button id="sgSkip"><kbd>N</kbd> No / not sure</button><button id="sgStop">Stop suggesting</button></div>
+      <div class="help" style="margin:4px 0 6px">Or it's something else:</div>${typeButtons(null)}</div>`;
+    p.querySelector('#sgYes').onclick = () => answer(s.type);
+    p.querySelector('#sgSkip').onclick = () => answer(null);
+    p.querySelector('#sgReplay').onclick = () => playSugg();
+    p.querySelector('#sgEx').onclick = () => playExample();
+    p.querySelector('#sgStop').onclick = () => { runId++; S.sugg = null; renderPanel(); };
+    p.querySelectorAll('[data-type]').forEach(b => b.onclick = () => answer(b.dataset.type, true));
+    return;
+  }
+  if (!S.sel) { p.innerHTML = ''; return; }
+  const [a, b] = S.sel, l = S.picked;
+  p.innerHTML = `<div class="panel"><h3>${l ? `Label: ${esc(TYPE[l.type].name)}` : 'Label this stretch'} <span class="note" style="font-weight:400">${mmss(a)} – ${mmss(b)} (${((b - a) / 1000).toFixed(1)} s)</span></h3>
+    ${typeButtons(l?.type)}
+    <div class="ctl"><button id="pPlay">▶ Play it</button>${l ? '<button id="pDel">Remove label <kbd>⌫</kbd></button>' : ''}<button id="pClose">Cancel <kbd>Esc</kbd></button></div></div>`;
+  p.querySelectorAll('[data-type]').forEach(bt => bt.onclick = () => applyLabel(bt.dataset.type));
+  p.querySelector('#pPlay').onclick = () => playFrom(a, b);
+  p.querySelector('#pDel')?.addEventListener('click', removePicked);
+  p.querySelector('#pClose').onclick = clearSel;
+}
+function clearSel() { S.sel = null; S.picked = null; tl.setSel(null); renderPanel(); }
+
+function applyLabel(type) {
+  if (!S.sel) return;
+  if (S.picked) S.picked.type = type;
+  else S.labels.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), rec: S.cur, t0: Math.round(S.sel[0]), t1: Math.round(S.sel[1]), type });
+  save(); clearSel(); refresh();
+}
+function removePicked() { if (!S.picked) return; S.labels = S.labels.filter(l => l !== S.picked); save(); clearSel(); refresh(); }
+
+// ---------- Suggestions ----------
+// Matching runs in a worker: each labelled call is slid across every recording (matcher.js).
+const worker = new Worker('match-worker.js', { type: 'module' });
+let runId = 0;
+worker.onmessage = ({ data }) => {
+  if (data.progress) { S.busy = data.progress; renderPanel(); return; }
+  if (data.near) { nearWait.get(data.id)?.(data.near); nearWait.delete(data.id); return; }
+  if (data.id !== runId) return;
+  S.busy = null;
+  if (!data.list.length) { S.sugg = null; renderPanel(); alert('Nothing close enough to your labels yet. Label a few more, or different examples.'); return; }
+  S.sugg = { list: data.list, ...data.list[0] };
+  showSugg();
+};
+function startWorker() { if (!S.workerReady) { worker.postMessage({ init: S.recs.map(r => r.id) }); S.workerReady = true; } }
+function suggest() {
+  if (!S.labels.length) { alert('Label a few sounds first.'); return; }
+  startWorker();
+  S.busy = [0, 0]; S.sugg = null; S.seed = null; S.seedPick = false; renderPanel();
+  const only = [...new Set(S.labels.map(l => l.type))].filter(t => !S.off.has(t));
+  if (!only.length) { alert('Turn on at least one type to suggest.'); S.busy = null; renderPanel(); return; }
+  worker.postMessage({ run: { id: ++runId, labels: S.labels.map(({ rec, t0, t1, type }) => ({ rec, t0, t1, type })), rejects: S.rejects, only } });
+}
+function showSugg() {
+  const s = S.sugg;
+  if (S.cur !== s.rec) open(s.rec, s.t); else tl.scrollTo(s.t, 0.35);
+  S.sel = [s.t, s.t + s.dur]; S.picked = null; tl.setSel(S.sel);
+  renderPanel(); playSugg();
+}
+function playSugg() { const s = S.sugg; playFrom(s.t - 1500, s.t + s.dur + 1500); }
+function playExample() { const f = S.sugg.from; playFrom(f.t0, f.t1, f.rec); }
+function answer(type, other) {
+  const s = S.sugg;
+  if (type) S.labels.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), rec: s.rec, t0: Math.round(s.t - 40), t1: Math.round(s.t + s.dur + 40), type, via: other ? 'corrected' : 'suggested' });
+  else S.rejects.push({ rec: s.rec, t0: s.t, t1: s.t + s.dur, type: s.type });
+  save(); S.sel = null; tl.setSel(null); refresh();
+  // Re-rank with what was just learned; only the new example needs matching.
+  suggest();
+}
+$('btnSuggest').onclick = suggest;
+
+// ---------- Seed hunt ----------
+// For types with few or no labels: likely candidates from the old detector's rule of thumb, the uploader's notes, and how unlike your labels they sound.
+const nearWait = new Map();
+const ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+const HUNT = {
+  purr: { why: 'low and pulsing', note: /purr/i, rule: d => ramp(d.pulseStr, .15, .4) * ramp(-d.cent, -2.5, -1.2) * ramp(d.dur, .25, .6) },
+  rumble: { why: 'low, pulsing and long', note: /purr|rumbl/i, rule: d => ramp(d.pulseStr, .15, .4) * ramp(-d.cent, -2, -.8) * ramp(d.dur, .8, 1.8) },
+  chatter: { why: 'fast clicks', note: /angry|object|pok|chitter/i, rule: d => ramp(d.pulseStr, .2, .45) * ramp(d.pulseRate, 8, 15) * (1 - ramp(d.tonal, .25, .5)) },
+  squeal: { why: 'high, loud and tonal', note: /squeal|scream|angry/i, rule: (d, m) => ramp(d.tonal, .25, .5) * ramp(d.peak, 1.8, 3) * ramp(m.loud, 50, 65) },
+  chirp: { why: 'short, high and tonal', note: /chirp|chitter|cute/i, rule: d => ramp(d.tonal, .35, .6) * ramp(d.peak, 1.5, 2.5) * (1 - ramp(d.dur, .25, .5)) },
+  whine: { why: 'tonal, lower and drawn out', note: /object|pok|angry/i, rule: d => ramp(d.tonal, .3, .5) * (1 - ramp(d.peak, 1.2, 2.2)) * ramp(d.dur, .3, .8) },
+  chut: { why: 'short and soft', note: /explor|cute/i, rule: d => (1 - ramp(d.dur, .1, .25)) * (1 - ramp(d.tonal, .3, .5)) },
+  wheek: { why: 'tonal whistle', note: /hungry|food|beg|supper|shout|squeak/i, rule: d => ramp(d.tonal, .3, .5) * ramp(d.peak, .8, 1.5) },
+  notpig: { why: 'noisy, not tonal', note: /eat|chew|straw|stove|plane|cage|grass|cucumber/i, rule: d => (1 - ramp(d.tonal, .15, .35)) * (1 - ramp(d.pulseStr, .2, .4)) },
+  new: { why: '', note: /$^/, rule: () => 0 },
+};
+function seedPicker() { S.sugg = null; S.seed = null; S.seedPick = true; runId++; renderPanel(); }
+$('btnSeeds').onclick = seedPicker;
+async function hunt(type) {
+  startWorker();
+  S.seedPick = false; S.busy = [0, 0]; renderPanel();
+  const h = HUNT[type], recBy = Object.fromEntries(S.recs.map(r => [r.id, r]));
+  const covered = m => S.labels.some(l => l.rec === m.rec && mid(m) >= l.t0 && mid(m) <= l.t1) || S.rejects.some(j => j.type === type && j.rec === m.rec && mid(m) >= j.t0 && mid(m) <= j.t1);
+  const ms = [...S.data.values()].flatMap(d => d.markers).filter(m => m.dur >= 0.05 && !covered(m));
+  const id = ++runId;
+  const near = S.labels.length ? await new Promise(res => { nearWait.set(id, res); worker.postMessage({ near: { id, labels: S.labels.map(({ rec, t0, t1, type }) => ({ rec, t0, t1, type })), items: ms.map(m => ({ rec: m.rec, t: m.t, dur: m.dur * 1000 })) } }); }) : ms.map(() => [0, null]);
+  if (id !== runId) return;
+  const scored = ms.map((m, i) => {
+    const r = recBy[m.rec], rule = h.rule(m.d, m), noted = h.note.test(`${r.title} ${r.note}`), [sim, simType] = near[i];
+    // Sounding like a labelled type counts against it, unless it's the type being hunted.
+    const like = simType === type ? sim : -sim;
+    const score = type === 'new' ? (1 - sim) + ramp(m.loud, 45, 65) * 0.3 : rule + (noted ? 0.6 : 0) + like * 0.6 + ramp(m.loud, 45, 65) * 0.2;
+    const why = [rule > 0.3 && h.why, noted && `recording notes: “${r.note || r.title}”`, sim > 0.5 && simType && `${Math.round(sim * 100)}% like your ${TYPE[simType].name}`, sim < 0.4 && S.labels.length && 'unlike anything labelled'].filter(Boolean);
+    return { rec: m.rec, t: m.t, dur: m.dur * 1000, score, why };
+  }).sort((a, b) => b.score - a.score).slice(0, 120);
+  // Spread across recordings: take each recording's best in turn.
+  const byRec = new Map(); scored.forEach(c => { if (!byRec.has(c.rec)) byRec.set(c.rec, []); byRec.get(c.rec).push(c); });
+  const list = []; for (let k = 0; list.length < scored.length; k++) for (const cs of byRec.values()) if (cs[k]) list.push(cs[k]);
+  S.busy = null;
+  if (!list.length) { renderPanel(); alert('No candidates left for that type.'); return; }
+  S.seed = { type, list, i: 0 };
+  showSeed();
+}
+function seedCur() { return S.seed.list[S.seed.i]; }
+function showSeed() {
+  const c = seedCur();
+  if (!c) { S.seed = null; renderPanel(); return; }
+  if (S.cur !== c.rec) open(c.rec, c.t); else tl.scrollTo(c.t, 0.35);
+  S.sel = [c.t, c.t + c.dur]; S.picked = null; tl.setSel(S.sel);
+  renderPanel(); playSeed();
+}
+function playSeed() { const c = seedCur(); playFrom(c.t - 1000, c.t + c.dur + 1000); }
+function seedAnswer(type) {
+  const c = seedCur(), hunted = S.seed.type;
+  if (type) S.labels.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), rec: c.rec, t0: Math.round(c.t - 40), t1: Math.round(c.t + c.dur + 40), type, via: 'seed' });
+  else if (hunted !== 'new') S.rejects.push({ rec: c.rec, t0: c.t, t1: c.t + c.dur, type: hunted });
+  save(); S.sel = null; tl.setSel(null); refresh();
+  const L = S.labels.at(-1);
+  do S.seed.i++; while (type && seedCur() && seedCur().rec === L.rec && seedCur().t < L.t1 && seedCur().t + seedCur().dur > L.t0);
+  showSeed();
+}
+$('only').addEventListener('click', e => {
+  const t = e.target.closest('[data-only]')?.dataset.only; if (!t) return;
+  S.off.has(t) ? S.off.delete(t) : S.off.add(t);
+  localStorage.setItem('suggestOff', JSON.stringify([...S.off]));
+  renderRecs();
+  if (S.sugg || S.busy) suggest();
+});
+
+// ---------- Spectrogram ----------
+// 1024-point FFT every 5 ms, 200 rows log-spaced from 100 Hz to 16 kHz.
+const FFT = 1024, ROWS = 200, F0 = 100, F1 = 16000, TILE = 4096;
+async function ensureSpec(id) {
+  const d = S.data.get(id);
+  if (d.spec || d.specBusy) return;
+  d.specBusy = true;
+  const buf = await buffer(id);
+  d.spec = await spectro(buf);
+  if (S.cur === id) tl.setData(tlData(), true);
+}
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+async function spectro(buf) {
+  const x = buf.getChannelData(0), sr = buf.sampleRate, hop = Math.round(sr * 0.005), f1 = Math.min(F1, sr / 2);
+  const cols = Math.max(1, Math.floor((x.length - FFT) / hop) + 1);
+  const win = Float32Array.from({ length: FFT }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / FFT));
+  // Each row spans a log-spaced frequency range; narrow low rows read the nearest bin.
+  const lo = new Int32Array(ROWS), hi = new Int32Array(ROWS);
+  for (let r = 0; r < ROWS; r++) {
+    const a = F0 * (f1 / F0) ** (r / ROWS) / sr * FFT, b = F0 * (f1 / F0) ** ((r + 1) / ROWS) / sr * FFT;
+    lo[r] = Math.round(a); hi[r] = Math.max(lo[r] + 1, Math.round(b));
+  }
+  const db = new Float32Array(cols * ROWS), re = new Float32Array(FFT), im = new Float32Array(FFT);
+  for (let c = 0; c < cols; c++) {
+    const o = c * hop;
+    for (let i = 0; i < FFT; i++) { re[i] = (x[o + i] || 0) * win[i]; im[i] = 0; }
+    fft(re, im);
+    for (let r = 0; r < ROWS; r++) { let m = 0; for (let k = lo[r]; k < hi[r]; k++) { const p = re[k] * re[k] + im[k] * im[k]; if (p > m) m = p; } db[c * ROWS + r] = 10 * Math.log10(m + 1e-12); }
+    if (c % 3000 === 2999) await new Promise(r => setTimeout(r));
+  }
+  // Contrast per recording: top at the 99.8th percentile, 60 dB of range below it.
+  const sample = []; for (let i = 0; i < db.length; i += 7) sample.push(db[i]);
+  sample.sort((a, b) => a - b);
+  const top = sample[Math.floor(sample.length * 0.998)], bot = top - 60;
+  const tiles = [];
+  for (let c0 = 0; c0 < cols; c0 += TILE) {
+    const w = Math.min(TILE, cols - c0), cv = document.createElement('canvas'); cv.width = w; cv.height = ROWS;
+    const img = new ImageData(w, ROWS);
+    for (let c = 0; c < w; c++) for (let r = 0; r < ROWS; r++) {
+      const v = Math.max(0, Math.min(255, (db[(c0 + c) * ROWS + r] - bot) / (top - bot) * 255 | 0)), col = LUT[v], o = ((ROWS - 1 - r) * w + c) * 4;
+      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+    cv.getContext('2d').putImageData(img, 0, 0);
+    tiles.push({ cv, c0 });
+  }
+  const ticks = [[500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k']].map(([f, t]) => [Math.log(f / F0) / Math.log(f1 / F0), t]);
+  return { ms: hop / sr * 1000, tiles, ticks };
+}
+
+// ---------- Playback ----------
+async function buffer(id) {
+  if (!bufs.has(id)) bufs.set(id, fetch(`raw/${id}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)));
+  return bufs.get(id);
+}
+function stopPlay() { if (player) { try { player.src.stop(); } catch {} player = null; } $('play').textContent = '▶ Play'; }
+async function playFrom(t, until, rec = S.cur) {
+  stopPlay();
+  ac.resume();
+  const id = rec, tok = {}; player = { tok };
+  const buf = await buffer(id);
+  if (player?.tok !== tok) return;
+  t = Math.max(0, t);
+  const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+  const dur = until ? Math.max(0.05, (until - t) / 1000) : undefined;
+  src.start(0, t / 1000, dur);
+  player = { tok, src, t, at: ac.currentTime, rec: id };
+  src.onended = () => { if (player?.src === src) { player = null; $('play').textContent = '▶ Play'; tl.setHead(null); } };
+  $('play').textContent = '❚❚ Pause';
+  tick();
+}
+function headT() { return player?.src ? player.t + (ac.currentTime - player.at) * 1000 : null; }
+function tick() {
+  const h = headT(); if (h === null) return;
+  if (player.rec === S.cur) { tl.setHead(h); tl.follow(h); renderTime(h); }
+  requestAnimationFrame(tick);
+}
+let lastHead = 0;
+function renderTime(t) { lastHead = t; $('time').textContent = `${mmss(t)} / ${mmss(S.data.get(S.cur).dur)}`; }
+$('play').onclick = () => player ? (lastHead = headT() ?? lastHead, stopPlay()) : playFrom(lastHead);
+function jump(dir) {
+  const ms = S.data.get(S.cur).markers, h = headT() ?? lastHead;
+  const m = dir > 0 ? ms.find(m => m.t > h + 400) : [...ms].reverse().find(m => m.t < h - 1600);
+  if (!m) return;
+  tl.scrollTo(m.t, 0.35); playFrom(m.t - 1200);
+}
+$('prev').onclick = () => jump(-1); $('next').onclick = () => jump(1);
+tl.setSelecting(true);
+$('zin').onclick = () => tl.zoom(1); $('zout').onclick = () => tl.zoom(-1);
+
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea')) return;
+  const k = e.key;
+  if (k === ' ') { e.preventDefault(); $('play').click(); }
+  else if (k === 'ArrowRight') jump(1); else if (k === 'ArrowLeft') jump(-1);
+  else if (k === '+' || k === '=') tl.zoom(1); else if (k === '-') tl.zoom(-1);
+  else if (k === 'Escape') { runId++; S.busy = null; S.sugg = null; S.seed = null; S.seedPick = false; clearSel(); }
+  else if (S.seed && k === 'y' && S.seed.type !== 'new') seedAnswer(S.seed.type);
+  else if (S.seed && k === 'n') seedAnswer(null);
+  else if (S.seed && k === 'r') playSeed();
+  else if (S.seed && /^[1-9]$/.test(k) && KEYS[+k - 1]) seedAnswer(KEYS[+k - 1]);
+  else if (S.sugg && k === 'y') answer(S.sugg.type);
+  else if (S.sugg && k === 'n') answer(null);
+  else if (S.sugg && k === 'r') playSugg();
+  else if (S.sugg && k === 'e') playExample();
+  else if (/^[1-9]$/.test(k) && KEYS[+k - 1]) { if (S.sugg) answer(KEYS[+k - 1], true); else applyLabel(KEYS[+k - 1]); }
+  else if ((k === 'Backspace' || k === 'Delete') && S.picked) removePicked();
+});
+
+init();
+</script></body></html>
