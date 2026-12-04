@@ -1,0 +1,16 @@
+{
+  "name": "Wheekwatch",
+  "short_name": "Wheekwatch",
+  "description": "Listens to your guinea pigs, captions their calls live and learns what they mean.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#110f0c",
+  "theme_color": "#110f0c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

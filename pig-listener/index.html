@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wheekwatch</title>
+<meta name="description" content="Listens to your guinea pigs, captions their calls live and learns what they mean.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#110f0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#110f0c; --s1:#1a1713; --s2:#241f1a; --s3:#2e2821;
+  --line:rgba(255,236,210,.08); --line2:rgba(255,236,210,.16);
+  --text:#f4ede3; --muted:#a89e90; --faint:#6f675c;
+  --acc:#ff8f3c; --acc-soft:rgba(255,143,60,.14);
+  --r:16px;
+  --serif:"Instrument Serif",ui-serif,Georgia,serif;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100dvh;padding-bottom:calc(72px + var(--safe-b))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+
+/* Header */
+header{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 70%,transparent);padding-top:env(safe-area-inset-top,0px)}
+header .wrap{display:flex;align-items:center;gap:10px;height:58px}
+.brand{font:400 27px/1 var(--serif);letter-spacing:.2px;margin:0;flex:1}
+.brand em{color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:var(--s2);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.pill.on{color:var(--text)} .pill.on i{background:#5ee08a;box-shadow:0 0 0 0 rgba(94,224,138,.6);animation:pulse 1.8s infinite}
+.pill.demo i{background:var(--acc)}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(94,224,138,0)}100%{box-shadow:0 0 0 0 rgba(94,224,138,0)}}
+.iconbtn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--muted);background:var(--s1);border:1px solid var(--line)}
+.iconbtn:active{background:var(--s2)}
+
+.view{display:none;padding-bottom:24px}
+.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+h2{font:400 26px/1.1 var(--serif);margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:13px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r)}
+
+/* Live caption */
+.caption{position:relative;overflow:hidden;padding:20px 20px 18px;margin-top:4px;min-height:150px;transition:border-color .4s}
+.caption::before{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;background:var(--glow,transparent);filter:blur(60px);opacity:.35;transition:background .5s}
+.caption.flash{animation:flash .7s ease}
+@keyframes flash{0%{transform:scale(.985)}40%{transform:scale(1.01)}100%{transform:none}}
+.cap-kick{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:600;display:flex;gap:8px;align-items:center}
+.cap-type{font:400 52px/1 var(--serif);margin:10px 0 6px;letter-spacing:.3px;position:relative}
+.cap-type small{font:500 20px var(--sans);color:var(--muted);margin-left:8px;vertical-align:middle}
+.cap-mean{font-size:17px;color:var(--text);position:relative}
+.cap-mean i{color:var(--muted);font-style:normal}
+.cap-meta{margin-top:10px;font-size:12px;color:var(--muted);position:relative;display:flex;gap:10px;flex-wrap:wrap}
+.caption.alert{border-color:#ff5a52;box-shadow:0 0 0 1px #ff5a52,0 0 40px -10px #ff5a52}
+.conf{display:inline-block;width:46px;height:5px;border-radius:3px;background:var(--s3);vertical-align:middle;overflow:hidden;margin-right:4px}
+.conf b{display:block;height:100%;background:currentColor}
+
+/* Scope */
+.scope{margin-top:12px;padding:10px;position:relative}
+.scope canvas{display:block;width:100%;height:132px;border-radius:10px;background:#0b0a09}
+.scope .axis{position:absolute;left:16px;top:14px;font-size:10px;color:rgba(255,255,255,.45);line-height:1;display:flex;flex-direction:column;justify-content:space-between;height:124px;pointer-events:none}
+.meter{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:11px;color:var(--faint)}
+.meter .bar{flex:1;height:6px;border-radius:3px;background:var(--s3);position:relative;overflow:hidden}
+.meter .bar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#5ee08a,#ffb547 70%,#ff5a52);transition:width .08s}
+.meter .bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.7}
+
+.ctl{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 18px;border-radius:13px;background:var(--s2);border:1px solid var(--line);font-weight:600;font-size:14px}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--acc);color:#1a0d02;border-color:transparent;flex:1;min-width:180px}
+.btn.primary.stop{background:var(--s2);color:var(--text);border-color:var(--line2)}
+.btn.sm{height:36px;padding:0 13px;font-size:13px;border-radius:11px}
+.btn.ghost{background:transparent}
+.btn.danger{color:#ff8a83}
+
+.sect{margin-top:20px}
+.sect-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.sect-h b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.sect-h span{font-size:12px;color:var(--faint)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{height:34px;padding:0 13px;border-radius:99px;background:var(--s1);border:1px solid var(--line);font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip.on{background:var(--acc-soft);border-color:rgba(255,143,60,.5);color:var(--text)}
+.chip small{color:var(--acc);font-weight:600}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+
+/* Feed */
+.feed{display:flex;flex-direction:column;gap:6px}
+.ev{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:13px;background:var(--s1);border:1px solid var(--line);text-align:left;width:100%}
+.ev:active{background:var(--s2)}
+.ev .bar{width:4px;align-self:stretch;border-radius:2px;flex:none}
+.ev .main{flex:1;min-width:0}
+.ev .t1{font-weight:600;display:flex;gap:6px;align-items:center}
+.ev .t1 .q{color:var(--faint);font-weight:500}
+.ev .t1 .lab{font-size:10px;padding:1px 6px;border-radius:5px;background:var(--s3);color:var(--muted);font-weight:600;letter-spacing:.04em}
+.ev .t2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .tm{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
+.play{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line);flex:none;color:var(--text)}
+.play.on{background:var(--acc);color:#1a0d02}
+.empty{padding:28px 18px;text-align:center;color:var(--faint);border:1px dashed var(--line2);border-radius:var(--r);font-size:13px}
+.banner{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:13px;background:var(--acc-soft);border:1px solid rgba(255,143,60,.35);font-size:13px;margin-top:12px}
+.banner span{flex:1}
+
+/* History */
+.daynav{display:flex;align-items:center;gap:8px;margin:6px 0 12px}
+.daynav h2{flex:1;margin:0;text-align:center}
+.chart{padding:14px 12px 10px}
+.chart canvas{display:block;width:100%;height:170px}
+.totals{margin-top:12px}
+
+/* Map */
+.maptools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.maptools select{height:36px;border-radius:11px;background:var(--s2);border:1px solid var(--line);padding:0 10px}
+.mapbox{position:relative;padding:0;overflow:hidden}
+.mapbox canvas{display:block;width:100%;touch-action:none}
+.mapbox .hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--faint);pointer-events:none}
+.mapbox .over:empty{display:none}
+.mapbox .over{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px;font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:9px;height:9px;border-radius:50%}
+.grad{height:8px;border-radius:4px;flex:1;min-width:120px}
+
+/* Dictionary */
+.dict{display:flex;flex-direction:column;gap:10px}
+.word{padding:16px}
+.word .hd{display:flex;align-items:center;gap:10px}
+.word .hd .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.word .hd b{font:400 24px/1 var(--serif);flex:1}
+.word .hd .n{font-size:12px;color:var(--faint)}
+.word p{margin:8px 0 0;color:var(--muted);font-size:13px}
+.word .yours{margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--s2);font-size:13px}
+.word .yours b{color:var(--acc);font-weight:600}
+.spark{display:flex;align-items:flex-end;gap:2px;height:28px;margin-top:8px}
+.spark i{flex:1;border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
+.spark-ax{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:3px}
+
+/* Tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(17,15,12,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+nav.tabs .wrap{display:flex}
+nav.tabs button{flex:1;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--faint);font-size:11px;font-weight:500}
+nav.tabs button.on{color:var(--acc)}
+nav.tabs svg.i{width:21px;height:21px}
+
+/* Sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:88dvh;overflow:auto;background:var(--s1);border-top:1px solid var(--line2);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(18px + var(--safe-b))}
+.sheet.on{transform:none}
+.sheet .wrap{padding-top:10px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px}
+.sh-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sh-h b{font:400 28px/1 var(--serif);flex:1}
+.sh-h .dot{width:12px;height:12px;border-radius:50%}
+.spec{display:block;width:100%;height:150px;border-radius:12px;background:#0b0a09}
+.meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0}
+.typegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.typegrid button{height:48px;border-radius:12px;background:var(--s2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:500;padding:0 6px}
+.typegrid button.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 14%,var(--s2))}
+.typegrid .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:600;margin:16px 0 8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.field span{flex:1}
+.field small{display:block;color:var(--faint);font-size:12px}
+.field input[type=range]{width:140px;accent-color:var(--acc)}
+.field select{height:34px;border-radius:10px;background:var(--s2);border:1px solid var(--line);padding:0 8px}
+.field input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.note{font-size:12px;color:var(--faint);margin-top:14px;line-height:1.55}
+
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translate(-50%,20px);opacity:0;z-index:60;background:var(--s3);border:1px solid var(--line2);padding:10px 16px;border-radius:12px;font-size:13px;transition:.25s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* Bedside dim */
+#dim{position:fixed;inset:0;z-index:80;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;color:#6d645a}
+body.dim #dim{display:flex}
+#dim .clock{font:400 64px/1 var(--serif);color:#5a5249}
+#dim .last{margin-top:22px;font:400 34px/1.1 var(--serif);color:#7b7064}
+#dim .last small{display:block;font:13px var(--sans);margin-top:8px;color:#4f483f}
+#dim .hint{position:absolute;bottom:40px;font-size:12px;color:#3b352f}
+</style>
+
+<header><div class="wrap">
+  <h1 class="brand">Wheek<em>watch</em></h1>
+  <span class="pill" id="status"><i></i><span>Off</span></span>
+  <button class="iconbtn" id="btnSettings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div></header>
+
+<main class="wrap">
+  <section class="view on" id="v-live">
+    <div class="card caption" id="caption">
+      <div class="cap-kick" id="capKick">Latest call</div>
+      <div class="cap-type" id="capType">Listening for pigs</div>
+      <div class="cap-mean" id="capMean"><i>Start listening and leave the phone near the cage.</i></div>
+      <div class="cap-meta" id="capMeta"></div>
+    </div>
+    <div id="resume"></div>
+    <div class="card scope">
+      <canvas id="spec" width="420" height="96"></canvas>
+      <div class="axis"><span>16k</span><span>4k</span><span>1k</span><span>Hz</span></div>
+      <div class="meter"><span>Level</span><div class="bar"><i id="lvl"></i><b id="thr"></b></div><span id="lvlTxt">–</span></div>
+    </div>
+    <div class="ctl">
+      <button class="btn primary" id="btnListen"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg><span>Start listening</span></button>
+      <button class="btn" id="btnDemo">Demo sounds</button>
+      <label class="btn" id="btnFile">Analyze a recording<input type="file" accept="audio/*,video/*" hidden id="fileIn"></label>
+    </div>
+    <div id="demoNote"></div>
+    <div class="sect">
+      <div class="sect-h"><b>What's happening?</b><span id="ctxNote">Tag it, and the dictionary learns what calls mean</span></div>
+      <div class="chips" id="ctxChips"></div>
+    </div>
+    <div class="sect">
+      <div class="sect-h"><b>Recent</b><span id="feedCount"></span></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-history">
+    <div class="daynav">
+      <button class="iconbtn" id="dayPrev" aria-label="Previous day"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <h2 id="dayTitle">Today</h2>
+      <button class="iconbtn" id="dayNext" aria-label="Next day"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="card chart"><canvas id="hourChart"></canvas></div>
+    <div class="chips totals" id="totals"></div>
+    <div class="sect">
+      <div class="sect-h"><b id="listTitle">Sounds</b><span id="listCount"></span></div>
+      <div class="feed" id="dayList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-map">
+    <h2>Sound map</h2>
+    <p class="sub">Every dot is one sound. Similar sounds land together, so islands are call types. Tap a dot to hear it; draw around an island to label it all at once.</p>
+    <div class="maptools">
+      <button class="btn sm primary" id="btnBuild" style="flex:none;min-width:0">Build map</button>
+      <select id="colorBy" aria-label="Colour by">
+        <option value="type">Colour: call type</option>
+        <option value="hour">Colour: hour of day</option>
+        <option value="ctx">Colour: what's happening</option>
+        <option value="spread">Colour: spectral spread</option>
+      </select>
+      <button class="btn sm" id="btnLasso">Draw to label</button>
+    </div>
+    <div class="card mapbox"><canvas id="map"></canvas><div class="over" id="mapOver"></div><div class="hint" id="mapHint"></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="view" id="v-dict">
+    <h2>Dictionary</h2>
+    <p class="sub" id="dictSub">What each call means. The descriptions are common guidance; the highlighted line is what your own recordings say.</p>
+    <div class="dict" id="dict"></div>
+  </section>
+</main>
+
+<nav class="tabs"><div class="wrap">
+  <button data-v="live" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg>Live</button>
+  <button data-v="history"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3M11 10v8M15 13v5M19 7v11"/></svg>History</button>
+  <button data-v="map"><svg class="i" viewBox="0 0 24 24"><circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="6" r="1.6"/><circle cx="15" cy="15" r="2.6"/><circle cx="6.5" cy="17" r="1.4"/></svg>Map</button>
+  <button data-v="dict"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Dictionary</button>
+</div></nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="wrap"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+<div id="dim"><div class="clock" id="dimClock"></div><div class="last" id="dimLast"></div><div class="hint">Still listening · tap to wake</div></div>
+
+<script type="module" src="app.js"></script>
+</html>
