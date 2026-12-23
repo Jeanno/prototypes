@@ -1,6 +1,6 @@
 // Downloads CC0 recordings from archive.org, cuts out the clips the game uses, and writes <out dir>/*.mp3, index.json and SOURCES.md.
-// Usage: node tools/fetch_sounds.mjs <cache dir> <out dir> [clip name…]     Needs ffmpeg with libmp3lame. The originals take about 500 MB.
-import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
+// Usage: node tools/fetch_sounds.mjs <cache dir> <out dir> [clip name…]     Needs ffmpeg with libmp3lame. The originals take about 700 MB.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
 const [cache, out, ...only] = process.argv.slice(2), RATE = 44100, CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 // clip | seconds | archive.org item / file (without its _CS_USC.wav or .wav ending) | start times, start+seconds to override | options
 //   hp: high-pass Hz (40)   fade: share of the clip that fades out (0.5)   loop: steady sound, cut exactly, no fades, no noise reduction   at: cut exactly, short fades
@@ -128,6 +128,52 @@ latch     0.6  SSE_Library_DOORS/HARDWARE/DOORHdwr_Short door latch | 0.01 | hp=
 search    0.5  Red_Library_Foley_Props_1/R17-20-Rifling Through a Desk | 1.22 2.3+0.9 5.59 6.97 7.92 | hp=120 th=.12
 search    0.55 Red_Library_Foley_Props_1/R16-38-Drawers Open Shut | 0.48 2.86 | hp=100 th=.12
 spray     2.4  SSE_Library_AIR/BURST/AIRBrst_Carbon dioxide fire extinguisher; long blast | 1.5 | loop hp=200
+door_open 0.45 SSE_Library_DOORS/WOOD/DOORWood_Light wooden door open & close | 0.28 | hp=100 th=.12
+door_open 0.42 SSE_Library_DOORS/WOOD/DOORWood_Wooden door opens and closes | 0.56 | hp=100 th=.2
+door_open 0.36 Red_Library_Doors/R09-23-Door Open and Shut with Knob | 1.155 | hp=100
+door_open 0.4  Red_Library_Doors/R09-30-Lightweight Door | 2.32 | hp=100 th=.2
+door_open 0.55 GOLD_TAPE_31_Doors/G31-10-Light to Medium Weight Wooden Door | 1.7 17.66 | hp=100
+door_shut 0.5  SSE_Library_DOORS/WOOD/DOORWood_Light wooden door open & close | 2.78 | hp=80 th=.12
+door_shut 0.45 SSE_Library_DOORS/WOOD/DOORWood_Wooden door opens and closes | 3.67 | hp=60
+door_shut 0.5  SSE_Library_DOORS/WOOD/DOORWood_Wooden door opens and closes with extra movement | 6.99 | hp=80 th=.12
+door_shut 0.45 Red_Library_Doors/R09-23-Door Open and Shut with Knob | 1.695 13.605 | hp=80
+door_shut 0.5  GOLD_TAPE_31_Doors/G31-10-Light to Medium Weight Wooden Door | 6.965 15.36 | hp=80
+door_slam 0.75 GOLD_TAPE_31_Doors/G31-05-Wooden Door Slam | 3.09 | hp=60 th=.12
+door_slam 0.6  GOLD_TAPE_31_Doors/G31-02-Wooden Door Open and Slam | 2.41 12.31 17.09 | hp=60 th=.12
+door_slam 0.75 Red_Library_Doors/R17-10-Door Slam and Rustle | 2.84 | hp=60 th=.12
+door_slam 0.6  Red_Library_Doors/R09-02-Two Slams | 2.38 | hp=50 th=.12
+door_lock 0.5  Red_Library_Doors/R09-42-Unlocking a Door with Key Jingle | 13.055 22.62+0.35 23.805 32.4+0.6 | hp=150
+door_lock 0.45 Red_Library_Doors/R09-41-Opening Shutting and Locking Door | 5.965+0.6 | hp=120
+door_lock 0.4  Red_Library_Doors/R30-22-Wood Door Hardware Variety | 12.72 14.57 | hp=100
+door_lock 0.5  SSE_Library_MECHANICAL/LOCK/MECHLock_Lock opens; could be door; gun or other small | 2.455+0.75 7.335 | hp=150
+door_try  0.55 GOLD_TAPE_31_Doors/G31-39-Locked Door | 5.835 7.25+0.45 9.365 10.115 11.385 14.63 16.315 | hp=120
+door_bang 0.5  Red_Library_Impacts/R28-55-Thumps on Large Hollow Wooden Surface | 0.524 2.696 3.416 9.208 12.12 14.916 | hp=45 th=.15
+door_bang 0.4  Red_Library_Doors/R09-12-Wooden Thuds and Slams | 3.544 12.588 16.2 18.424 | hp=60 th=.15
+door_bang 0.35 Red_Library_Doors/R09-14-Wooden Bangs | 0.676 | hp=50 th=.15
+door_creak 0.42 Red_Library_Foley_Props_3/R22-45-Big Wood Creaks | 15.03 16.89+0.5 19.29 24.24 28.68 32.27 | hp=120 th=.15
+door_break 1.5 Red_Library_Doors/R09-40-Breaking a Wooden Door | 0.565 | hp=60
+door_break 0.8 Red_Library_Foley_Props_2/R22-32-Chop and Smash Wood Objects | 4.955 7.0 16.22 | hp=60 th=.15
+crack     0.5  GOLD_TAPE_26_Crashes/G26-12a-Wood Splinters | 2.86+0.6 4.74 8.44 10.15 | hp=100 th=.15
+pry       0.95 GOLD_TAPE_26_Crashes/G26-26-Crowbar Prying Squeaky Wood | 15.6+0.85 28.92 38.94+0.68 41.65 | hp=180 th=.12 fade=0.25
+nail      0.45 GOLD_TAPE_26_Crashes/G26-26-Crowbar Prying Squeaky Wood | 15.6 18.35 31.14+0.35 42.12+0.35 | hp=180 th=.12 fade=0.3
+gate_open 0.5  GOLD_TAPE_31_Doors/G31-42-Metal Door with Slam | 6.6 | hp=100 th=.15
+gate_open 0.45 GOLD_TAPE_31_Doors/G31-17-Rickety Metal Door | 2.05 | hp=100 th=.15
+gate_open 0.5  GOLD_TAPE_31_Doors/G31-09-Light Metal Door | 7.1 | hp=100
+gate_shut 0.6  GOLD_TAPE_31_Doors/G31-42-Metal Door with Slam | 23.39 | hp=80 th=.15
+gate_shut 0.45 GOLD_TAPE_31_Doors/G31-17-Rickety Metal Door | 5.9 7.54 | hp=80 th=.15
+gate_shut 0.45 GOLD_TAPE_31_Doors/G31-09-Light Metal Door | 4.6 7.72 | hp=80
+gate_slam 0.8  SSE_Library_DOORS/PRISON/DOORPrisn_Jail door squeak; could be other large door | 6.545 11.41 17.35 | hp=50 th=.15
+gate_slam 0.65 Red_Library_Doors/R09-01-Metal Door Slam | 1.02 | hp=50 th=.12
+gate_rattle 0.8 SSE_Library_DOORS/PRISON/DOORPrisn_Shaking prison cell door; or other metal | 1.95 2.72 8.06+0.75 10.1+1 | hp=100 th=.15 fade=0.3
+gate_bang 0.5  Red_Library_Metal/R09-22-Metal Banging and Clanging | 6.28 7.2 15.43 20.93+0.65 | hp=70
+gate_bang 0.65 GOLD_TAPE_31_Doors/G31-15-Small Metal Door | 5.515 | hp=60 th=.15
+pane_open 0.5  GOLD_TAPE_31_Doors/G31-29-Glass Pane Door with Footsteps | 5.93 6.8 29.27 | hp=100 th=.15
+pane_shut 0.55 GOLD_TAPE_31_Doors/G31-29-Glass Pane Door with Footsteps | 10.22 14.29 32.36 | hp=80 th=.15
+shutter_roll 1.05 GOLD_TAPE_31_Doors/G31-45-Very Heavy Metal Sliding Door | 6.24 8.95 | hp=90 at in=0.04 fade=0.2
+shutter   0.9  GOLD_TAPE_31_Doors/G31-01-Metal Rattling Door | 7.46 17.68 18.46 24.43 | hp=100 th=.15 fade=0.3
+shutter   0.95 GOLD_TAPE_31_Doors/G31-43-Clattering Door | 4.56 | hp=100 th=.15 fade=0.2
+shutter_bang 0.6 GOLD_TAPE_31_Doors/G31-01-Metal Rattling Door | 11.61 14.39 26.28 27.03 | hp=80 th=.15
+shutter_bang 0.4 GOLD_TAPE_31_Doors/G31-43-Clattering Door | 3.52 9.195 | hp=80
 `;
 const clips = [], seen = {};
 for (const l of LIST.trim().split('\n')) {
@@ -137,15 +183,17 @@ for (const l of LIST.trim().split('\n')) {
 const get = async u => { for (let i = 0; ; i++) try { const r = await fetch(u, { headers: { 'user-agent': 'game-asset-fetch/1.0' } }); if (!r.ok) throw Error(r.status + ' ' + u); return Buffer.from(await r.arrayBuffer()); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 1000 * 2 ** i)); } };
 const bare = n => n.replace(/(_CHS|_CS)?(_USC)?\.wav$/i, ''), items = {}, files = {};
 const item = n => items[n] ??= get('https://archive.org/metadata/' + n).then(b => { const d = JSON.parse(b); if (!/creativecommons\.org\/publicdomain\/zero\//.test(d.metadata?.licenseurl)) throw Error(n + ': not marked CC0'); return d; });
-// Each original goes into its own folder; noise is its quiet level in dBFS, for the noise reduction.
+// Each original goes into its own folder; noise is its quiet level in dBFS, for the noise reduction (measured the same way whichever clips are asked for).
 const source = c => files[c.item + '/' + c.file] ??= (async () => {
   const d = await item(c.item), hits = d.files.filter(f => /\.wav$/i.test(f.name) && bare(f.name) === c.file); if (hits.length !== 1) throw Error(hits.length + ' files match');
   const dir = path.join(cache, bare(path.basename(hits[0].name)).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')), wav = path.join(dir, 'a.wav'), md5 = b => crypto.createHash('md5').update(b).digest('hex');
   if (!fs.existsSync(wav) || md5(fs.readFileSync(wav)) !== hits[0].md5) { const b = await get('https://archive.org/download/' + encodeURI(c.item + '/' + hits[0].name).replace(/[?#]/g, encodeURIComponent)); if (md5(b) !== hits[0].md5) throw Error('checksum'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(wav, b); }
-  const e = rms(decode(wav, 0, 600, c.o.hp || 40), 0.05).sort((a, b) => a - b); return { wav, name: hits[0].name, noise: 20 * Math.log10(e[e.length * 0.1 | 0] + 1e-6) };
+  const e = rms(decode(wav, 0, 600, clips.find(k => k.item === c.item && k.file === c.file).o.hp || 40), 0.05).sort((a, b) => a - b); return { wav, name: hits[0].name, noise: 20 * Math.log10(e[e.length * 0.1 | 0] + 1e-6) };
 })();
-const run = (args, input) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { input, maxBuffer: 1e9 });
-const decode = (wav, ss, t, hp, af = '') => { const b = run(['-ss', String(Math.max(0, ss)), '-t', String(t), '-i', wav, '-ac', '1', '-ar', String(RATE), '-af', `highpass=f=${hp}${af}`, '-f', 'f32le', '-']); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3))); };
+// Audio goes through files, not pipes: on macOS a large pipe to ffmpeg can leave both sides waiting for each other.
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clips-')); process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true })); let nth = 0;
+const run = args => execFileSync('ffmpeg', ['-v', 'error', '-y', '-nostdin', ...args], { stdio: ['ignore', 'ignore', 'pipe'] });
+const decode = (wav, ss, t, hp, af = '') => { const f = path.join(tmp, nth++ + '.raw'); run(['-ss', String(Math.max(0, ss)), '-t', String(t), '-i', wav, '-ac', '1', '-ar', String(RATE), '-af', `highpass=f=${hp}${af}`, '-f', 'f32le', f]); const b = fs.readFileSync(f); fs.rmSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3))); };
 const rms = (x, w) => { const n = w * RATE | 0, r = []; for (let i = 0; i + n <= x.length || !i; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j] * x[j]; r.push(Math.sqrt(s / n)); } return r; };
 function cut(c, f) {
   const lead = Math.min(c.at, 0.35), { o } = c, nr = o.raw || o.loop || f.noise < -75 ? '' : `,afftdn=nr=12:nf=${Math.max(-80, Math.min(-20, f.noise + 2)).toFixed(0)}`;
@@ -154,7 +202,7 @@ function cut(c, f) {
   const y = x.slice(a, a + (c.len * RATE | 0)), n = y.length, fi = o.loop ? 0 : (o.in || (o.at ? 0.02 : 0.001)) * RATE, fo = o.loop ? 0 : n * (o.fade || (o.at ? 0.2 : 0.5));
   for (let i = 0; i < n; i++) y[i] *= Math.min(1, i / fi || 0) ** (fi ? 1 : 0) * (i > n - fo ? Math.cos((i - n + fo) / fo * Math.PI / 2) ** 2 : 1);
   const e = rms(y, 0.05), lv = o.loop ? Math.sqrt(e.reduce((s, v) => s + v * v, 0) / e.length) : Math.max(...e), pk = y.reduce((m, v) => Math.max(m, Math.abs(v)), 0), g = Math.min(10 ** ((o.loop ? -20 : -14) / 20) / lv, 0.89 / pk);
-  for (let i = 0; i < n; i++) y[i] *= g; const to = path.join(out, c.id + '.mp3'); run(['-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-q:a', String(o.q || 4), '-map_metadata', '-1', to], Buffer.from(y.buffer, y.byteOffset, y.byteLength)); return [n / RATE, 20 * Math.log10(pk * g), 20 * Math.log10(lv * g), 20 * Math.log10(g)];
+  for (let i = 0; i < n; i++) y[i] *= g; const raw = path.join(tmp, nth++ + '.raw'); fs.writeFileSync(raw, Buffer.from(y.buffer, y.byteOffset, y.byteLength)); run(['-f', 'f32le', '-ar', String(RATE), '-ac', '1', '-i', raw, '-c:a', 'libmp3lame', '-q:a', String(o.q || 4), '-map_metadata', '-1', path.join(out, c.id + '.mp3')]); fs.rmSync(raw); return [n / RATE, 20 * Math.log10(pk * g), 20 * Math.log10(lv * g), 20 * Math.log10(g)];
 }
 fs.mkdirSync(out, { recursive: true }); const q = clips.filter(c => !only.length || only.includes(c.name)); let failed = 0;
 await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) { const c = q.shift(); try { const f = await source(c), r = cut(c, f); c.src = f.name; console.log(c.id.padEnd(12), r.map(v => v.toFixed(2).padStart(7)).join(' '), 'noise', f.noise.toFixed(0)); } catch (e) { failed++; console.log('FAILED', c.id, c.item, c.file, e.message.slice(0, 200)); } } }));

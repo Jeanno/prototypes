@@ -26,7 +26,7 @@ function impulse(len, rt, slaps, width, tail) {
 function deafen(k) { const f = ears.frequency, t = ac.currentTime; f.cancelScheduledValues(t); f.setValueAtTime(lim(9000 * (1 - k), 450, 9000), t); f.setTargetAtTime(2e4, t + 0.25 + k * 0.5, 0.5 + k); }
 
 // ---------- clips ----------
-const LOOPS = 'horde car_idle car_run bike_idle bike_run skid burn rain rain_in wind city heli spray', FIRST = 'rain wind city pistol smg body rack casing tail step_hard step_wood step_tile step_wet dry punch gore skull chop stab swing swish groan growl attack die fall hurt magout magin cloth bag zip search door wood clang tink';
+const LOOPS = 'horde car_idle car_run bike_idle bike_run skid burn rain rain_in wind city heli spray', FIRST = 'rain wind city pistol smg body rack casing tail step_hard step_wood step_tile step_wet dry punch gore skull chop stab swing swish groan growl attack die fall hurt magout magin cloth bag zip search door wood clang tink door_open door_shut door_bang door_lock door_slam door_break';
 async function load() { // after the first click, six at a time; gives up quietly when the server has none
   const get = async f => { const r = await fetch(new URL(f, BASE)); if (!r.ok) throw Error(r.status); return r; }; let n; try { n = await (await get('index.json')).json(); } catch { return; }
   const q = [...new Set([...FIRST.split(' '), ...Object.keys(n)])].flatMap(k => Array.from({ length: n[k] || 0 }, (_, i) => [k, i])); let ok = 0;
@@ -40,17 +40,17 @@ function seamless(b) { // fades the end into the start, where the two waves matc
 
 // ---------- voices ----------
 // Voices per group. Full groups in SKIP drop the new sound, the others cut off their oldest.
-const CAP = { gun: 18, tail: 2, casing: 4, own: 12, step: 6, vox: 7, hit: 10, metal: 6, glass: 5, boom: 12, ui: 8, music: 10, far: 4 }, SKIP = ['casing', 'step', 'vox', 'metal', 'far'];
+const CAP = { gun: 18, tail: 2, casing: 4, own: 12, step: 6, vox: 7, hit: 10, metal: 6, glass: 5, boom: 12, ui: 8, music: 10, far: 4, door: 14 }, SKIP = ['casing', 'step', 'vox', 'metal', 'far'];
 function drop(v) { if (!voices.delete(v)) return; stats.ended++; for (const n of v.nodes) n.disconnect(); for (const s of v.src) s.onended = null; }
 function cut(v, fade = 0.02) { if (v.off) return; const t = ac.currentTime; v.off = true; if (v.t > t) { for (const s of v.src) s.stop(); drop(v); return; } const g = v.gain.value; v.gain.cancelScheduledValues(t); v.gain.setValueAtTime(g, t); v.gain.linearRampToValueAtTime(0, t + fade); for (const s of v.src) s.stop(t + fade + 0.01); v.end = t + fade; }
 function admit(g) { const t = ac.currentTime, on = [], same = []; for (const v of voices) { if (v.end < t - 0.3) drop(v); else if (!v.off) { on.push(v); if (v.g === g) same.push(v); } } if (same.length >= (CAP[g] || 8)) { if (SKIP.includes(g)) { stats.refused++; return false; } stats.stolen++; cut(same[0], g === 'tail' ? 0.12 : 0.02); } else if (on.length >= MAX) { const v = on.find(v => v.g !== 'boom' && v.g !== 'music'); if (!v || SKIP.includes(g)) { stats.refused++; return false; } stats.stolen++; cut(v); } return true; }
 // Sources -> filters -> envelope -> pan, with a send to the room or the street. o: v level, p place or pan, at delay, lp, hp, a attack, len, g group, w reverb, reach metres,
-// env [hold s, fall s, level it falls to]: gives a clip recorded at one level a hit and a decay.
+// env [hold s, fall s, level it falls to]: gives a clip recorded at one level a hit and a decay. bend: a clip's speed ends at this times r.
 function voice(make, o, len, shape) {
   if (live && ac.state !== 'running') return; // the clock stands still: these would all play at once later
-  const q = placed(o.p), d = q ? q.d : 0; let v = (o.v ?? 1) / (1 + (d / (o.reach || 10)) ** 1.5), lp = Math.min(o.lp || 2e4, d > 1 ? 18000 * Math.exp(-d / 24) : 2e4), wet = o.w ?? 0.15;
+  const q = placed(o.p), d = q ? q.d >= 0 ? q.d : 8 : 0; let v = (o.v ?? 1) / (1 + (d / (o.reach || 10)) ** 1.5), lp = Math.min(o.lp || 2e4, d > 1 ? 18000 * Math.exp(-d / 24) : 2e4), wet = o.w ?? 0.15;
   if (q?.wall) { v *= 0.6; lp = Math.min(lp, 1000); } else if (q?.shut) { v *= 0.8; lp = Math.min(lp, 2200); } if (q && here.cab) { v *= 0.75; lp = Math.min(lp, 2400); } if (v < 0.002 || !admit(o.g)) return; lp = Math.max(300, lp);
-  const t = ac.currentTime + (o.at || 0), src = make(t), g = new GainNode(ac, { gain: 0 }), pan = new StereoPannerNode(ac, { pan: lim(q ? q.pan : +o.p || 0, -0.85, 0.85) }), nodes = [...src, g, pan], add = n => { nodes.push(n); return n; }; let to = g;
+  const t = ac.currentTime + (o.at || 0), src = make(t), g = new GainNode(ac, { gain: 0 }), pan = new StereoPannerNode(ac, { pan: lim(+(q ? q.pan : o.p) || 0, -0.85, 0.85) }), nodes = [...src, g, pan], add = n => { nodes.push(n); return n; }; let to = g;
   if (lp < 16000) { const f = add(new BiquadFilterNode(ac, { frequency: lp, Q: 0.4 })); f.connect(to); to = f; } if (o.hp) { const f = add(new BiquadFilterNode(ac, { type: 'highpass', frequency: o.hp })); f.connect(to); to = f; }
   if (shape?.type) { const f = add(new BiquadFilterNode(ac, { type: shape.type, frequency: shape.f0, Q: shape.q ?? 1 })); f.frequency.setValueAtTime(shape.f0, t); f.frequency.exponentialRampToValueAtTime(shape.f1, t + len); f.connect(to); to = f; } for (const s of src) s.connect(to);
   const p = g.gain, a = o.a || 0; p.setValueAtTime(a ? 0 : v, t); if (a) p.linearRampToValueAtTime(v, t + a); if (shape) p.exponentialRampToValueAtTime(1e-4, t + a + len); else { const [hold, fall, low] = o.env || [0, 1, 1]; if (o.env) p.setTargetAtTime(v * low, t + a + hold, fall); if (o.len) { const e = Math.max(a, len - Math.min(o.rel || 0.06, len / 2)); p.setValueAtTime(v * (low + (1 - low) * Math.exp(-Math.max(0, e - a - hold) / fall)), t + e); p.linearRampToValueAtTime(0, t + len); } }
@@ -59,7 +59,7 @@ function voice(make, o, len, shape) {
 }
 function play(name, o = {}) { // true when the clip exists, even if there is no voice free for it
   if (!ac) return true; const l = clips[name]; if (!l) return false; const i = l.length > 1 ? ((last[name] ?? 0) + 1 + (Math.random() * (l.length - 1) | 0)) % l.length : 0, c = l[last[name] = i], r = (o.r || 1) * R(1 - (o.vary ?? 0.1) / 2, 1 + (o.vary ?? 0.1) / 2), len = Math.min(o.len || 99, c.len / r);
-  voice(t => { const s = new AudioBufferSourceNode(ac, { buffer: c.b, playbackRate: r }); s.start(t, c.at); return [s]; }, { ...o, v: (o.v ?? 1) * R(0.88, 1.08) }, len); return true;
+  voice(t => { const s = new AudioBufferSourceNode(ac, { buffer: c.b, playbackRate: r }); if (o.bend) { s.playbackRate.setValueAtTime(r, t); s.playbackRate.linearRampToValueAtTime(r * o.bend, t + len); } s.start(t, c.at); return [s]; }, { ...o, v: (o.v ?? 1) * R(0.88, 1.08) }, len); return true;
 }
 function noise(v, len, type, f0, f1, o) { if (ac) voice(t => { const s = new AudioBufferSourceNode(ac, { buffer: hiss, loop: true }); s.start(t, R(0, 2)); return [s]; }, { a: 0.001, ...o, v }, len, { type, f0, f1, q: o?.q }); }
 function tone(v, len, type, f0, f1, o) { if (ac) voice(t => { const s = new OscillatorNode(ac, { type, frequency: f0 }); s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f1, t + len); s.start(t); return [s]; }, { a: 0.002, ...o, v }, len, {}); }
@@ -69,8 +69,9 @@ const later = (s, f, tag) => { if (ac) queue.push({ t: clock + s, f, tag }); }, 
 // ---------- places ----------
 // What `me` hears of a sound at o. Stands in for its stereo position, so arithmetic on it still works.
 export function spot(o, me, pan, W) {
-  const cell = q => { const b = W.buildingAt(q.x, q.z), L = Math.floor(((q.y ?? (q.level || 0) * W.H) + 0.4) / W.H); return b && L < b.floors ? 1 + L + b.id * 64 : 0; }, d = Math.hypot(o.x - me.x, (o.y ?? 0) - (me.y ?? 0), o.z - me.z), a = cell(o), b = me.car ? 0 : cell(me);
-  return { pan, d, in: a > 0, wall: a !== b && d > 2.2, shut: a > 0 && a === b && d > 2.2 && !W.clearLine(a % 64 - 1, me.x, me.z, o.x, o.z), id: o.nid || 0, valueOf: () => pan };
+  const cell = q => { const b = W.buildingAt(q.x, q.z), L = Math.floor(((q.y ?? (q.level || 0) * W.H) + 0.4) / W.H); return b && L < b.floors ? 1 + L + b.id * 64 : 0; }, y = o.y ?? (o.level || 0) * W.H, d = Math.hypot(o.x - me.x, y - (me.y ?? 0), o.z - me.z);
+  const k = 0.25 / Math.max(1, d), s = { x: o.x + (me.x - o.x) * k, y, z: o.z + (me.z - o.z) * k }, a = cell(s), b = me.car ? 0 : cell(me); // s: just this side of o, so a door in a wall is clear from both its sides
+  return { pan, d, in: a > 0, wall: a !== b && d > 2.2, shut: a > 0 && a === b && d > 2.2 && !W.clearLine(a % 64 - 1, me.x, me.z, s.x, s.z), id: o.nid || 0, valueOf: () => pan };
 }
 const FLOORS = { living: 'wood', studio: 'wood', bedroom: 'wood', manager: 'wood', clothes: 'wood', office: 'carpet', meeting: 'carpet', electronics: 'carpet' }, BARE = ['storage', 'station', 'stair'];
 const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
@@ -98,9 +99,24 @@ const each = (n, from, to, s) => Array.from({ length: n }, (_, i) => [from + (to
   sawnoff: [[0.03, 'latch', 0.36, 1.1, 0.25], ...each(2, 0.18, 0.28, ['casing', 0.2, 0.6]), ...each(2, 0.45, 0.8, ['shellin', 0.38, 0.95]), [0.86, 'latch', 0.42, 1.3, 0.25]], hunting: [[0.02, 'bolt', 0.36, 1, 0.4], ...each(5, 0.24, 0.76, ['cartridge', 0.3, 0.95]), [0.8, 'bolt', 0.42, 1.1, 0.45]],
   crossbow: [...each(3, 0.05, 0.65, ['creak', 0.3, 0.8]), [0.68, 'latch', 0.34, 1.4, 0.2], [0.85, 'cartridge', 0.3, 0.8]],
 };
+// Doors: layers [clip, level, delay, rate, seconds to play]. LOOSE: what may rattle along after a blow. LOW: how much thump a blow has.
+const DOORS = {
+  wood: { open: [['door_open', 0.31]], close: [['door_shut', 0.35]], slam: [['door_slam', 0.68]], lock: [['door_lock', 0.26]], rattle: [['door_try', 0.37]], bang: [['door_bang', 0.72]], pry: [['pry', 0.27, 0.05], ['door_creak', 0.2, 0.45, 0.85]], burst: [['crack', 0.6], ['door_break', 0.7, 0.04], ['door_slam', 0.5, 0.24, 0.85], ['debris', 0.15, 0.5, 1.1, 0.9]] },
+  metal: { open: [['gate_open', 0.29]], close: [['gate_shut', 0.3]], slam: [['gate_slam', 0.72]], lock: [['door_lock', 0.22, 0, 0.82], ['latch', 0.1, 0.06, 0.9, 0.2]], rattle: [['gate_rattle', 0.25]], bang: [['gate_bang', 0.62]], pry: [['tink', 0.14], ['pry', 0.24, 0.05, 0.85], ['gate_rattle', 0.11, 0.5, 1.1, 0.45]], burst: [['gate_bang', 0.8, 0, 0.8], ['gate_slam', 0.9, 0.2, 0.85], ['gate_rattle', 0.36, 0.28], ['debris', 0.36, 0.4]] },
+  glass: { open: [['pane_open', 0.3]], close: [['pane_shut', 0.32]], slam: [['pane_shut', 0.62, 0, 0.92], ['gate_slam', 0.2, 0.02, 1.2]], lock: [['door_lock', 0.26, 0, 1.06]], rattle: [['door_try', 0.3, 0, 0.9], ['pane_shut', 0.2, 0.05, 1.2, 0.3]], bang: [['pane_shut', 0.6, 0, 0.8], ['door_bang', 0.4, 0, 0.9]], pry: [['tink', 0.14], ['pry', 0.24, 0.05, 1.1], ['pane_shut', 0.1, 0.55, 1.2, 0.3]], burst: [['pane_shut', 0.8, 0, 0.75], ['glass', 0.7, 0.07], ['glass', 0.35, 0.22, 0.8], ['gate_slam', 0.55, 0.24]] },
+  shutter: { open: [['shutter_roll', 0.38], ['shutter', 0.24], ['slats', 0.22], ['shutter_bang', 0.24, 0.8, 1.15, 0.3]], close: [['shutter_roll', 0.38], ['shutter', 0.24], ['slats', 0.22], ['shutter_bang', 0.46, 0.78]], slam: [['shutter_roll', 0.45, 0, 1.4, 0.5], ['slats', 0.3, 0, 1.5, 0.5], ['shutter_bang', 0.7, 0.42, 0.9]], lock: [['tink', 0.1, 0, 0.9], ['door_lock', 0.22, 0.08, 0.95]], rattle: [['shutter', 0.27, 0, 1.1, 0.6]], bang: [['shutter_bang', 0.58]], pry: [['pry', 0.24, 0.05, 0.9], ['shutter', 0.13, 0.4, 1, 0.5]], burst: [['shutter_bang', 0.85, 0, 0.8], ['shutter', 0.5, 0.1, 0.9], ['drum', 0.45, 0.25, 0.8], ['debris', 0.35, 0.4]] },
+}, LOOSE = { wood: ['door_creak', 'door_try'], metal: ['gate_rattle'], glass: ['gate_rattle', 'door_try'], shutter: ['shutter'] }, LOW = { wood: 0.6, metal: 0.5, glass: 0.5, shutter: 0.5 }, REACH = { bang: 14, slam: 14, force: 14, burst: 18, unplank: 9, pry: 8, lock: 5, unlock: 5 }, HOLD = { pry: 1.3, force: 2.9, unplank: 0.8 };
+// Stand-ins for a missing door clip: clicks, a creak, or a knock on wood, metal or a pane.
+const stand = (n, k, v, o) => {
+  if (/lock|try|open/.test(n)) for (const at of [0, 0.06, 0.15]) noise(v * 3, 0.035, 'bandpass', 2500, 1400, { ...o, at: o.at + at }); else if (/creak|pry|nail/.test(n)) noise(v * 5, 0.5, 'bandpass', 420, 880, { ...o, a: 0.08, q: 6 }); else if (k === 'wood') { noise(v * 2.2, 0.11, 'lowpass', 1100, 200, o); tone(v * 0.7, 0.11, 'triangle', 180, 80, o); }
+  else { noise(v * 1.2, 0.13, 'bandpass', 1700, 700, o); for (const [f, l] of k === 'glass' ? [[410, 0.16], [980, 0.08]] : [[331, 0.36], [557, 0.26], [893, 0.16]]) tone(v * 0.36, l, 'triangle', f * R(0.94, 1.06), f, o); }
+};
+function slats() { // a shop shutter running over its drum: 0.95 s of small clanks
+  const sr = ac.sampleRate, b = ac.createBuffer(1, 0.95 * sr, sr), d = b.getChannelData(0); for (let t = 0.005; t < 0.9; t += R(0.022, 0.034)) { const a = R(0.12, 0.26), f = [R(560, 700), R(1250, 1500), R(2500, 3100)].map(f => f * 2 * Math.PI / sr); for (let i = t * sr | 0, k = 0; k < 0.045 * sr && i < d.length; i++, k++) { const u = k / sr; d[i] += a * ((Math.sin(f[0] * k) + 0.8 * Math.sin(f[1] * k) + 0.5 * Math.sin(f[2] * k)) * Math.exp(-u / 0.009) + (Math.random() * 2 - 1) * Math.exp(-u / 0.0025)); } } return { b, at: 0, len: 0.95 };
+}
 const BLADES = ['knife', 'machete', 'katana', 'cleaver'], WOODEN = ['bat', 'spikedbat', 'hockey'], VOICE = { walker: ['groan', 1], runner: ['growl', 1.15], brute: ['brute', 1], bloater: ['groan', 0.78], riot: ['groan', 0.92], screamer: ['groan', 1.28] }, HOWL = { runner: 1.12, brute: 0.68, bloater: 0.8, screamer: 1.3 };
 const pitch = p => 0.93 + (placed(p) && p.id ? p.id * 0.618 % 1 : Math.random()) * 0.14; // each zombie keeps its own voice
-let foot = 1, crank = 0;
+let foot = 1, crank = 0, workAt = -9, quiet = 0; const held = {};
 export const sfx = {
   shot(k, p = 0) {
     const w = Object.hasOwn(GUNS, k) ? GUNS[k] : GUNS.pistol, q = placed(p), inside = q ? q.in : here.in, o = { p, g: 'gun', reach: 24, w: inside ? 0.65 : 0.12 }; for (const [n, a, r] of w.l) play(n, { ...o, v: w.v * a, r, env: w.env, vary: 0.07 }) || noise(w.v * a * 0.8, w.b[3] * 1.8, 'lowpass', w.c[1] * 1.6, 300, o);
@@ -127,6 +143,16 @@ export const sfx = {
   panel(p = 0) { play('drum', { p, v: 0.4, r: R(0.75, 1), lp: 1500, g: 'hit' }) || sfx.thud(p); play('punch', { p, v: 0.3, r: 0.8, g: 'hit' }); play('tink', { p, v: 0.07, r: 0.7, g: 'hit' }); },
   wood(p) { if (!placed(p)) { [0, 0.2, 0.41].forEach((at, i) => play('plank', { v: 0.32 + i * 0.05, at, r: 1.1, g: 'own' }) || noise(0.8, 0.09, 'bandpass', 700, 300, { at })); play('wood', { v: 0.18, at: 0.02, g: 'own' }); return; } play('door', { p, v: 0.62, g: 'hit', reach: 13 }) || (noise(1, 0.1, 'bandpass', 700, 300, { p }), tone(0.45, 0.09, 'triangle', 190, 90, { p })); play('plank', { p, v: 0.24, r: 0.8, g: 'hit' }); },
   splinter(p = 0) { play('splinter', { p, v: 0.75, g: 'hit', reach: 13 }) || noise(0.5, 0.2, 'bandpass', 1500, 400, { p }); play('plank', { p, v: 0.5, r: 0.85, at: 0.02, g: 'hit' }); play('wood', { p, v: 0.3, at: 0.28, r: 1.2, g: 'hit' }); tone(0.3, 0.12, 'sine', 130, 55, { p, g: 'hit' }); },
+  door(p = 0, act, kind) { // act: open close slam lock unlock rattle bang burst pry force unplank   kind: wood metal glass shutter
+    const k = Object.hasOwn(DOORS, kind) ? kind : 'wood', D = DOORS[k], l = act === 'unlock' ? D.lock : ['force', 'unplank'].includes(act) || Object.hasOwn(D, act) && D[act], q = placed(p); if (!l || !ac || live && ac.state !== 'running') return;
+    const t = ac.currentTime, h = held[act + (q ? Math.round(q.d / 3) : '')] ??= [-9, -9], again = act !== 'bang' && t - h[0] < 0.15 && t - h[1] < (HOLD[act] || 0.4); h[0] = t; if (again) return; h[1] = t; if (HOLD[act] && !q) quiet = t + HOLD[act] + 0.1; // one call, or one every frame of a hold: the same sound
+    const o = { p, g: 'door', reach: REACH[act] || 7, w: 0.2, lp: q?.wall ? 700 : q?.shut && q.d > 4 ? 1200 : 0 }, lay = (l, v = 1, r = 1) => { for (const [n, a, at = 0, s = 1, len] of l) play(n, { ...o, v: v * a, at, r: r * s, len, bend: k === 'shutter' && /roll|slats/.test(n) && 1.3 }) || /_|^(crack|pry|nail|shutter)/.test(n) && stand(n, k, v * a, { ...o, at }); }, thump = (v, len = 0.15) => tone(v * LOW[k], len, 'sine', 135, 55, { ...o, w: 0 });
+    if (k === 'shutter') clips.slats ??= [slats(), slats()]; const blow = v => { lay(D.bang, v, R(0.9, 1.06)); thump(0.45 * v); };
+    if (act === 'bang') { blow(R(0.72, 1)); if (Math.random() < 0.65) play(any(LOOSE[k]), { ...o, v: 0.2, at: R(0.03, 0.1), len: 0.45, rel: 0.2 }); return; }
+    if (act === 'force') { const push = i => { if (i && (!q && h[1] > t || [q ? 0 : workAt, h[0]].some(s => s > t + 0.01 && ac.currentTime - s > 0.25))) return; const v = 0.62 + i * 0.11; blow(v); play('punch', { ...o, v: 0.3 * v, r: 0.8 }); play(any(LOOSE[k]), { ...o, v: 0.24, at: 0.06 }); }; push(0); later(0.85, () => push(1)); later(1.7, () => push(2)); return; } // stops when E is let go or a new push starts
+    if (act === 'unplank') { lay([['nail', 0.38], ['crack', 0.3, 0.3, 1.1], ['plank', 0.3, 0.34, 0.9], ['wood', 0.18, 0.55, 1.3]]); return; }
+    lay(l, 1, act === 'unlock' ? 1.1 : 1); if (act === 'slam') thump(0.4); if (act === 'burst') thump(0.9, 0.3);
+  },
   crack(p) { if (placed(p)) { play('smg', { p, v: 0.3, r: 1.7, len: 0.14, g: 'gun', reach: 18, w: 0.35 }) || noise(0.4, 0.05, 'highpass', 1800, 900, { p }); return; } play('bone', { v: 0.55, r: 0.9, g: 'own' }) || noise(0.45, 0.05, 'highpass', 1800, 900); play('splinter', { v: 0.3, r: 1.2, len: 0.25, g: 'own' }); }, // a firecracker where it is, or something of yours snapping
   glass(p = 0) { const o = { p, g: 'glass', reach: 14, w: 0.25 }; if (play('glass', { ...o, v: 0.6 })) { play('glass', { ...o, v: 0.22, r: 1.35, at: R(0.09, 0.16) }); return; } noise(0.35, 0.2, 'highpass', 3500, 2200, o); for (let i = 0; i < 4; i++) tone(0.08, 0.12, 'triangle', R(2200, 4800), 1800, { ...o, at: i * 0.03 }); },
 
@@ -175,9 +201,10 @@ export const sfx = {
     if (['painkillers', 'antibiotics', 'vitamins'].includes(id)) { for (let i = 0; i < 9; i++) noise(R(0.04, 0.1), 0.018, 'bandpass', R(2400, 4200), 2000, { at: R(0, 0.34), g: 'own', w: 0, q: 3 }); at('cork', [[0.36, 0.14, 1.5]]); gulp(0.75); return; } if (id === 'adrenaline') { at('dry', [[0.05, 0.16, 1.5]]); at('stab', [[0.25, 0.14, 1.5]]); noise(0.07, 0.22, 'highpass', 3000, 5200, { at: 0.3, a: 0.05, g: 'own' }); return; } at('cork', [[0, 0.24]]); at('pour', [[0.2, 0.16, 1.5]]); at('cloth', [[0.5, 0.18]]);
   },
   work(what = '') { // called every frame while E is held
+    if (ac) workAt = ac.currentTime; if (workAt < quiet) return; // door() is sounding
     if (/^hotwire/i.test(what)) { if (!every('work', R(0.35, 0.6))) return; if (Math.random() < 0.55) { play('tink', { v: 0.1, r: 1.6, g: 'own' }); play('leather', { v: 0.12, g: 'own', w: 0 }); } else { noise(0.14, 0.05, 'highpass', 3400, 2200, { g: 'own' }); noise(0.09, 0.03, 'highpass', 4400, 2600, { at: 0.07, g: 'own' }); if (Math.random() < 0.5) play('starter', { v: 0.2, r: 0.85, len: 0.3, at: 0.05, g: 'own' }); } return; }
     if (/^(pry|force)/i.test(what)) { if (!every('work', 0.5)) return; play('creak', { v: 0.3, r: 0.6, g: 'own' }) || noise(0.4, 0.2, 'bandpass', 500, 900, { a: 0.05, g: 'own' }); play(Math.random() < 0.5 ? 'crunch' : 'tink', { v: 0.16, r: 0.9, len: 0.35, g: 'own' }); return; } if (/^board/i.test(what)) { if (every('work', 0.26)) play('plank', { v: 0.24, r: 1.15, g: 'own' }) || noise(0.7, 0.07, 'bandpass', 800, 300, { g: 'own' }); return; } if (/^revive/i.test(what)) { if (every('work', 0.55)) play(any(['cloth', 'rip', 'leather', 'cloth']), { v: 0.24, g: 'own', w: 0 }) || noise(0.13, 0.25, 'bandpass', 1300, 2200, { a: 0.08, g: 'own' }); return; }
-    if (/search|open|crate|trunk/i.test(what) && every('work', 0.42)) play('search', { v: 0.28, g: 'own', w: 0.05 }) || noise(0.1, 0.14, 'bandpass', 1500, 900, { a: 0.02 });
+    if (/search|open|crate|trunk/i.test(what) && !/door|gate|shutter/i.test(what) && every('work', 0.42)) play('search', { v: 0.28, g: 'own', w: 0.05 }) || noise(0.1, 0.14, 'bandpass', 1500, 900, { a: 0.02 });
   },
 
   siren() { // night falls

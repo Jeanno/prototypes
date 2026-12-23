@@ -7,10 +7,12 @@ import { patch } from './cut.js';
 
 const files = new Map(), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const F = (a, n) => { const o = new Float32Array(a.count * n), g = ['getX', 'getY', 'getZ']; for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) o[i * n + k] = a[g[k]](i); return new THREE.BufferAttribute(o, n); };
+// See-through glass (transmission) makes three.js draw the whole scene once more: dark glossy glass instead, and no liquid behind it.
+const glass = new Map(), plain = m => { if (!(m.transmission > 0)) return m; if (!m.map) return null; let c = glass.get(m); if (!c) { glass.set(m, c = new THREE.MeshStandardMaterial().copy(m)); c.color.multiply(new THREE.Color(0.11, 0.17, 0.08)); c.roughness = 0.4; } return c; };
 export async function loadModels(names, tick) {
   let n = 0; await Promise.all(names.map(async name => {
     const g = await loader.loadAsync(new URL(`../models/${name}.glb`, import.meta.url).href), parts = []; g.scene.updateMatrixWorld(true);
-    g.scene.traverse(o => { if (!o.isMesh) return; const b = new THREE.BufferGeometry(), s = o.geometry; b.setAttribute('position', F(s.attributes.position, 3)); b.setAttribute('normal', F(s.attributes.normal, 3)); b.setAttribute('uv', s.attributes.uv ? F(s.attributes.uv, 2) : new THREE.BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)); b.setIndex([...s.index.array]); b.applyMatrix4(o.matrixWorld); parts.push({ n: o.name + '|' + (o.parent?.name || ''), g: b, m: o.material }); });
+    g.scene.traverse(o => { const m = o.isMesh && plain(o.material); if (!m) return; const b = new THREE.BufferGeometry(), s = o.geometry; b.setAttribute('position', F(s.attributes.position, 3)); b.setAttribute('normal', F(s.attributes.normal, 3)); b.setAttribute('uv', s.attributes.uv ? F(s.attributes.uv, 2) : new THREE.BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)); b.setIndex([...s.index.array]); b.applyMatrix4(o.matrixWorld); parts.push({ n: o.name + '|' + (o.parent?.name || ''), g: b, m }); });
     files.set(name, parts); tick?.(++n / names.length);
   }));
 }

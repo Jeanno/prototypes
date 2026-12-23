@@ -32,7 +32,7 @@ export class Picker {
   step(d) { const n = LIST.length; mine.pick = [(mine.pick[0] + d + n) % n, 0, 0]; this.spin = d * 1.5; this.show(); }
   show(first) {
     const [w, ...dye] = mine.pick; $('whon').textContent = LIST[w].name; $('whot').textContent = LIST[w].note || ''; $('whoi').textContent = `${w + 1} of ${LIST.length}`; dye.forEach((v, k) => [...$('dye' + k).children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)));
-    this.e.look = lookOf(mine.pick); if (!first) { localStorage[KEY] = JSON.stringify(mine.pick); this.changed(); }
+    this.e.look = lookOf(mine.pick); if (People.SURVIVORS) for (const d of [1, -1]) People.survivorLook(w + d); /* the next ones start to load */ if (!first) { localStorage[KEY] = JSON.stringify(mine.pick); this.changed(); }
   }
   get on() { return this.box.offsetWidth > 0; } // hidden on narrow windows
   render(dt, time) {

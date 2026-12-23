@@ -8,7 +8,7 @@ import path from 'node:path';
 import { createHash, randomInt } from 'node:crypto';
 
 const ROOT = import.meta.dirname, PORT = +(process.argv[2] || process.env.PORT || 8080), HOST = process.env.HOST || '0.0.0.0', MAX = 2e6, SEATS = 4;
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream' };
 const lan = () => Object.values(os.networkInterfaces()).flat().filter(i => i.family === 'IPv4' && !i.internal).map(i => `http://${i.address}:${PORT}`);
 
 const server = http.createServer((req, res) => {
@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(req.url.split('?')[0]); } catch { return end(400); }
   if (p === '/api/coop') return end(200, JSON.stringify({ urls: HOST === '0.0.0.0' ? lan() : [] }), TYPE['.json']);
   if (p === '/') p = '/index.html';
-  const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT + path.sep) || !TYPE[path.extname(f)] || p.includes('/.')) return end(404);
+  const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT + path.sep) || !TYPE[path.extname(f)] || p.includes('/.') || /^\/(test|tools)\//.test(p)) return end(404);
   fs.readFile(f, (e, d) => e ? end(404) : end(200, d, TYPE[path.extname(f)]));
 });
 

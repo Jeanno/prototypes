@@ -12,6 +12,7 @@ const walled = (x0, z0, x1, z1, y) => { const a = Math.floor(x0), b = Math.floor
 const CUTFN = `uniform sampler2D uBidT, uCutT; uniform float uN; float bidAt(vec2 p){ return texelFetch(uBidT, ivec2(clamp(floor(p), vec2(0.), vec2(uN - 1.))), 0).r; } float cutAt(vec2 p){ vec2 c = texelFetch(uCutT, ivec2(int(bidAt(p) + .5), 0), 0).rg; return c.g > .5 ? c.r : 1e4; }`;
 
 // ---------- sprite atlas: r density, gb normal, a heat ----------
+const LEFT = '{ float b0 = cell(uBidT, vWP.xz).r; if (b0 > .5 && abs(b0 - uCur) > .5 && texelFetch(uCutT, ivec2(int(b0 + .5), 0), 0).g > ign(gl_FragCoord.xy)) discard; }'; // nothing lies about in a building that has dissolved
 const SHUT = 'uniform float uCur; bool shut(float b){ if (b < .5 || abs(b - uCur) < .5) return false; return texelFetch(uCutT, ivec2(int(b + .5), 0), 0).g > .5; }';
 const T = { smoke: 0, wisp: 4, flame: 6, ball: 10, glow: 12, streak: 13, tongue: 14, star: 16, spat: 18, grit: 20, drop: 22, ring: 23, mist: 24, dot: 26, bed: 27 }, COLS = 8, ROWS = 4, TS = 128;
 function atlas() {
@@ -95,8 +96,8 @@ class Sprites {
           if (mode > 2.5) m = viewMatrix * vec4(w + vec3(q.x, 0., q.y), 1.);
           else if (dot(a2.xyz, a2.xyz) > 0.) { vec3 ax = (viewMatrix * vec4(a2.xyz, 0.)).xyz, sd = normalize(cross(ax, mc.xyz) + 1e-6); m.xyz += ax * c.x + sd * s * c.y; }
           else m.xy += q;
-          // pulled towards the camera, so puffs do not cut into the ground; further in front of a lowered building, whose cap would slice them, and hardly at all behind a standing one
-          float pull = min(s, mode < .5 ? 5. : 1.6); vec2 fw = normalize(uFwd.xz + 1e-5); for (int i = 0; i < 2; i++) { float b = bidAt(w.xz - fw * (i < 1 ? .5 : pull + .4)); if (b < .5 || abs(b - bd) < .5) continue; if (shut(b)) { pull += 1.6; break; } if (i < 1) pull = min(pull, .3); }
+          // pulled towards the camera, so puffs do not cut into the ground; a little more next to a dissolved building, whose cap lies just above it, and hardly at all behind a standing one
+          float pull = min(s, mode < .5 ? 5. : 1.6); vec2 fw = normalize(uFwd.xz + 1e-5); for (int i = 0; i < 2; i++) { float b = bidAt(w.xz - fw * (i < 1 ? .5 : pull + .4)); if (b < .5 || abs(b - bd) < .5) continue; if (shut(b)) { pull += .1; break; } if (i < 1) pull = min(pull, .3); }
           gl_Position = projectionMatrix * m; vec4 z = projectionMatrix * vec4(m.xyz * (1. - (mode > 2.5 ? .1 : pull) / -mc.z), 1.); gl_Position.z = z.z / z.w * gl_Position.w;
           vL = vec3(1.); vD = vec3(0., 1., 0.); if (mode > .5 && mode < 1.5 || mode > 2.5) { vL = lit(mc.xyz, 1., open(w, s * .7)); vD = Ld / (length(Ld) + .01); }
         }`,
@@ -145,7 +146,8 @@ class Bits {
   constructor(scene, n) {
     this.n = n; this.i = 0; this.d = new Float32Array(n * 18); // pos, vel, euler, spin3 -> 12, life, floor, scale3, bounce
     const g = new THREE.IcosahedronGeometry(0.58, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, Math.sign(p.getX(i)) * Math.min(0.5, Math.abs(p.getX(i)) * 1.15), p.getY(i), p.getZ(i)); g.computeVertexNormals();
-    const m = this.m = new THREE.InstancedMesh(g, patch(new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.25 }), { solid: false, byPos: true, veil: false }), n); m.frustumCulled = false; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, NONE); m.setColorAt(i, _c.set(0)); } scene.add(m); this.floor = () => 0;
+    const mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.25 }), { solid: false, byPos: true }), base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', LEFT); }; mat.customProgramCacheKey = () => 'bits';
+    const m = this.m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, NONE); m.setColorAt(i, _c.set(0)); } scene.add(m); this.floor = () => 0;
   }
   add(x, y, z, vx, vy, vz, sx, sy, sz, cr, cg, cb, floor, life = 9, bounce = 0.35) {
     const i = this.i, d = this.d, o = i * 18; this.i = (i + 1) % this.n; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz; d[o + 6] = R() * 6; d[o + 7] = R() * 6; d[o + 8] = R() * 6; d[o + 9] = r(16); d[o + 10] = r(16); d[o + 11] = r(16); d[o + 12] = life; d[o + 13] = floor + Math.min(sx, sy, sz) * 0.5; d[o + 14] = sx; d[o + 15] = sy; d[o + 16] = sz; d[o + 17] = bounce; this.m.setColorAt(i, _c.setRGB(cr, cg, cb)); this.m.instanceColor.needsUpdate = true;
@@ -178,11 +180,15 @@ function decalTex() {
     null, null, null, null, null,
     () => { for (let i = 0; i < 46; i++) { const a = h() * 6.28, d = h() ** 0.7 * C * 0.9; blob(C + Math.cos(a) * d, C + Math.sin(a) * d, 1.5 + h() * 6, 0.7, a); } },
   ];
+  const SEED = [1, 205, 409, 613, 2481, 4329, 6184, 6316, 0, 0, 0, 0, 0, 6928]; // shapes picked by eye
+  const soft = (a, w, n) => { // box blur, n times in both directions; the canvas filter blurs every stroke on its own (0.5 s in all) and Safari has none
+    for (let q = 0; q < n * 2; q++) { const d = new Float32Array(DS * DS); for (let j = 0; j < DS; j++) { const o = j * DS; let t = 0; for (let i = -w; i <= w; i++) t += a[o + Math.max(0, i)]; for (let i = 0; i < DS; i++) { d[i * DS + j] = t / (2 * w + 1); t += a[o + Math.min(DS - 1, i + w + 1)] - a[o + Math.max(0, i - w)]; } } a = d; } return a;
+  };
   for (let k = 0; k < 14; k++) {
-    g.clearRect(0, 0, DS, DS); g.fillStyle = '#fff'; g.filter = 'blur(1.2px)'; draw[k]?.(); g.filter = 'none'; const im = g.getImageData(0, 0, DS, DS).data; g.clearRect(0, 0, DS, DS); g.filter = 'blur(7px)'; draw[k]?.(); g.filter = 'none'; const th = g.getImageData(0, 0, DS, DS).data, ox = k % DT * DS, oy = (k / DT | 0) * DS;
+    sd = SEED[k] || 1; g.clearRect(0, 0, DS, DS); g.fillStyle = '#fff'; draw[k]?.(); const px = g.getImageData(0, 0, DS, DS).data, raw = new Float32Array(DS * DS); for (let i = 0; i < raw.length; i++) raw[i] = px[i * 4 + 3] / 255; const im = draw[k] ? soft(raw, 1, 2) : raw, th = draw[k] ? soft(raw, 6, 3) : raw, ox = k % DT * DS, oy = (k / DT | 0) * DS;
     for (let j = 0; j < DS; j++) for (let i = 0; i < DS; i++) { // r alpha, g tone, b gloss, a thickness
-      const u = (i + 0.5) / DS, v = (j + 0.5) / DS, x = u * 2 - 1, y = v * 2 - 1, q = Math.hypot(x, y), s = (j * DS + i) * 4, n = (draw[k] && k > 2 ? im[s + 3] : q < 1.1 || k === 12) ? fbm(u, v, 5, 4, 600 + k) : 0.5; let a = im[s + 3] / 255, h = th[s + 3] / 255 * (0.8 + n * 0.4), t = 1.3 - h * 0.7 + (n - 0.5) * 0.35, w = 1;
-      if (k < 3 && q < 1.1) { const f = 0.66 - q + (fbm(u, v, 3, 4, 21 + k) - 0.5) * 0.62; if (f > 0) { a = Math.max(a, ss(0, 0.035, f)); h = Math.max(h, ss(0, 0.2, f)); t = 1.3 - h * 0.7 + (n - 0.5) * 0.35; } }
+      const u = (i + 0.5) / DS, v = (j + 0.5) / DS, x = u * 2 - 1, y = v * 2 - 1, q = Math.hypot(x, y), s = j * DS + i, n = (draw[k] && k > 2 ? im[s] : q < 1.1 || k === 12) ? fbm(u, v, 5, 4, 600 + k) : 0.5; let a = im[s], h = th[s] * (0.8 + n * 0.4), t = 1.3 - h * 0.7 + (n - 0.5) * 0.35, w = 1;
+      if (k < 3 && q < 1.1) { const f = 0.66 - q + (fbm(u, v, 3, 4, 21 + k) - 0.5) * 0.62; if (f > 0) { a = Math.max(a, ss(0, 0.035, f)); h = Math.max(h, ss(0, 0.2, f)); t = 1 - h * 0.42 + (n - 0.5) * 0.4; } }
       else if (q < 1.1 && (k === 8 || k === 9)) { const ray = fbm((Math.atan2(y, x) / 6.2832 + 0.5) % 1, 0.3, 22, 3, 640 + k), m = q + (n - 0.5) * 0.5 + (ray - 0.5) * 0.7 * q; a = Math.max(ss(0.98, 0.4, m), ss(1, 0.5, q) * ss(0.56, 0.7, ray) * 0.8) * ss(1, 0.86, q) * (0.97 - ss(0.35, 0.7, m) * ss(0.4, 0.65, fbm(u, v, 22, 3, 9)) * 0.75); t = 0.3 + ss(0.3, 0.9, m) * 0.7 + ss(0.6, 0.75, fbm(u, v, 14, 3, 31 + k)) * 1.6; w = 0; }
       else if (k === 10) { const m = q + (n - 0.5) * 0.5; a = ss(0.8, 0.5, m); t = m < 0.3 ? 0.03 : 0.5 + ss(0.3, 0.6, m) * 1.6; w = 0; }
       else if (k === 11) { const p = q ** 0.7 / (q + 1e-3), n2 = fbm(u, v, 14, 3, 77), c = cell(x * p * 4.6 + n * 2.6, y * p * 4.6 + n2 * 1.6), m = q + (n - 0.5) * 0.6, z = ss(0.26, 0.4, m); a = Math.max(ss(0.4, 0.28, m), Math.max(ss(0.09, 0.02, c) * ss(1.02, 0.6, m), ss(0.72, 0.35, m + (n2 - 0.5) * 0.8) * 0.75)) * ss(1, 0.85, q); t = 0.07 + z * ss(0.02, 0.13, c) * (0.4 + 1.1 * n2); w = 0; } // hole, then broken slabs and cracks running out
@@ -192,7 +198,7 @@ function decalTex() {
   }
   const t = new THREE.DataTexture(out, DT * DS, DT * DS, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-const RING = { blood: [0, 420], mark: [420, 640], skid: [640, 1100] }, ND = 1100;
+const RING = { pool: [0, 130], blood: [130, 550], mark: [550, 770], skid: [770, 1230] }, ND = 1230; // each kind reuses its own oldest, so droplets never wipe out the pools
 class Decals {
   constructor(scene) {
     const tex = { value: decalTex() }, mat = patch(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { solid: false, byPos: true }), base = mat.onBeforeCompile, key = mat.customProgramCacheKey;
@@ -204,21 +210,26 @@ class Decals {
           if (abs(vDN.y) < .5) { // on a wall: the cut of the building on either side counts, and it ends where the wall does
             float s1 = bidOf(vWP.xz - vDN.xz * .3), c0 = bidOf(vDC.xz - vDN.xz * .3); if (abs(s1 - c0) > .5 || vWP.y > texelFetch(uCutT, ivec2(int(s1 + .5), 0), 0).r && texelFetch(uCutT, ivec2(int(s1 + .5), 0), 0).g > ign(gl_FragCoord.xy)) discard;
             vec2 wq = vWP.xz - vDN.xz * .05; if (vWP.y > uFloor + .09 && (abs(s1 - uCur) < .5 || abs(bidOf(vWP.xz + vDN.xz * .3) - uCur) < .5) && (abs(vDN.x) > abs(vDN.z) ? cell(uWallT, wq + vec2(.5, 0.)).r : cell(uWallT, wq + vec2(0., .5)).g) > ign(gl_FragCoord.xy)) discard; // the wall itself is switched off
-          } else if (vWP.y > .3 && abs(bidOf(vWP.xz) - bidOf(vDC.xz)) > .5) discard; // not past the edge of an upper floor`)
+          } else { if (vWP.y > .3 && abs(bidOf(vWP.xz) - bidOf(vDC.xz)) > .5) discard; ${LEFT} } // not past the edge of an upper floor`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.95, vK.y + .08, dt4.b);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= .35; reflectedLight.directSpecular *= .035 / (.035 + max(reflectedLight.directSpecular.r, max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b)));'); };
     mat.customProgramCacheKey = () => key() + 'decal';
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.k = new THREE.InstancedBufferAttribute(new Float32Array(ND * 3), 3); g.setAttribute('dk', this.k);
-    const m = this.m = new THREE.InstancedMesh(g, mat, ND); m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 1; for (let i = 0; i < ND; i++) { m.setMatrixAt(i, NONE); m.setColorAt(i, _c.set(0)); } scene.add(m); this.at = { blood: 0, mark: 0, skid: 0 }; this.grow = [];
+    const m = this.m = new THREE.InstancedMesh(g, mat, ND); m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = 1; for (let i = 0; i < ND; i++) { m.setMatrixAt(i, NONE); m.setColorAt(i, _c.set(0)); } scene.add(m); this.at = { pool: 0, blood: 0, mark: 0, skid: 0 }; this.grow = []; this.pools = [];
   }
-  slot(ring) { const [a, b] = RING[ring], i = a + this.at[ring]; this.at[ring] = (this.at[ring] + 1) % (b - a); for (let k = this.grow.length - 1; k >= 0; k--) if (this.grow[k].i === i) this.grow.splice(k, 1); return i; }
+  slot(ring) { const [a, b] = RING[ring], i = a + this.at[ring]; this.at[ring] = (this.at[ring] + 1) % (b - a); if (ring === 'pool') this.pools[i] = null; for (let k = this.grow.length - 1; k >= 0; k--) if (this.grow[k].i === i) this.grow.splice(k, 1); return i; }
   // On the ground: turned by a, sx by sz. rough: 0.1 is wet. time: how long it takes to spread, after a wait.
   add(ring, tile, x, y, z, sx, sz, a, cr, cg, cb, rough, alpha = 1, time = 0, wait = 0) {
-    if (ring === 'blood') { cr *= 0.74; cg *= 0.74; cb *= 0.74; } const i = this.slot(ring); this.k.setXYZ(i, tile, rough, alpha); this.k.needsUpdate = true; this.m.setColorAt(i, _c.setRGB(cr, cg, cb)); this.m.instanceColor.needsUpdate = true; const o = { i, x, y: y + 0.012 + R() * 0.012, z, sx, sz, a, t: -wait, d: time, nx: 0, nz: 0 }; if (time || wait) this.grow.push(o); this.set(o, time || wait ? 0 : 1); return o;
+    if (ring === 'blood' || ring === 'pool') { cr *= 0.74; cg *= 0.74; cb *= 0.74; } const i = this.slot(ring); this.k.setXYZ(i, tile, rough, alpha); this.k.needsUpdate = true; this.m.setColorAt(i, _c.setRGB(cr, cg, cb)); this.m.instanceColor.needsUpdate = true; const o = { i, x, y: y + 0.012 + R() * 0.012, z, sx, sz, a, t: -wait, d: time, nx: 0, nz: 0 }; if (time || wait) this.grow.push(o); this.set(o, time || wait ? 0 : 1); return o;
   }
   wall(ring, tile, x, y, z, nx, nz, size, a, cr, cg, cb, rough, wait = 0) { const o = this.add(ring, tile, x, y, z, size, size, a, cr, cg, cb, rough, 1, wait ? 0.01 : 0, wait); o.y = y; o.nx = nx; o.nz = nz; o.x += nx * (0.015 + R() * 0.012); o.z += nz * (0.015 + R() * 0.012); this.set(o, wait ? 0 : 1); }
-  set(o, k) { if (o.nx || o.nz) { _m.makeBasis(_a.set(o.nz, 0, -o.nx), _b.set(o.nx, 0, o.nz), _p.set(0, -1, 0)); _q.setFromRotationMatrix(_m); if (o.a) _q.multiply(new THREE.Quaternion().setFromAxisAngle(UP, o.a)); } else _q.setFromAxisAngle(UP, o.a); this.m.setMatrixAt(o.i, k <= 0 ? NONE : _m.compose(_p.set(o.x, o.y, o.z), _q, _s.set(o.sx * k, 1, o.sz * k))); this.m.instanceMatrix.needsUpdate = true; }
-  update(dt) { for (let i = this.grow.length - 1; i >= 0; i--) { const g = this.grow[i]; g.t += dt; if (g.t < 0) continue; const k = g.d ? Math.min(1, g.t / g.d) : 1; this.set(g, 0.3 + 0.7 * (1 - (1 - k) ** 3)); if (k >= 1) this.grow.splice(i, 1); } }
-  clear() { for (let i = 0; i < ND; i++) this.m.setMatrixAt(i, NONE); this.m.instanceMatrix.needsUpdate = true; this.grow.length = 0; }
+  // Blood that runs into a pool widens it: a second outline across the first looks like scales.
+  feed(x, y, z, size, green) {
+    const o = this.pools.find(o => o && o.green === green && Math.abs(o.y - y) < 0.1 && o.sx + o.sz < 4.6 && Math.hypot(o.x - x, o.z - z) < (o.sx + o.sz + size * 2) * 0.13); if (!o) return false;
+    const k = Math.sqrt(1 + 0.8 * size * size / (o.sx * o.sz)); o.f = o.k / k; o.sx *= k; o.sz *= k; o.t = -0.35; o.d = 4.5; if (!this.grow.includes(o)) this.grow.push(o); return true;
+  }
+  set(o, k) { o.k = k; if (o.nx || o.nz) { _m.makeBasis(_a.set(o.nz, 0, -o.nx), _b.set(o.nx, 0, o.nz), _p.set(0, -1, 0)); _q.setFromRotationMatrix(_m); if (o.a) _q.multiply(new THREE.Quaternion().setFromAxisAngle(UP, o.a)); } else _q.setFromAxisAngle(UP, o.a); this.m.setMatrixAt(o.i, k <= 0 ? NONE : _m.compose(_p.set(o.x, o.y, o.z), _q, _s.set(o.sx * k, 1, o.sz * k))); this.m.instanceMatrix.needsUpdate = true; }
+  update(dt) { for (let i = this.grow.length - 1; i >= 0; i--) { const g = this.grow[i]; g.t += dt; if (g.t < 0) continue; const k = g.d ? Math.min(1, g.t / g.d) : 1, f = g.f ?? 0.3; this.set(g, f + (1 - f) * (1 - (1 - k) ** 3)); if (k >= 1) this.grow.splice(i, 1); } }
+  clear() { for (let i = 0; i < ND; i++) this.m.setMatrixAt(i, NONE); this.m.instanceMatrix.needsUpdate = true; this.grow.length = this.pools.length = 0; }
 }
 
 // ---------- the game's effects ----------
@@ -289,7 +300,7 @@ export class FX {
     for (let i = 0; i < (head ? 4 : 2); i++) { const s = rnd(0.4, 1.7) * v; o = this.puff(x + ux * 0.15, y, z + uz * 0.15, ux * s * 1.6 + r(0.4), rnd(0.1, 0.9), uz * s * 1.6 + r(0.4), rnd(0.28, 0.5), 0.22, rnd(0.65, 0.95) * (head ? 1.35 : 1), c, 2.4, 0.62, 3, 1.5, T.mist); d[o + 25] = 30; }
     for (let i = 0; i < (head ? 3 : 2); i++) { const s = rnd(1.4, 3.2) * v; o = S.put(T.spat + (R() * 2 | 0), LIT, 0, x + ux * 0.2, y, z + uz * 0.2, ux * s + r(0.3), rnd(0.2, 1.2), uz * s + r(0.3), rnd(0.25, 0.42), 0.25, rnd(0.8, 1.25) * (head ? 1.25 : 1), c[0] * 1.7, c[1] * 1.7, c[2] * 1.7, 1, 5, 1.5); d[o + 25] = 40; d[o + 26] = 0.25; }
     for (let i = 0; i < n * 1.3; i++) { const s = rnd(0.8, 4.6) * v, w = rnd(0.035, 0.085); o = S.put(T.drop, LIT, 0, x, y, z, ux * s + r(1), rnd(0.2, 3) + (head ? 0.8 : 0), uz * s + r(1), 1.6, w, w, c[0] * 1.8, c[1] * 1.8, c[2] * 1.8, 1, 10, 0.35); d[o + 12] = floor + 0.03; d[o + 22] = 0.022; d[o + 24] = R() < (head ? 0.4 : 0.3) ? 2 : 1; d[o + 25] = 60; d[o + 27] = 20; }
-    if (head) for (let i = 0; i < 5; i++) { const s = rnd(0.05, 0.11); this.bits.add(x, y, z, ux * rnd(0.5, 3.5) * v + r(1.2), rnd(1, 3.4), uz * rnd(0.5, 3.5) * v + r(1.2), s, s * 0.7, s * 0.6, c[0] * 1.6, c[1] * 1.6 + 0.01, c[2] * 1.6 + 0.01, floor, 11, 0.12); }
+    if (head) for (let i = 0; i < 6; i++) { const s = rnd(0.03, 0.095), q = rnd(0.35, 1), bone = i === 0 && !green ? 0.07 : 0; this.bits.add(x, y, z, ux * rnd(0.5, 3.5) * v + r(1.2), rnd(1, 3.4), uz * rnd(0.5, 3.5) * v + r(1.2), s, s * rnd(0.25, 0.6), s * rnd(0.4, 0.9), c[0] * q + bone, c[1] * q + bone * 0.7, c[2] * q + bone * 0.5, floor, 11, 0.12); }
     if (!l) return; const q = (head ? 1.5 : 1.05) * (0.6 + 0.4 * v) * rnd(0.8, 1.2), a = Math.atan2(-uz, ux) + r(0.25); // spatter behind, on the floor or on a wall close by
     if (l > 0.3) { _a.set(x, y, z); _b.set(ux, -0.12, uz).normalize(); const [t, nx, nz] = this.env.hit(_a, _b, 2.1); if (t < 2.1 && (nx || nz)) { this.dec.wall('blood', R() < 0.6 ? 7 : 1, x + _b.x * t, y + _b.y * t, z + _b.z * t, nx, nz, q * rnd(0.65, 0.95), r(0.2), c[0], c[1], c[2], 0.2, t / 8); return; } }
     if (R() < (head ? 1 : 0.6)) { const k = q * 0.5 + 0.35 * v; this.dec.add('blood', 3 + (R() * 3 | 0), x + ux * k, floor, z + uz * k, q * 1.5, q, a, c[0], c[1], c[2], 0.16, 1, 0.12, 0.16); }
@@ -301,7 +312,7 @@ export class FX {
     const o = this.puff(x, y + 0.1, z, dx * 0.7, 0.7, dz * 0.7, 0.55, 0.35, 1.5, c, 2.6, 0.7, 2, 0.5, T.mist); d[o + 25] = 40;
     if (stump) for (let i = 1; i < 9; i++) this.later(i * 0.07, () => { const h = Math.max(0.25, 1.35 - (i * 0.07 / 0.5) ** 2 * 0.75), px = x + dx * i * 0.05, pz = z + dz * i * 0.05; for (let q = 0; q < 3; q++) { const w = rnd(0.05, 0.08), o = S.put(T.drop, LIT, 0, px, floor + h, pz, dx * 0.6 + r(0.5), (2.6 - i * 0.2) * rnd(0.7, 1.1), dz * 0.6 + r(0.5), 1.2, w, w, c[0] * 1.8, c[1] * 1.8, c[2] * 1.8, 1, 10, 0.2); d[o + 12] = floor + 0.03; d[o + 22] = 0.03; d[o + 24] = R() < 0.2 ? 2 : 1; d[o + 27] = 20; } });
   }
-  decal(x, y, z, size, shade = 1, col = null) { const c = col ? BILE : [BLOOD[0] * shade * 0.85, BLOOD[1], BLOOD[2]], big = size > 0.8; this.dec.add('blood', big ? R() * 3 | 0 : 6, x, y, z, size * 1.15, size * rnd(0.85, 1.15), R() * 6.28, c[0], c[1], c[2], 0.1, 1, big ? 4.5 : 0.25, big ? 0.35 : 0); }
+  decal(x, y, z, size, shade = 1, col = null) { const c = col ? BILE : [BLOOD[0] * shade * 0.85, BLOOD[1], BLOOD[2]], big = size > 0.8; if (big && this.dec.feed(x, y, z, size, !!col)) return; const o = this.dec.add(big ? 'pool' : 'blood', big ? R() * 3 | 0 : 6, x, y, z, size * rnd(0.8, 1.15), size * rnd(0.65, 1.05), R() * 6.28, c[0], c[1], c[2], 0.1, 1, big ? 4.5 : 0.25, big ? 0.35 : 0); if (big) { o.green = !!col; this.dec.pools[o.i] = o; } }
 
   // ---------- fire and smoke ----------
   fire(x, y, z, size) { // one lick of flame; callers repeat it every few frames
@@ -327,7 +338,7 @@ export class FX {
     for (let i = 0; i < 20 * q; i++) { const a = R() * 6.283, e = R(), v = rnd(1.5, 5.5) * Math.sqrt(q); o = S.put(T.ball + (R() * 2 | 0), FIRE, 0.45, x + Math.cos(a) * 0.3, y + 0.45 + e * 0.3, z + Math.sin(a) * 0.3, Math.cos(a) * v * (1 - e * 0.5), 0.8 + e * 5, Math.sin(a) * v * (1 - e * 0.5), rnd(0.38, 0.75), 0.8 * q, rnd(1.9, 3.1) * q, 3.9, 3.3, 2.8, 1, -1.2, 3.2); d[o + 17] = R() * 6.28; d[o + 18] = r(1.4); d[o + 25] = 30; d[o + 26] = 0.8; d[o + 27] = 4; d[o + 28] = 0.6; }
     for (let i = 0; i < 22 * q; i++) { const a = R() * 6.283, e = R(), v = rnd(0.5, 3.4); o = this.puff(x + Math.cos(a) * 0.5, y + 0.6 + e, z + Math.sin(a) * 0.5, Math.cos(a) * v, 1.2 + e * 3.4, Math.sin(a) * v, rnd(1.8, 4), 1.1 * q, rnd(2.4, 4.2) * q, e < 0.6 ? [0.1, 0.095, 0.09] : [0.17, 0.16, 0.15], 1, 1, 1.5, -0.25); d[o + 23] = 0.6; d[o + 25] = 3; d[o + 26] = 0.3; }
     // sparks, embers, debris
-    for (let i = 0; i < 38 * q; i++) { const a = R() * 6.283, v = rnd(4, 15); this.spark(x, y + 0.4, z, Math.cos(a) * v, rnd(1, 9), Math.sin(a) * v, rnd(0.35, 1.05), rnd(0.045, 0.085), floor, 1); }
+    for (let i = 0; i < 52 * q; i++) { const a = R() * 6.283, v = 2 + 17 * R() ** 1.5; this.spark(x, y + 0.4, z, Math.cos(a) * v, 1 + 10 * R() ** 1.4, Math.sin(a) * v, rnd(0.3, 1.1), rnd(0.022, 0.05), floor, 0.8); }
     for (let i = 0; i < 26 * q; i++) this.ember(x + r(0.8), y + 0.6 + R(), z + r(0.8), 3, 1.6);
     for (let i = 0; i < 26 * q; i++) { const a = R() * 6.283, v = rnd(1.5, 8), s = rnd(0.05, 0.17), c = rnd(0.05, 0.22); this.bits.add(x, y + 0.3, z, Math.cos(a) * v, rnd(2.5, 9), Math.sin(a) * v, s, s * rnd(0.4, 0.9), s * rnd(0.5, 0.9), c, c * 0.95, c * 0.9, floor, rnd(6, 13), 0.3); }
     for (let i = 0; i < 5 * q; i++) { const a = R() * 6.283, l = rnd(0.4, 2.1) * q, fx = x + Math.cos(a) * l, fz = z + Math.sin(a) * l, n = rnd(14, 40) | 0; for (let k = 0; k < n; k++) this.later(0.35 + k * 0.075, () => this.fire(fx, floor + 0.02, fz, 0.5 * (1 - k / n) + 0.12)); }
@@ -338,9 +349,9 @@ export class FX {
     const S = this.S, d = S.d; let o; this.light(x, y + 1.2, z, 0xc8c090, 6, 7);
     for (let i = 0; i < 16; i++) { const a = R() * 6.283, v = rnd(0.8, 5.5); o = this.puff(x, y + rnd(0.6, 1.2), z, Math.cos(a) * v, rnd(-0.4, 2.6), Math.sin(a) * v, rnd(0.3, 0.75), 0.4, rnd(1, 2), i % 3 ? BLOOD : BILE, 1.9, 0.9, 3, 2, T.mist); d[o + 25] = 40; d[o + 26] = 0.7; o = S.put(T.spat + (i & 1), LIT, 0, x, y + 1, z, Math.cos(a) * v * 0.9, rnd(0.4, 3), Math.sin(a) * v * 0.9, rnd(0.3, 0.55), 0.25, rnd(0.7, 1.2), i % 3 ? 0.15 : 0.1, i % 3 ? 0.01 : 0.09, i % 3 ? 0.006 : 0.02, 1, 7, 1.6); d[o + 25] = 40; d[o + 26] = 0.5; }
     for (let i = 0; i < 90; i++) { const a = R() * 6.283, v = 0.6 + 8 * R() ** 1.7, w = rnd(0.03, 0.085), c = i % 3 ? BLOOD : BILE, e = R() * 0.75; o = S.put(T.drop, LIT, 0, x + Math.cos(a + r(0.6)) * e, y + rnd(0.3, 1.4), z + Math.sin(a + r(0.6)) * e, Math.cos(a) * v, rnd(0, 5.5) * rnd(0.5, 1), Math.sin(a) * v, 2, w, w, c[0] * 1.9, c[1] * 1.9, c[2] * 1.9, 1, 10, 0.3); d[o + 12] = floor + 0.03; d[o + 22] = 0.008 + 0.03 * R() ** 2; d[o + 24] = R() < 0.35 ? 2 : 1; d[o + 25] = 60; d[o + 27] = 20; }
-    for (let i = 0; i < 16; i++) { const a = R() * 6.283, v = rnd(1, 5), s = rnd(0.07, 0.19); this.bits.add(x, y + 0.9, z, Math.cos(a) * v, rnd(1.5, 5.5), Math.sin(a) * v, s, s * 0.7, s * 0.6, 0.2, i & 1 ? 0.015 : 0.09, 0.015, floor, 14, 0.12); }
+    for (let i = 0; i < 16; i++) { const a = R() * 6.283, v = rnd(1, 5), s = rnd(0.06, 0.17), q = rnd(0.4, 1); this.bits.add(x, y + 0.9, z, Math.cos(a) * v, rnd(1.5, 5.5), Math.sin(a) * v, s, s * rnd(0.3, 0.7), s * rnd(0.5, 0.9), (i & 1 ? 0.1 : 0.075) * q, (i & 1 ? 0.007 : 0.05) * q, 0.008 * q, floor, 14, 0.12); }
     for (let i = 0; i < 26; i++) { const a = i * 2.4 + r(0.3), v = rnd(0.2, 2.6); o = this.puff(x + Math.cos(a) * 0.3, y + rnd(0.3, 1.1), z + Math.sin(a) * 0.3, Math.cos(a) * v, rnd(0, 0.5), Math.sin(a) * v, rnd(1.8, 4), 0.7, rnd(1.8, 3), [0.2, 0.19, 0.1], 1, 0.34, 1.6, -0.02); d[o + 23] = 0.5; d[o + 25] = 4; }
-    for (let i = 0; i < 4; i++) { const a = i * 1.7 + R(), l = rnd(1.1, 1.9); this.dec.add('blood', 3 + i % 3, x + Math.cos(a) * l * 0.5, floor, z + Math.sin(a) * l * 0.5, l, l * 0.8, -a, BILE[0] * 0.55, BILE[1] * 0.45, BILE[2] * 0.5, 0.12, 0.9, 0.15, 0.1); } this.dec.add('blood', 1, x, floor, z, 2.7, 2.4, R() * 6, 0.045, 0.036, 0.011, 0.2, 1, 1.4); this.dec.add('blood', 3, x, floor, z, 2.6, 2, R() * 6, BLOOD[0], BLOOD[1], BLOOD[2], 0.16, 1, 0.2, 0.1);
+    for (let i = 0; i < 4; i++) { const a = i * 1.7 + R(), l = rnd(1.1, 1.9); this.dec.add('blood', 3 + i % 3, x + Math.cos(a) * l * 0.5, floor, z + Math.sin(a) * l * 0.5, l, l * 0.8, -a, BILE[0] * 0.55, BILE[1] * 0.45, BILE[2] * 0.5, 0.12, 0.9, 0.15, 0.1); } this.dec.add('pool', 1, x, floor, z, 2.7, 2.4, R() * 6, 0.045, 0.036, 0.011, 0.2, 1, 1.4); this.dec.add('pool', 3, x, floor, z, 2.6, 2, R() * 6, BLOOD[0], BLOOD[1], BLOOD[2], 0.16, 1, 0.2, 0.1);
   }
   // A petrol bottle breaking: a sheet of flame that runs outwards.
   splash(x, y, z) {
@@ -445,7 +456,7 @@ export class FX {
   // Breath on the cold night air. l: people and zombies with x, y, z, yaw, vis.
   breath(l, night, dt) {
     this.night = night; this.amb.value = 1.05 - night * 0.72; if (night < 0.3) return;
-    for (const e of l) { if (e.dead || e.hid || e.car || e.down > 0 || e.headless || Math.abs(e.x - cut.uP.value.x) > 18 || Math.abs(e.z - cut.uP.value.z) > 18) continue; e.brT = (e.brT ?? R() * 3) - dt * (1 + (e.vis || 0) * 0.22); if (e.brT > 0) continue; e.brT = rnd(2.3, 3.2); const s = Math.sin(e.yaw), c = Math.cos(e.yaw), q = (e.scale || 1), y = e.y + (1.56 - (e.crouch || 0) * 0.4) * q; for (let i = 0; i < 4; i++) { const o = this.puff(e.x + s * 0.24, y, e.z + c * 0.24, s * rnd(0.4, 0.95) + (e.vx || 0) * 0.5, 0.12 + R() * 0.12, c * rnd(0.4, 0.95) + (e.vz || 0) * 0.5, rnd(0.7, 1.5), 0.1, rnd(0.4, 0.75), [0.7, 0.76, 0.85], 0.7, 0.13 * night, 1.5); this.S.d[o + 25] = 4; } }
+    for (const e of l) { if (e.dead || e.hid || e.car || e.down > 0 || e.headless || Math.abs(e.x - cut.uP.value.x) > 18 || Math.abs(e.z - cut.uP.value.z) > 18) continue; e.brT = (e.brT ?? R() * 3) - dt * (1 + (e.vis || 0) * 0.22); if (e.brT > 0) continue; e.brT = rnd(2.3, 3.2); const s = Math.sin(e.yaw), c = Math.cos(e.yaw), q = (e.scale || 1), y = e.y + (1.56 - (e.crouch || 0) * 0.4) * q; for (let i = 0; i < 4; i++) { const o = this.puff(e.x + s * 0.24, y, e.z + c * 0.24, s * rnd(0.4, 0.95) + (e.vx || 0) * 0.5, 0.12 + R() * 0.12, c * rnd(0.4, 0.95) + (e.vz || 0) * 0.5, rnd(0.7, 1.5), 0.1, rnd(0.4, 0.75), [0.7, 0.76, 0.85], 0.7, 0.21 * night, 1.5); this.S.d[o + 25] = 4; } }
   }
   update(dt, t, c) {
     this.time = t; this.dt = dt; for (let i = this.jobs.length - 1; i >= 0; i--) { const j = this.jobs[i]; if ((j[0] -= dt) <= 0) { this.jobs.splice(i, 1); j[1](); } }
