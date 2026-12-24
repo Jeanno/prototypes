@@ -28,7 +28,7 @@ function resample(p, n) {
   out.push(p.at(-1));
   return out;
 }
-function segDist(p, a, b) {
+export function segDist(p, a, b) {
   const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1);
   return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t);
 }
@@ -147,7 +147,7 @@ export class Draft {
         }
         uv.push(q); tex.push(p.tex ? p.tex(q[0], q[1]) : q); st.push(p.st(q[0], q[1])); start.push(at[i]); dS.push(s); dH.push(m); dL.push(l); panelOf.push(pi);
       });
-      p.outline = poly; p.count = uv.length - base; p.base = base;
+      p.outline = poly; p.kinds = kinds; p.count = uv.length - base; p.base = base;
     });
 
     // weld seams
@@ -169,7 +169,7 @@ export class Draft {
     return {
       n, x, part, uv: Float32Array.from(uv.flat()), tex: Float32Array.from(tex.flat()), st: Float32Array.from(st.flat()), marks: this.marks.map(m => ({ ...m, panel: this.panels.findIndex(p => p.name === m.panel) })), panelOf: Uint8Array.from(panelOf),
       rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH), dL: Float32Array.from(dL), // to the nearest seam, the nearest edge and the bottom hem
-      edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, base: p.base, count: p.count, outline: p.outline, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
+      edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, base: p.base, count: p.count, outline: p.outline, kinds: p.kinds, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
     };
   }
 }

@@ -161,8 +161,14 @@ function guides() {
 
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
 const play = new Playback(m => post({ t: 'back', f: m.f }, [m.f.buffer]));
-let level = 1, slow = 0, tick = 0, moved = 0;
-function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+let level = 1, slow = 0, steady = 0, tried = 0, before = 1, stuck = false, tick = 0, moved = 0;
+function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(12e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+/** Lowers the sharpness of moving pictures when the screen falls behind, and takes it back if that did not help. */
+function pace(gap) {
+  if (!gap || gap > 400) return; slow = slow * .96 + Math.min(gap, 60) * .04; if (++steady < 60) return;
+  if (tried) { const helped = slow < tried * .92; if (!helped) { level = before; stuck = true; } tried = 0; steady = 0; return; }
+  if (slow > 22 && level > .56 && !stuck) { tried = slow; before = level; level = Math.max(.55, level * .8); steady = 0; }
+}
 function loop(t) {
   requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
   const m = play.next(gap);
@@ -170,7 +176,7 @@ function loop(t) {
     const { lay } = m; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m);
     const was = last?.busy, now = last !== play.b; last = play.b; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); if (now) $('status').textContent = status(last); stage.moved = true; live = true;
   }
-  if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
+  if (live) { moved = t; pace(m?.lay ? 0 : gap); }
   const hold = !last?.idle || play.due || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
