@@ -10,7 +10,7 @@ import { THUMBS } from './thumbs.js';
 import { SLOTS, KINDS, inSlot, OUTFITS, DYES, dyed, lookOf, shoeKey } from './looks.js';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
-const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
+export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : GARMENTS[k].name;
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
@@ -25,7 +25,7 @@ export const panels = {
   clothes(app) {
     const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k));
     return [
-      sec('Kind', chips('kind', [[null, 'All'], ...KINDS.map(k => [k.key, k.name])], app.kind, k => { app.kind = k; app.draw(); })),
+      sec('Kind', chips('kind', [[null, 'All'], ...KINDS.map(k => [k.key, k.name])], app.kind, k => { app.kind = k; app.draw(); }, 'kinds')),
       sec('Outfits', chips('outfit', OUTFITS.map((o, i) => [i, o.name]).filter(([i]) => K ? OUTFITS[i].kind.split(' ').includes(K.key) : OUTFITS[i].star), -1, i => app.outfit(OUTFITS[i])), h('button.wide', { type: 'button', id: 'shuffle', onclick: app.shuffle }, icon('dice'), 'Shuffle an outfit')),
       SLOTS.filter(([slot]) => inSlot(slot).some(k => shows(slot, k))).map(([slot, title]) => sec(title, h('div.tiles', {}, inSlot(slot).filter(k => shows(slot, k)).map(k => { const key = slot === 'shoes' ? shoeKey(k) : k; return tile(key, slot === 'shoes' ? SHOES[k].name.replace(' shoes', '') : GARMENTS[k].name, S.wear[slot] === k, () => app.wear(slot, S.wear[slot] === k ? null : k), 'wear-' + key); })))),
     ];
@@ -51,7 +51,7 @@ export const panels = {
       sec('How it looks',
         T('l-shine', 'Shine', 1 - L.rough, 0, .8, pct, x => look('rough')(1 - x), false),
         T('l-gloss', 'Highlights', L.gloss || 0, 0, 1, pct, look('gloss'), false),
-        T('l-sheen', 'Soft edge glow', L.sheen, 0, 1, pct, look('sheen'), false),
+        T('l-sheen', 'Soft edge glow', L.sheen, 0, 1.6, x => pct(x / 1.6), look('sheen'), false),
         T('l-alpha', 'Opacity', L.alpha ?? 1, .15, 1, pct, look('alpha'), false),
         h('h3', {}, 'Weave'), chips('weave', WEAVES, L.weave, k => app.change(() => { m.look.weave = k; if (!L.depth) m.look.depth = .5; })), T('l-depth', 'Weave strength', L.depth, 0, 1, pct, look('depth'), false)),
       sec('Colour and pattern',
