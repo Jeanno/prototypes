@@ -41,6 +41,13 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 | Seam and border distances averaged between mesh points, though the points themselves are smoothed | `away()` in `surface.js` measures them on the pattern |
 | Seam lines pulled sideways by the uneven mesh beside them | `sew` in `surface.js`: a seam is smoothed along its own line |
 
+**Limbs stay in their sleeves.** Arms and legs could end up outside the clothes, in 15 of 28 cases of changing clothes while the doll moved. Two causes:
+
+| Cause | Fix |
+|---|---|
+| After dressing, the doll eased to the first pose of the motion, but the motion's clock kept its old time, so the body jumped through the cloth in one frame | `mt = 0` when dressing ends, `tick()` in `engine.js` |
+| Cloth could move 5.5 mm a substep, so going from 10 to 8 substeps lowered its top speed to 44 mm a frame; a hand in the twirl moves 58 mm | 55 mm a frame on top of the speed of the skin beside it, `step()` in `cloth.js`. A frame in which a joint moves more than 75 mm (a twirl faster than normal) is solved in parts, `tick()` |
+
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
 **Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
@@ -76,6 +83,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt, leggings and the accordion skirt are normal |
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
+| `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 
 `node toile/tools/stamp.mjs --check` tells whether the version stamp is current.

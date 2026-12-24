@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=64182aa2ca';
-import { normals } from './body.js?v=64182aa2ca';
-import { Flesh, Grid, Pairs } from './flesh.js?v=64182aa2ca';
-import { Wind } from './wind.js?v=64182aa2ca';
+import { smooth, clamp } from './math.js?v=c68d484250';
+import { normals } from './body.js?v=c68d484250';
+import { Flesh, Grid, Pairs } from './flesh.js?v=c68d484250';
+import { Wind } from './wind.js?v=c68d484250';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -539,7 +539,7 @@ export class Cloth {
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
-    const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = (this.reach || .0055) / h; // slower than the contact search can see in one frame
+    const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
@@ -547,7 +547,7 @@ export class Cloth {
       for (let i = 0; i < n; i++) {
         const o = i * 3; if (!w[i]) { p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2]; continue; }
         let a = (v[o] + acc[o] * h) * damp, b = (v[o + 1] + acc[o + 1] * h - g * fall[i]) * damp, c = (v[o + 2] + acc[o + 2] * h) * damp;
-        const m = a * a + b * b + c * c; if (m > vmax * vmax) { const k = vmax / Math.sqrt(m); a *= k; b *= k; c *= k; }
+        const m = a * a + b * b + c * c; if (m > vmax * vmax) { const q = i * 9 + 6, top = vmax + (hasC[i] ? Math.hypot(cp[q], cp[q + 1], cp[q + 2]) / dt : 0), k = Math.min(1, top / Math.sqrt(m)); a *= k; b *= k; c *= k; } // on top of the speed of the skin beside it
         p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
         x[o] += a * h; x[o + 1] += b * h; x[o + 2] += c * h;
       }
