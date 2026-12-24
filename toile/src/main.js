@@ -2,13 +2,15 @@ import { Body } from './body.js';
 import { Rig, clonePose } from './pose.js';
 import { POSES, MOTIONS } from './poses.js';
 import { GARMENTS } from './garments.js';
+import { FABRICS } from './fabrics.js';
 import { SHOES } from './shoes.js';
-import { View } from './view.js';
+import { View, PRINTS } from './view.js';
 import { Stage, LENSES, VIEWS } from './stage.js';
 import { Posing, GRIPS } from './posing.js';
-import { panels, pieces, TABS } from './panels.js';
+import { panels, pieces, TABS, WEAVES } from './panels.js';
 import { fresh, lookOf, shoeKey, shuffle } from './looks.js';
 import { h, icon, chips } from './ui.js';
+import { clamp } from './math.js';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
 const START = {
@@ -17,13 +19,30 @@ const START = {
 };
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
 
+/** What a stored value may be: [lowest, highest, whole], a list of words, or a pattern. */
+const DYE = /^#[0-9a-f]{6}$/i, RULES = {
+  shape: { sex: [0, 1], weight: [-1, 1], muscle: [-1, 1], legs: [.85, 1.3], head: [.75, 1.35] }, wind: { w: [0, 9], from: [0, 360], gust: [0, 1] },
+  style: { mode: [0, 4, 1], ink: [0, 1], width: [.5, 3], tones: [2, 7, 1], ghost: [0, 1] }, light: { az: [-99, 99], el: [.1, 1.5], soft: [0, 1], key: [0, 1.6], fill: [0, 1.2], warm: [-.6, 1] },
+  mat: { density: [.02, 1], bend: [3e-7, 6e-4], stretch: [40, 4000], shear: [8, 1100], thick: [3e-4, .008], mu: [.01, 1] }, look: { rough: [0, 1], gloss: [0, 1], sheen: [0, 1.6], alpha: [.1, 1], depth: [0, 1], weave: WEAVES.map(w => w[0]) },
+  skin: { c1: DYE, c2: DYE, c3: DYE, c4: DYE, lace: DYE, lining: DYE, trim: DYE, thread: DYE, print: [0, PRINTS.length - 1, 1], scale: [.01, .4], shift: [0, 1], stitch: [0, 2, 1] }, cam: { az: [-999, 999], el: [-.6, 1.45], span: [.18, 5], x: [-1.5, 2.4], y: [-1.5, 2.4], z: [-1.5, 2.4] },
+};
+const has = Object.hasOwn, nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+/** Copies the values that pass their rule from one object to another. */
+function sift(to, from, rules) {
+  for (const n in from) { if (!has(rules, n)) continue; const r = rules[n], x = from[n]; if (r instanceof RegExp ? r.test(x) : Number.isFinite(r[0]) ? Number.isFinite(x) : r.includes(x)) to[n] = Number.isFinite(r[0]) ? clamp(r[2] ? Math.round(x) : x, r[0], r[1]) : x; } return to;
+}
+function remake(k, m) {
+  const o = fresh(k); sift(o.skin, m?.skin, RULES.skin); if (!has(GARMENTS, k)) return o; if (has(FABRICS, m?.fabric)) o.fabric = m.fabric;
+  sift(o.params, m?.params, Object.fromEntries(GARMENTS[k].params.map(p => [p.key, [p.min, p.max]]))); sift(o.mat, m?.mat, RULES.mat); sift(o.look, m?.look, RULES.look); return o;
+}
+const standing = p => typeof p === 'string' ? has(POSES, p) : !!p?.q && nums(p.offset, 3) && nums([p.curlL, p.curlR], 2) && Object.values(p.q).every(q => nums(q, 4));
 /** Fills gaps in a stored state, and drops anything this version does not know. */
 function mend(s) {
-  const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) for (const n in o[k]) if (typeof s?.[k]?.[n] === 'number' && isFinite(s[k][n])) o[k][n] = s[k][n];
-  if (s?.wear) for (const k in o.wear) o.wear[k] = (k === 'shoes' ? SHOES : GARMENTS)[s.wear[k]] ? s.wear[k] : null;
-  for (const k in s?.make || {}) if (GARMENTS[k] || SHOES[k.slice(5)]) { const f = fresh(k), m = s.make[k]; o.make[k] = { ...f, ...m, skin: { ...f.skin, ...m.skin } }; }
-  if (typeof s?.pose === 'string' ? POSES[s.pose] : s?.pose?.q) o.pose = s.pose; if (MOTIONS[s?.motion]) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (PAPER[s?.ground]) o.ground = s.ground;
-  for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; if (s?.pace > 0) o.pace = s.pace; return o;
+  const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) sift(o[k], s?.[k], RULES[k]);
+  if (typeof s?.wear === 'object' && s.wear) for (const k in o.wear) { const w = s.wear[k]; o.wear[k] = (k === 'shoes' ? has(SHOES, w) : has(GARMENTS, w) && GARMENTS[w].slot === k) ? w : null; }
+  for (const k in s?.make) if (has(GARMENTS, k) || (k.startsWith('shoe-') && has(SHOES, k.slice(5)))) o.make[k] = remake(k, s.make[k]);
+  if (standing(s?.pose)) o.pose = s.pose; if (has(MOTIONS, s?.motion)) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (has(PAPER, s?.ground)) o.ground = s.ground;
+  for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; return sift(o, s, { pace: [.2, 1.6] });
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...app.S, cam: stage.cam, tab })); } catch {} };
 
@@ -37,7 +56,7 @@ const app = {
   edit(f) { f(); sync(); },
   commit() { const now = JSON.stringify(app.S); if (now !== past.at(-1)) { past.push(now); if (past.length > 120) past.shift(); future = []; } keep(); app.draw(); },
   change(f) { f(); sync(); app.commit(); },
-  draw() { drawPanel(); }, tab(t) { tab = t; app.draw(true); $('body').scrollTop = 0; },
+  draw() { drawPanel(); }, tab(t) { tab = t; keep(); app.draw(); $('body').scrollTop = 0; },
   wear(slot, k) {
     const W = app.S.wear; W[slot] = k; if (slot === 'top' && GARMENTS[k]?.dress) W.bottom = null; if (slot === 'bottom' && k && GARMENTS[W.top]?.dress) W.top = 'tee';
     app.sel = k ? (slot === 'shoes' ? shoeKey(k) : k) : app.sel; app.change(() => {});
@@ -52,14 +71,16 @@ const app = {
 
   // ---- posing
   current: () => last?.pose ? clonePose(last.pose) : poseOf(app.S),
+  /** The pose the doll is heading for, which it may not have reached yet. */
+  aim: () => app.S.motion ? app.current() : poseOf(app.S),
   settle(P) { app.S.pose = P; app.S.motion = null; sent.pose = copy(P); sent.motion = null; },
-  pick(k) { posing.begin(app.current()); app.joint = { key: k, v: [0, 0, 0] }; setMode('pose'); app.draw(); },
+  pick(k) { posing.begin(app.aim()); app.joint = { key: k, v: [0, 0, 0] }; setMode('pose'); app.draw(); },
   turn(i, x) { const j = app.joint; j.v[i] = x; app.live(posing.turn(GRIPS[j.key][1], j.v)); },
   live(P) { thaw(); app.next = P; send('pose', () => post({ t: 'pose', pose: P, live: true })); },
   turned() { const j = app.joint; if (app.next) { app.settle(app.next); app.next = null; } app.commit(); app.joint = j; app.draw(); },
-  curl: s => app.current()['curl' + s] ?? .3,
-  setCurl(s, x) { const P = app.next ||= app.current(); P['curl' + s] = x; app.live(P); if (app.joint) posing.begin(P); },
-  mirror() { const P = posing.mirror(app.current()); app.joint = null; app.change(() => { app.S.pose = P; app.S.motion = null; }); },
+  curl: s => app.aim()['curl' + s] ?? .3,
+  setCurl(s, x) { const P = app.next ||= app.aim(); P['curl' + s] = x; app.live(P); if (app.joint) { posing.begin(P); app.joint.v = [0, 0, 0]; } },
+  mirror() { const P = posing.mirror(app.aim()); app.joint = null; app.change(() => { app.S.pose = P; app.S.motion = null; }); },
   hold() { const P = app.current(); app.change(() => { app.S.pose = P; app.S.motion = null; }); },
 };
 const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clonePose(s.pose);
@@ -97,15 +118,16 @@ let unit = 0; function headUnit() { if (unit) return unit; let lo = 9, hi = 0; c
 
 // ---- page
 function drawPanel() {
-  const at = document.activeElement?.id, box = $('body'), y = box.scrollTop, side = [...box.querySelectorAll('.tiles,.chips')].map(e => e.scrollLeft);
-  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.id === 'tab-' + tab)); $('body').setAttribute('aria-labelledby', 'tab-' + tab);
-  const was = box.dataset.tab === tab; box.dataset.tab = tab; box.replaceChildren(...panels[tab](app).flat(3).filter(Boolean)); if (was) { box.scrollTop = y; box.querySelectorAll('.tiles,.chips').forEach((e, i) => { e.scrollLeft = side[i] || 0; }); }
-  if (at && document.activeElement?.id !== at) $(at)?.focus({ preventScroll: true }); if (tab === 'fit') cutting(); bar();
+  const at = document.activeElement?.id, box = $('body'), y = box.scrollTop, rows = () => [...box.querySelectorAll('.tiles,.chips')].map(e => [e.firstChild?.id, e]), side = new Map(rows().map(([k, e]) => [k, e.scrollLeft]));
+  for (const b of $('tabs').children) { const on = b.id === 'tab-' + tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; } $('body').setAttribute('aria-labelledby', 'tab-' + tab);
+  const was = box.dataset.tab === tab; box.dataset.tab = tab; box.replaceChildren(...panels[tab](app).flat(3).filter(Boolean)); if (was) { box.scrollTop = y; for (const [k, e] of rows()) e.scrollLeft = side.get(k) || 0; }
+  for (const e of box.querySelectorAll('.kinds,.worn')) { const c = e.querySelector('[aria-pressed=true]'); if (c && (c.offsetLeft < e.scrollLeft || c.offsetLeft + c.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = c.offsetLeft - 40; }
+  if (at && document.activeElement?.id !== at) ($(at) || box).focus({ preventScroll: true }); if (tab === 'fit') cutting(); bar();
 }
 function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
-function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.setAttribute('aria-pressed', String(frozen)); }
+function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); }
 function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); keep(); app.draw(); }
-function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose') app.joint = null; $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
+function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
 
 const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
 function dots() {
@@ -114,8 +136,8 @@ function dots() {
   stage.handles(list); guides();
 }
 function guides() {
-  const g = $('guides'), on = app.S.guides; g.style.display = on ? '' : 'none'; if (!on) return; const u = headUnit(), H = body.height, c = view.cam, W = view.canvas.clientWidth, T = view.canvas.clientHeight, m = c.matrixWorld.elements, L = [m[0], m[2]].map(x => x / Math.hypot(m[0], m[2])), p = (s, y) => { const v = c.position.clone().set(L[0] * s, y, L[1] * s).project(c); return [((v.x + 1) / 2 * W).toFixed(1), ((1 - v.y) / 2 * T).toFixed(1)]; };
-  let s = ''; for (let k = 0; H - k * u > -.02 * u; k++) { const a = p(-.62, H - k * u), b = p(.62, H - k * u); s += `<path d="M${a} L${b}"/><text x="${a[0]}" y="${a[1] - 5}">${k ? k + (k > 1 ? ' heads' : ' head') : 'Crown'}</text>`; } if ((H / u) % 1 > .03) { const a = p(-.62, 0), b = p(.62, 0); s += `<path d="M${a} L${b}"/>`; } g.innerHTML = s;
+  const g = $('guides'), on = app.S.guides; g.style.display = on ? '' : 'none'; if (!on) return; const u = headUnit(), H = body.height, c = view.cam, W = view.canvas.clientWidth, T = view.canvas.clientHeight, m = c.matrixWorld.elements, L = [m[0], m[2]].map(x => x / Math.hypot(m[0], m[2])), p = (s, y) => { const v = c.position.clone().set(L[0] * s, y, L[1] * s).project(c); return [+((v.x + 1) / 2 * W).toFixed(1), +((1 - v.y) / 2 * T).toFixed(1)]; };
+  let s = '', low = -99; for (let k = 0; H - k * u > -.02 * u; k++) { const a = p(-.62, H - k * u), b = p(.62, H - k * u); s += `<path d="M${a} L${b}"/>`; if (b[1] - low > 17) { low = b[1]; s += `<text x="${Math.min(W - 8, b[0])}" y="${b[1] - 5}">${k ? k + (k > 1 ? ' heads' : ' head') : 'Crown'}</text>`; } } if ((H / u) % 1 > .03) { const a = p(-.62, 0), b = p(.62, 0); s += `<path d="M${a} L${b}"/>`; } g.innerHTML = s;
 }
 
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
@@ -134,12 +156,14 @@ function receive(m) {
 }
 
 // ---- pictures
+/** How far the doll and its clothes stick out from the upright line through p. */
+function reach(p) { let r = 0; for (const { attributes: { position: { array: a } } } of [view.bodyGeo, ...view.G.filter(g => g.group.visible).map(g => g.geo)]) for (let i = 0; i < a.length; i += 51) r = Math.max(r, Math.hypot(a[i] - p[0], a[i + 2] - p[2])); return r; }
 async function picture(kind, long) {
-  busy = true; $('veil').hidden = false; $('save-menu').hidden = true; const cam = { ...stage.cam }; await new Promise(f => setTimeout(f, 60));
+  busy = true; $('veil').hidden = false; menu(false, true); const cam = { ...stage.cam }; await new Promise(f => setTimeout(f, 60));
   try {
     let out; if (kind === 'sheet') {
       const V = ['front', 'three', 'side', 'back'], H = Math.round(long / 4 / .5), W = Math.round(long / 4), ctx = (out = Object.assign(document.createElement('canvas'), { width: W * 4, height: H })).getContext('2d'), [a, b] = PAPER[app.S.ground], g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, b); g.addColorStop(1, a); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 4, H);
-      const P = last?.joints.pelvis || [0, .9, 0], r = view.radius; for (const [i, k] of V.entries()) { $('veil-text').textContent = `Drawing ${VIEWS[k][0].toLowerCase()} view, ${i + 1} of 4`; Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span: Math.max(1.95, r * 2.05) }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
+      const P = last?.joints.pelvis || [0, .9, 0], span = Math.max(1.95, view.radius * 2.05, reach(P) * 4.1); for (const [i, k] of V.entries()) { $('veil-text').textContent = `Drawing ${VIEWS[k][0].toLowerCase()} view, ${i + 1} of 4`; Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
     } else { $('veil-text').textContent = 'Drawing your picture'; const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); out = await view.still(W, H, 64, kind === 'clear'); }
     await deliver(out, { png: 'toile.png', clear: 'toile-no-background.png', sheet: 'toile-turnaround.png' }[kind]);
   } catch (e) { console.error(e); say('The picture could not be made. Try a smaller size.'); }
@@ -170,26 +194,28 @@ async function start(hot) {
       if (what === 'down') { app.next = null; posing.begin(app.current()); } else if (what === 'move') app.live(posing.move(k, p)); else if (what === 'tap') app.pick(k); else { if (app.next) { app.settle(app.next); app.next = null; app.joint = null; app.commit(); } }
     },
   });
-  if (old?.cam && Object.values(old.cam).every(Number.isFinite)) Object.assign(stage.cam, old.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab;
+  sift(stage.cam, old?.cam, RULES.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab;
   post = await solver(); post({ t: 'init', meta, buf: buf.slice(0) }); fit(1); stage.apply(); sync(); past = [JSON.stringify(app.S)]; app.sel ||= app.worn()[0] || null;
   if (app.S.wear.bottom && app.sel === app.S.wear.top) app.sel = app.S.wear.bottom; setMode('look'); app.draw(); $('load').hidden = true; requestAnimationFrame(loop);
   window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, get view() { return view; }, get last() { return last; } };
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js'), take = host(m => setTimeout(() => receive(m))); return m => setTimeout(() => take(m)); };
+  const here = async () => { const { host } = await import('./worker.js'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
   try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('tabs').append(...TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', id: 'tab-' + k, 'aria-controls': 'body', onclick: () => { if ($('app').classList.contains('low')) lower(false); app.tab(k); } }, icon(k), h('span', {}, l))));
+$('tabs').onkeydown = e => { const n = TABS.length, i = TABS.findIndex(t => t[0] === tab), to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const b = $('tab-' + TABS[to][0]); b.click(); b.focus(); };
 $('modes').append(...[['look', 'turn', 'Turn'], ['pull', 'pull', 'Pull cloth'], ['pose', 'pose', 'Pose']].map(([k, i, l]) => h('button', { type: 'button', id: 'mode-' + k, onclick: () => setMode(k) }, icon(i), h('span', {}, l))));
 for (const [k, f] of [['undo', () => step(past, future)], ['redo', () => step(future, past)]]) { $(k).append(icon(k)); $(k).onclick = f; }
 $('freeze').onclick = () => { frozen = !frozen; post({ t: 'freeze', on: frozen }); if (last) $('status').textContent = status(last); bar(); }; $('shake').append(icon('shake'), h('span', {}, 'Shake out')); $('shake').onclick = () => { thaw(); post({ t: 'shake' }); };
-$('save').prepend(icon('save')); $('save').onclick = () => { const m = $('save-menu'); m.hidden = !m.hidden; $('save').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) m.querySelector('button').focus(); };
-let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size', [[1200, 'Small'], [2000, 'Medium'], [3600, 'Large']], size, k => { size = k; sizes(); })); sizes();
+$('save').prepend(icon('save')); $('save').onclick = () => menu($('save-menu').hidden);
+function menu(on, back) { const m = $('save-menu'); m.hidden = !on; $('save').setAttribute('aria-expanded', String(on)); if (on) m.querySelector('button').focus(); else if (back) $('save').focus(); }
+let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size', [[1200, 'Small'], [2000, 'Medium'], [3600, 'Large']], size, k => { size = k; sizes(); $('size-' + k).focus(); })); sizes();
 for (const [k, t, d] of [['png', 'Picture', 'What you see, with the backdrop'], ['clear', 'No background', 'Doll and clothes on transparency'], ['sheet', 'Turnaround', 'Front, three-quarter, side and back']]) $('save-list').append(h('button', { type: 'button', id: 'save-' + k, onclick: () => picture(k, size) }, h('b', {}, t), h('span', {}, d)));
-document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) { $('save-menu').hidden = true; $('save').setAttribute('aria-expanded', 'false'); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('save-menu').hidden = true; if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
+document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('save-menu').hidden) menu(false, true); if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
 function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
 $('shot-close').onclick = () => $('shot').close();
 const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'; });
