@@ -1,0 +1,24 @@
+<!doctype html><title>Toile thumbnails</title><canvas id=c></canvas>
+<!-- Renders the picker's thumbnails with the app's own solver. Open ?k=tee,run,pose:sit; the strip lands in window.out as a data URL. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+import { Body } from '../src/body.js'; import { View } from '../src/view.js'; import { FABRICS } from '../src/fabrics.js'; import { GARMENTS } from '../src/garments.js'; import { POSES, MOTIONS } from '../src/poses.js'; import { Rig } from '../src/pose.js'; import { SHOES } from '../src/shoes.js';
+const W = 168, H = 216, keys = new URLSearchParams(location.search).get('k').split(',');
+const meta = await (await fetch('../data/body.json')).json(), buf = await (await fetch('../data/body.bin')).arrayBuffer(), body = new Body(meta, buf); body.shape({}); const rig = new Rig(body);
+const v = new View(document.getElementById('c'), body), w = new Worker('../src/worker.js', { type: 'module' }); w.postMessage({ t: 'init', meta, buf: buf.slice(0) });
+const strip = document.createElement('canvas'); strip.width = W * keys.length; strip.height = H; const g = strip.getContext('2d');
+v.size(W, H, 1); v.look('light', { az: -.8, el: .8 });
+for (const [i, key] of keys.entries()) {
+  const pose = key.startsWith('pose:') && key.slice(5), move = key.startsWith('move:') && key.slice(5), shoe = SHOES[key] && key !== 'pose' ? key : null, items = GARMENTS[key] ? [{ type: key }] : []; let last, ver;
+  const P = pose ? rig.build(POSES[pose]) : move ? MOTIONS[move].pose(rig, { walk: .1, run: .42, twirl: 3.05, sway: .6 }[move]) : rig.build(POSES[shoe ? 'walk' : 'rest']);
+  v.shoes(shoe); v.look('style', { ghost: items.length || shoe ? 0 : 1, ink: 1, width: 1.7 });
+  await new Promise(ok => { w.onmessage = ({ data: m }) => { if (m.t === 'layout') { v.layout(m.g); ver = m.v; if (items[0]) v.dressUp(0, { c1: '#efe4cd', c2: '#fff', c3: '#a33', trim: '#e2d3b4', thread: '#a08a62', print: 0, scale: .1, look: FABRICS[GARMENTS[key].fabric].look }); } else if (m.t === 'frame') { last = [m.f.slice(), m]; w.postMessage({ t: 'back', f: m.f }, [m.f.buffer]); if (m.v === ver) v.frame(...last); } else if (m.t === 'rest') ok(); }; w.postMessage({ t: 'set', shape: {}, items, shoes: shoe, tuck: false, quality: 'normal', pose: P, detail: true }); });
+  // frame whatever is on show
+  const src = items[0] ? v.G.map(q => q.geo.attributes.position.array) : shoe ? v.pair.slice(1).map(q => q.geo.attributes.position.array) : [v.bodyGeo.attributes.position.array], az = shoe ? -1.05 : key === 'cape' ? .75 : pose || move ? .62 : .32, el = shoe ? .28 : .06, f = [-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el)], r = [Math.cos(az), 0, -Math.sin(az)], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const a of src) for (let j = 0; j < a.length; j += 3) for (const [n, x] of [r, u, f].entries()) { const d = x[0] * a[j] + x[1] * a[j + 1] + x[2] * a[j + 2]; lo[n] = Math.min(lo[n], d); hi[n] = Math.max(hi[n], d); }
+  const mid = lo.map((x, n) => (x + hi[n]) / 2), span = Math.max(hi[1] - lo[1], (hi[0] - lo[0]) * H / W) * 1.1, c = v.cam, d = span / 2 / Math.tan(8 * Math.PI / 180), at = [0, 1, 2].map(n => r[n] * mid[0] + u[n] * mid[1] + f[n] * mid[2]);
+  c.fov = 16; c.near = Math.max(.05, d - 2); c.far = d + 3; c.updateProjectionMatrix(); c.position.set(...at.map((x, n) => x - f[n] * d)); c.lookAt(...at); c.updateMatrixWorld(); v.touch();
+  v.acc = 0; g.drawImage(await v.still(W, H, 28, true), i * W, 0); console.log(key, 'done');
+}
+window.out = strip.toDataURL('image/png'); document.title = 'ok';
+</script>

@@ -1,0 +1,516 @@
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js';
+import { Draft, curve, polyLen } from './pattern.js';
+
+const PI = Math.PI;
+
+/** Everything the pattern blocks need to know about one doll. */
+export class Fit {
+  constructor(body) {
+    this.body = body; const m = this.m = body.measure(), { rest, region } = body;
+    const line = this.line = [];
+    for (let i = 0; i <= 26; i++) {
+      const x = i * .01; let y = -9, z = 0;
+      for (let v = 0; v < body.meta.bodyVerts; v++) {
+        if (region[v] !== 0 && region[v] !== 2 || Math.abs(Math.abs(rest[v * 3]) - x) > .008) continue;
+        if (rest[v * 3 + 1] > y) { y = rest[v * 3 + 1]; z = rest[v * 3 + 2]; }
+      }
+      line.push([y, z]);
+    }
+    const J = n => body.joint(n);
+    this.S = J('upperarm01.L'); this.E = J('lowerarm01.L'); this.W = J('wrist.L');
+    this.armLen = Math.hypot(...sub(this.E, this.S)) + Math.hypot(...sub(this.W, this.E));
+    this.up = Math.hypot(...sub(this.E, this.S));
+    this.neckR = m.neck.c / (2 * PI);
+    this.neck = J('neck01');
+    this.hpsX = this.neckR + .012;
+    this.hps = this.top(this.hpsX)[0];
+    const r = (c, d, b) => body.limbRadius(c, d, b);
+    const a = norm(sub(this.E, this.S)), f = norm(sub(this.W, this.E));
+    this.armR = [.25, .6, 1.05, 1.35, 1.7, 1.95].map(t => t < 1 ? [t, r(mix(this.S, this.E, t), a, ['upperarm01.L', 'upperarm02.L', 'shoulder01.L']).max] : [t, r(mix(this.E, this.W, t - 1), f, ['lowerarm01.L', 'lowerarm02.L', 'wrist.L', 'upperarm02.L']).max]);
+    this.thigh = body.slice(m.crotch - .025, 'legL')?.len ?? .52;
+  }
+  /** Moves starting positions that landed inside the doll out to its surface. */
+  eject(M, gap) {
+    const { rest, region, meta } = this.body, nr = this.body.restNrm, sets = {};
+    const pick = k => sets[k] ||= Uint32Array.from({ length: meta.bodyVerts }, (_, i) => i).filter(i => k === 'arm' ? region[i] === 1 || region[i] === 2 : k === 'head' ? region[i] === 5 || region[i] === 0 : k === 'body' ? region[i] !== 1 : region[i] !== 1 && region[i] !== 2);
+    const kind = new Array(M.n);
+    M.part.forEach((p, i) => { const n = M.panels[M.panelOf[i]].name, k = /^(Sleeve|Cuff)/.test(n) ? 'arm' : /^(Hood|Collar)/.test(n) ? 'head' : /^(Front|Back|Cape)/.test(n) ? 'body' : 'low'; if (!kind[p] || k === 'body') kind[p] = k; });
+    for (let i = 0; i < M.n; i++) {
+      const o = i * 3; let X = M.x[o], Y = M.x[o + 1], Z = M.x[o + 2];
+      if (Y > this.body.height + .02) continue;
+      for (let pass = 0; pass < 2; pass++) {
+        let b = .02, v = -1; for (const j of pick(kind[i])) { const dy = rest[j * 3 + 1] - Y; if (dy * dy > b) continue; const dx = rest[j * 3] - X, dz = rest[j * 3 + 2] - Z, d = dx * dx + dy * dy + dz * dz; if (d < b) { b = d; v = j; } }
+        if (v < 0) break;
+        const n = v * 3, d = (X - rest[n]) * nr[n] + (Y - rest[n + 1]) * nr[n + 1] + (Z - rest[n + 2]) * nr[n + 2]; if (d >= gap) break;
+        X += nr[n] * (gap - d); Y += nr[n + 1] * (gap - d); Z += nr[n + 2] * (gap - d);
+      }
+      M.x[o] = X; M.x[o + 1] = Y; M.x[o + 2] = Z;
+    }
+  }
+  top(x) { const t = clamp(Math.abs(x), 0, .259) * 100, i = t | 0, a = this.line[i], b = this.line[i + 1]; return [lerp(a[0], b[0], t - i), lerp(a[1], b[1], t - i)]; }
+  /** How much longer the surface is than its height, from y0 up to the shoulder line at x. dir 1 front, -1 back. */
+  drape(x, y0, dir) {
+    const { rest, region, meta } = this.body, [ty, tz] = this.top(x), N = 9, d = new Float32Array(N);
+    for (let v = 0; v < meta.bodyVerts; v++) {
+      if (region[v] !== 0 || Math.abs(rest[v * 3] - x) > .015) continue;
+      const k = Math.round((ty - rest[v * 3 + 1]) / (ty - y0) * (N - 1)); if (k >= 0 && k < N) d[k] = Math.max(d[k], (rest[v * 3 + 2] - tz) * dir);
+    }
+    let s = 0; for (let k = 1; k < N; k++) { d[k] = Math.max(d[k], d[k - 1]); s += Math.hypot(d[k] - d[k - 1], (ty - y0) / (N - 1)); }
+    return clamp(s / (ty - y0), 1.02, 1.45);
+  }
+  loop(y) { return this.body.slice(clamp(y, this.m.crotch - .03, this.m.underarm + .03)); }
+  leg(y) { return this.body.slice(clamp(y, .09, this.m.crotch - .02), 'legL'); }
+  circ(y) { return this.loop(y).len; }
+  armRadius(d) {
+    const t = d < this.up ? d / this.up : 1 + (d - this.up) / (this.armLen - this.up), A = this.armR;
+    if (t <= A[0][0]) return A[0][1];
+    for (let i = 1; i < A.length; i++) if (t <= A[i][0]) return lerp(A[i - 1][1], A[i][1], (t - A[i - 1][0]) / (A[i][0] - A[i - 1][0]));
+    return A.at(-1)[1] * .9;
+  }
+  /** Tube round the arm: d along it from the shoulder joint, a = angle from the top towards the front. */
+  arm(d, a, r, side) {
+    const { S, E, W, up } = this, u1 = norm(sub(E, S)), u2 = norm(sub(W, E)), k = smooth(up - .03, up + .03, d);
+    const dir = norm(mix(u1, u2, k)), c = d < up ? add(S, mul(u1, d)) : add(E, mul(u2, d - up));
+    const top = orth([0, 1, 0], dir), fr = orth(sub([0, 0, 1], mul(top, top[2])), dir);
+    const p = add(c, add(mul(top, Math.cos(a) * r), mul(fr, Math.sin(a) * r)));
+    return [p[0] * side, p[1], p[2]];
+  }
+  /** Point on the torso hull at height y, a fraction f round from front centre, for a cloth tube of circumference c. */
+  wrap(y, f, c, g, waves = 0) {
+    const L = this.loop(y), gap = g + Math.max(0, (c - L.len) / (2 * PI)) * (waves ? .45 : 1);
+    let r = gap;
+    if (waves) { const R = L.len / (2 * PI) + gap, ex = c / (2 * PI * R); if (ex > 1) r += R / waves * Math.sqrt(2 * (ex * ex - 1)) * .9 * (1 + Math.cos(f * 2 * PI * waves)) / 1.5; }
+    const [x, z] = L.at(f, r); return [x, y, z];
+  }
+}
+
+const cm = x => x / 100;
+/** Lengths are given for a 159 cm doll and follow the doll's size. */
+export const sizing = F => ({ tall: F.m.height / 1.594, arm: F.armLen / .4885 });
+
+/**
+ * Bodice, optionally with sleeves, open front, waist seam, hood or collar.
+ * Pattern x runs to the doll's left; pattern y is the height it hangs at.
+ */
+function bodice(D, F, o) {
+  const { m } = F, gap = o.gap;
+  const ys = m.underarm - cm(o.drop ?? 1.5) - .01, loopA = F.circ(ys);
+  const C = loopA + cm(o.ease), hwA = C / 4;
+  const tipX = F.S[0] + .008 + cm(o.shoulder || 0), xs = Math.min(tipX, .255), [yTip] = F.top(Math.min(xs, F.S[0] + .01));
+  const neckX = Math.min(F.hpsX + cm(o.neckWide || 0), xs - .02), yN = F.top(neckX)[0] + .006, yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
+  const hem = o.tuckY ? o.tuckY - cm(o.blouse ?? 2) : o.waistSeam ? m.waist.y + cm(o.rise || 0) : F.hps - cm(o.length);
+  const wy = m.waist.y, hy = m.hips.y;
+  // half-widths down the side seam
+  const need = y => (y > m.crotch ? F.circ(y) : F.circ(m.crotch)) / 4;
+  const half = y => {
+    const e = cm(o.ease) / 4, flare = cm(o.flare || 0) / 4;
+    if (o.tuckY) return lerp(hwA, Math.min(hwA, need(o.tuckY) * 1.1), smooth(ys - .02, hem + .02, y)); // taken in, so only a little is left to gather
+    let w = lerp(hwA, Math.max(need(clamp(y, m.crotch, ys)) + e, 0), o.shape ?? 0);
+    if (o.shape == null || o.shape < 1) w = Math.max(w, y < hy + .1 ? need(Math.max(y, hy)) + Math.min(e, .012) : 0);
+    return w + flare * clamp((ys - y) / Math.max(ys - Math.min(hem, wy - .1), .1), 0, 3);
+  };
+  const side = []; const steps = Math.max(2, Math.ceil((ys - hem) / .045));
+  for (let i = 0; i <= steps; i++) { const y = lerp(ys, hem, i / steps); side.push([half(y), y]); }
+  const hemHalf = side.at(-1)[0], chest = Math.min(hwA - .012, xs - .012 + cm(o.shoulder || 0) * .3);
+
+  const kF = F.drape(Math.min((neckX + xs) / 2, .13), ys, 1), kB = F.drape(Math.min((neckX + xs) / 2, .13), ys, -1);
+  const raise = (p, k) => p.map(([x, y]) => [x, y > ys ? ys + (y - ys) * k : y]);
+  const place = f => (x, py, g) => {
+    const y = py > ys ? ys + (py - ys) / (f > 0 ? kF : kB) : py, G = gap + g, w = half(Math.min(y, ys));
+    const low = () => F.wrap(o.tuckY ? lerp(o.tuckY, ys, (y - hem) / (ys - hem)) : y, f > 0 ? x / w * .25 : .5 - x / w * .25, w * 4, G, y < hy && o.flare > 40 ? 7 : 0);
+    if (y <= ys) return low();
+    const [ty, tz] = F.top(x), t = clamp((y - ys) / Math.max(yS - ys, .02), 0, 1), L = F.loop(Math.min(y, m.underarm));
+    const fr = clamp(x / w, -1, 1) * .25, p = L.at(f > 0 ? fr : .5 - fr, G), k = smooth(.35, 1.02, (y - ys) / Math.max(ty + .004 - ys, .05));
+    const X = lerp(p[0], x, smooth(0, .5, t));
+    return [X, Math.min(y, ty + .006) + (y > ty - .02 ? G : 0) + g * k, lerp(p[1], tz, k * k)];
+  };
+  const stT = k => (x, y) => [x / half(Math.min(y, ys)), y > ys ? 1 + (y - ys) / (yN - ys) / k : (y - hem) / (ys - hem)];
+
+  const frontDepth = cm(o.neck ?? 8), backDepth = cm(o.neckBack ?? 2);
+  const neckLine = (dep, v) => {
+    const y0 = yN - dep;
+    if (v) return curve([0, y0], [neckX * .52, lerp(y0, yN, .5)], [neckX, yN]);
+    const p = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI / 2, q = o.square ? .45 : .86; p.push([neckX * Math.sin(a) ** q, y0 + dep * (1 - Math.cos(a) ** q)]); } return p;
+  };
+  const hole = back => { const c = chest + (back ? .006 : -.004); return curve([hwA, ys], [lerp(c, hwA, .3), lerp(ys, yS, .13)], [c, lerp(ys, yS, .42)], [xs, yS]); };
+  const mir = p => p.map(([x, y]) => [-x, y]).reverse(), rev = p => p.slice().reverse();
+  const sideUp = rev(side), hemL = [[0, hem], [hemHalf, hem]];
+
+  const half1 = (dep, v, back) => { const k = back ? kB : kF, nl = raise(neckLine(dep, v), k); return { hole: raise(hole(back), k), sh: raise([[xs, yS], [neckX, yN]], k), nk: rev(nl) }; };
+  const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
+  const x0 = o.open ? -cm(o.overlap ?? 0) : 0;
+  if (o.open) {
+    const cf = fr.nk.at(-1);
+    for (const s of [1, -1]) {
+      const M = s > 0 ? p => p : mir, n = s > 0 ? 'FrontL' : 'FrontR';
+      const e = [['hem', M([[x0, hem], [hemHalf, hem]])], ['side', M(sideUp)], ['hole', M(fr.hole)], ['shoulder', M(fr.sh)], ['neck', M(fr.nk)], ['centre', M([cf, [x0, cf[1] - .002], [x0, hem]].slice(x0 ? 0 : 1))]];
+      D.panel(n, s > 0 ? e : e.reverse(), place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right' });
+    }
+  } else D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ['sideL', sideUp], ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', mir(fr.hole)], ['sideR', mir(sideUp)]], place(1), stT(kF));
+  D.panel('Back', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ['sideL', sideUp], ['holeL', bk.hole], ['shoulderL', bk.sh], ['neckL', bk.nk], ['neckR', mir(bk.nk)], ['shoulderR', mir(bk.sh)], ['holeR', mir(bk.hole)], ['sideR', mir(sideUp)]], place(-1), stT(kB));
+  const fe = (e, s) => o.open ? `Front${s}.${e}` : `Front.${e}${s}`;
+  for (const s of ['L', 'R']) { D.sew(fe('side', s), 'Back.side' + s); D.sew(fe('shoulder', s), 'Back.shoulder' + s); }
+
+  if (o.sleeve > 0) sleeve(D, F, o, { fe, frontHole: polyLen(fr.hole), backHole: polyLen(bk.hole), yS, ys, xs });
+  const neckLen = { front: polyLen(fr.nk), back: polyLen(bk.nk) };
+  if (o.hood) hood(D, F, o, fe, neckLen);
+  else if (o.collar) collar(D, F, o, fe, neckLen, { neckX, yN, frontDepth });
+  return { hem, hemHalf };
+}
+
+function sleeve(D, F, o, h) {
+  const L0 = cm(o.sleeve), ribL = o.rib ? .055 : 0, need = h.frontHole + h.backHole;
+  const shift = h.xs - F.S[0], over = Math.max(0, shift) * .9;
+  const capH = clamp((h.yS - h.ys) * (o.cap ?? .62) - over * .4, .035, .2), L = Math.max(L0 - ribL - capH - over, .02);
+  const bell = (w, n = 24) => { const p = []; for (let i = 0; i <= n; i++) { const x = lerp(w, -w, i / n); p.push([x, capH * .5 * (1 + Math.cos(PI * x / w))]); } return p; };
+  let a = .05, b = .6; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; polyLen(bell(c)) < need * 1.02 ? a = c : b = c; }
+  const hw = a, dEnd = capH + L + over, cuffR = F.armRadius(Math.min(dEnd, F.armLen));
+  const hemW = Math.max(cuffR * PI + cm(o.sleeveEase ?? 6) / 2 + cm(o.sleeveFlare || 0) / 2, .05);
+  const hx = Math.min(hemW, o.sleeveFlare ? 9 : hw), w = y => y >= 0 ? hw : lerp(hw, hx, smooth(0, 1, -y / L) * .35 + (-y / L) * .65);
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? 1 : -1, n = 'Sleeve' + s;
+    const place = (x, y, g) => {
+      const d = capH + over - y, W = w(y), r = Math.max(F.armRadius(d) + o.gap * .8, W / PI) + g, t = PI * x / W;
+      const wave = o.sleeveFlare > 30 ? 1 + .12 * Math.cos(t * 5) * smooth(0, 1, -y / L) : 1;
+      return F.arm(d, t, r * wave, sg);
+    };
+    const cap = bell(hw), mid = cap.length >> 1, sidePts = k => { const p = []; for (let i = 0; i <= 8; i++) p.push([k * w(-L * i / 8), -L * i / 8]); return p; };
+    // split the cap where front and back armholes meet the shoulder seam
+    const total = polyLen(cap), cut = total * h.frontHole / need; let acc = 0, ci = mid;
+    for (let i = 1; i < cap.length; i++) { acc += Math.hypot(cap[i][0] - cap[i - 1][0], cap[i][1] - cap[i - 1][1]); if (acc >= cut) { ci = i; break; } }
+    D.panel(n, [['hem', [[-hx, -L], [hx, -L]]], ['under1', sidePts(1).reverse()], ['front', cap.slice(0, ci + 1)], ['back', cap.slice(ci)], ['under2', sidePts(-1)]], place,
+      (x, y) => [x / w(y), y > 0 ? 1 + y / capH : 1 + y / L], { label: s === 'L' ? 'Left sleeve' : 'Right sleeve' });
+    D.sew(n + '.under1', '-' + n + '.under2');
+    D.sew(h.fe('hole', s), (sg > 0 ? '' : '-') + n + '.front'); // right-hand edges run the other way
+    D.sew('Back.hole' + s, (sg > 0 ? '-' : '') + n + '.back');
+    if (o.rib) {
+      const rw = cuffR * PI + .008, rh = ribL;
+      D.panel('Cuff' + s, [['hem', [[-rw, -rh], [rw, -rh]]], ['a', [[rw, -rh], [rw, 0]]], ['top', [[rw, 0], [-rw, 0]]], ['b', [[-rw, 0], [-rw, -rh]]]],
+        (x, y, g) => F.arm(dEnd - y, PI * x / rw, cuffR + o.gap + g, sg), (x, y) => [x / rw, y / rh], { label: s === 'L' ? 'Left cuff' : 'Right cuff', rib: true });
+      D.sew('Cuff' + s + '.a', '-Cuff' + s + '.b'); D.sew(n + '.hem', '-Cuff' + s + '.top');
+    }
+  }
+}
+
+function hood(D, F, o, fe, nl) {
+  const b = F.body, H = b.joint('head'), R = (b.height - H[1]) * .56;
+  const cy = H[1] + (b.height - H[1]) * .52, cz = H[2] + .02, W = R * .82 + .022;
+  const nb = F.neck, base = F.hps, top = cy + R * 1.12 + .03, back = cz - R * 1.02 - .035, front = cz + R * .82, neckLen = nl.front + nl.back;
+  // z across, y up; the lower edge matches the neckline
+  const zb = nb[2] - .075, zf = zb + neckLen * .93, lowF = base - cm(o.neck ?? 8) * .55;
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? 1 : -1;
+    const seam = curve([zb, base + .012], [back, cy - R * .35], [back + .012, cy + R * .5], [lerp(back, front, .38), top], [front, top - .012]);
+    const face = curve([front, top - .012], [front + .012, cy], [lerp(front, zf, .7), base + .045], [zf, lowF]);
+    const low = curve([zf, lowF], [lerp(zf, zb, .45), lerp(lowF, base, .42) - .004], [zb, base + .012]);
+    D.panel('Hood' + s, [['seam', seam.slice().reverse()], ['neck', low.slice().reverse()], ['face', face.slice().reverse()]].map(([n, p]) => [n, p]), (z, y, g) => {
+      const edge = Math.min(1, Math.min(...seam.map(q => Math.hypot(q[0] - z, q[1] - y))) / (W * .9)), low = smooth(cy - R * .6, base, y);
+      const side = Math.sqrt(1 - (1 - edge) ** 2) * lerp(W, F.neckR + .035, low);
+      return [sg * (side + g), y, clamp(z, back, front + .03) + (z > cz ? g : -g) * (1 - edge)];
+    }, (z, y) => [(z - back) / (front - back), (y - lowF) / (top - lowF)], { label: s === 'L' ? 'Hood left' : 'Hood right' });
+    const P = D.panels.at(-1), f = nl.front / neckLen, nk = P.edges.find(e => e.name === 'neck');
+    // back part of the lower edge joins the back neck, the rest the front
+    const pts = nk.pts, tot = polyLen(pts); let acc = 0, i = 1; for (; i < pts.length - 1; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc > tot * (1 - f)) break; }
+    P.edges.splice(P.edges.indexOf(nk), 1, { name: 'neckB', pts: pts.slice(0, i + 1), n: 0 }, { name: 'neckF', pts: pts.slice(i), n: 0 });
+    D.sew('Back.neck' + s, (s === 'L' ? '-' : '') + 'Hood' + s + '.neckB');
+    D.sew(fe('neck', s), (s === 'L' ? '' : '-') + 'Hood' + s + '.neckF');
+  }
+  D.sew('HoodL.seam', 'HoodR.seam');
+}
+
+/** One strip round the neck: a standing band, or a band that folds over into a collar. */
+function collar(D, F, o, fe, nl, g) {
+  const len = nl.front * 2 + nl.back * 2, hs = cm(o.collar === 'shirt' ? 3 : o.stand ?? 4), hf = o.collar === 'shirt' ? cm(o.fall ?? 5.5) : 0, H = hs + hf, h2 = len / 2;
+  const wd = y => 1 - (hf ? .02 : .012) * Math.min(y, hs) / hs;
+  const P = (x, y, e) => {
+    // follow the neckline: front centre at x = +-h2, back centre at 0
+    const u = Math.abs(x) / wd(y), s = Math.sign(x) || 1, b = nl.back; let X, Y, Z;
+    const zB = F.neck[2] - .058, zS = F.top(g.neckX)[1], zF = F.loop(F.m.underarm).front - .012;
+    if (u < b) { const t = u / b, a = t * PI / 2; X = g.neckX * Math.sin(a); Z = lerp(zB, zS, 1 - Math.cos(a)); Y = lerp(g.yN - cm(o.neckBack ?? 2), g.yN, 1 - Math.cos(a)); }
+    else { const t = clamp((u - b) / nl.front, 0, 1), a = t * PI / 2; X = g.neckX * Math.cos(a); Z = lerp(zS, zF, Math.sin(a) ** 1.2 * (g.frontDepth > .05 ? 1 : .75)); Y = lerp(g.yN, g.yN - g.frontDepth, 1 - Math.cos(a)); }
+    const up = Math.min(y, hs), dn = Math.max(0, y - hs), n = norm([X, 0, Z - F.neck[2] - .01]), out = e + o.gap * .4 + (dn ? .009 + dn * .42 : 0);
+    return [s * X + s * Math.abs(n[0]) * out * (X ? 1 : 0), Y + up - dn * .9 + .002, Z + n[2] * out];
+  };
+  const e = o.closed && !hf;
+  const nk = [['neckR', [[-h2, 0], [-nl.back, 0]]], ['backR', [[-nl.back, 0], [0, 0]]], ['backL', [[0, 0], [nl.back, 0]]], ['neckL', [[nl.back, 0], [h2, 0]]]], top = hf ? hs : H, wt = h2 * wd(top), st = (x, y) => [x / h2, y / H];
+  D.panel('Collar', [...nk, ['endL', [[h2, 0], [wt, top]]], ['top', [[wt, top], [-wt, top]]], ['endR', [[-wt, top], [-h2, 0]]]], P, st, { stiff: 4 });
+  if (hf) {
+    const ang = 1.5, r0 = wt * 2 / ang, half = ang / 2, pt = (l, t) => [Math.sin(t * half) * (r0 + l), hs + r0 - Math.cos(t * half) * (r0 + l)];
+    const pol = (x, y) => { const q = hs + r0 - y; return [Math.hypot(x, q) - r0, Math.atan2(x, q) / half]; }, row = (l, a, b) => Array.from({ length: 25 }, (_, i) => pt(l, lerp(a, b, i / 24)));
+    D.panel('CollarFall', [['top', row(0, -1, 1)], ['endL', [pt(0, 1), pt(hf + .012, 1.03)]], ['edge', row(hf, 1.03, -1.03).map((p, i, a) => i && i < a.length - 1 ? p : pt(hf + .012, i ? -1.03 : 1.03))], ['endR', [pt(hf + .012, -1.03), pt(0, -1)]]],
+      (x, y, g) => { const [l, t] = pol(x, y); return P(t * wt, hs + Math.max(l, 0), g); }, (x, y) => { const [l, t] = pol(x, y); return [t, 1 + l / hf]; }, { stiff: 5, label: 'Collar fall' });
+    D.sew('Collar.top', '-CollarFall.top', 'fold');
+  }
+  D.sew('Collar.backL', '-Back.neckL'); D.sew('Collar.backR', '-Back.neckR');
+  D.sew('Collar.neckL', fe('neck', 'L')); D.sew('Collar.neckR', fe('neck', 'R'));
+  if (e) D.sew('Collar.endL', '-Collar.endR');
+}
+
+/** Skirt cut as sectors of a ring: total angle 0 is a tube, 2 pi a full circle. */
+function skirt(D, F, o, y0, circ, pre = 'Skirt') {
+  const L = cm(o.length), A = Math.max(o.turn * 2 * PI, .02), n = o.turn > 1.05 ? 4 : 2, r0 = circ / A, half = A / n / 2, waves = o.waves ?? Math.round(clamp(6 + o.turn * 6, 6, 14));
+  const C = l => circ + A * l, sin = Math.min(o.turn, .5) * .9;
+  for (let k = 0; k < n; k++) {
+    const c = k / n, name = pre + (n === 2 ? ['Front', 'Back'][k] : ['Front', 'Left', 'Back', 'Right'][k]);
+    const P = (r, a) => [Math.sin(a) * r, -Math.cos(a) * r + r0];
+    const pol = (x, y) => { const q = r0 - y, r = Math.hypot(x, q); return [r - r0, Math.atan2(x, q)]; };
+    const place = (x, y, g) => {
+      const [l, a] = pol(x, y), f = c + a / half * .5 / n; let Y = y0 - l * Math.sqrt(1 - sin * sin);
+      const base = F.loop(Math.max(Y, F.m.hips.y - .02)), minL = Math.max(base.len, y0 - Y > .25 ? F.m.hips.c + .02 : 0), R0 = minL / (2 * PI);
+      const R = Math.max(o.gap + g + Math.max(0, (F.m.hips.c / (2 * PI) + .01 - R0) * smooth(0, .2, l)), l * sin - (R0 - circ / (2 * PI)) * .6 + o.gap + g), ex = C(l) / (2 * PI * (R0 + R));
+      const amp = ex > 1 ? (R0 + R) / waves * Math.sqrt(2 * (ex * ex - 1)) : 0;
+      const [X, Z] = base.at(f, R + Math.min(amp, .12) * (1 + Math.cos(f * 2 * PI * waves)));
+      return [X, Y, Z];
+    };
+    const arc = (r, a, b) => { const p = [], N = Math.max(2, Math.ceil(Math.abs(b - a) * r / .02)); for (let i = 0; i <= N; i++) p.push(P(r, lerp(a, b, i / N))); return p; };
+    D.panel(name, [['hem', arc(r0 + L, -half, half)], ['b', [P(r0 + L, half), P(r0, half)]], ['waist', arc(r0, half, -half)], ['a', [P(r0, -half), P(r0 + L, -half)]]], place,
+      (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, { label: 'Skirt ' + name.slice(pre.length).toLowerCase() });
+  }
+  const N = D.panels.slice(-n).map(p => p.name);
+  for (let k = 0; k < n; k++) D.sew(N[k] + '.b', '-' + N[(k + 1) % n] + '.a');
+  return N;
+}
+
+/**
+ * Pressed knife pleats: a strip that widens towards the hem, folded into broad
+ * faces and narrower returns. The fold lines are mesh edges and keep their angle.
+ */
+function pleated(D, F, o, y0, circ) {
+  const L = cm(o.length), n = o.pleats, W0 = circ * 1.1, W1 = circ * o.fullness, A = Math.max((W1 - W0) / L, .02), r0 = W0 / A, half = A / 4, Q = 2 / 3;
+  const P = (r, a) => [Math.sin(a) * r, -Math.cos(a) * r + r0], pol = (x, y) => { const q = r0 - y; return [Math.hypot(x, q) - r0, Math.atan2(x, q)]; };
+  const cut = l => {
+    const w = (W0 + A * l) / n, f = w * Q, r = w - f, sp = w * lerp(circ / W0, .8, smooth(0, .2, l)), g = d => Math.sqrt(f * f - d * d) + Math.sqrt(r * r - d * d);
+    let a = 0, b = r; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; g(c) > sp ? a = c : b = c; }
+    return { sp: g(a), d: a, f: Math.sqrt(f * f - a * a), fold: PI - Math.asin(a / f) - Math.asin(Math.min(1, a / r)) };
+  };
+  const c = Math.max(1, Math.round(W1 / n / 3 / D.h)), cols = c * 3 * n / 2, rows = Math.max(3, Math.round(L / D.h));
+  for (let k = 0; k < 2; k++) {
+    const pos = a => (a / half + 1 + 2 * k) * n / 4 + .5 * 0;
+    const place = (x, y, g) => {
+      const [l, a] = pol(x, y), s = pos(a), i = Math.floor(s + 1e-6), t = Math.max(0, s - i), { sp, d, f } = cut(Math.max(l, 0));
+      const u = t < Q ? t / Q * f : lerp(f, sp, (t - Q) / (1 - Q)), h = t < Q ? t / Q * d : d * (1 - t) / (1 - Q);
+      let R = 0, Y = y0 - l; const B = F.loop(Math.max(Y, F.m.hips.y - .02)), R0 = B.len / (2 * PI);
+      R = Math.max(o.gap + g, sp * n / (2 * PI) - R0 + g);
+      const [X, Z] = B.at((i + u / sp) / n - .25, R + h); return [X, Y + l * .02, Z];
+    };
+    const row = (r, dir) => Array.from({ length: cols + 1 }, (_, i) => P(r, lerp(-half, half, dir > 0 ? i / cols : 1 - i / cols)));
+    D.panel(['SkirtFront', 'SkirtBack'][k], [['hem', row(r0 + L, 1)], ['b', [P(r0 + L, half), P(r0, half)]], ['waist', row(r0, -1)], ['a', [P(r0, -half), P(r0 + L, -half)]]], place, (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, {
+      label: k ? 'Skirt back' : 'Skirt front',
+      tex: (x, y) => { const [l, a] = pol(x, y); return [pos(a) * PLEAT, -l]; },
+      grid() { const q = []; for (let j = 1; j < rows; j++) for (let i = 1; i < cols; i++) q.push(P(r0 + L * (1 - j / rows), lerp(-half, half, i / cols))); return q; },
+      stiff: 14, pleat: {
+        line(x, y) { const s = pos(pol(x, y)[1]) + 1e-3, i = Math.floor(s), t = s - i; return t < 3e-3 ? i * 2 : Math.abs(t - Q - 1e-3) < 2e-3 ? i * 2 + 1 : -1; },
+        facet(x, y) { const s = pos(pol(x, y)[1]), i = Math.floor(s); return i * 2 + (s - i > Q ? 1 : 0); },
+        fold: (x, y) => cut(Math.max(pol(x, y)[0], 0)).fold,
+      },
+    });
+    const E = D.panels.at(-1).edges; E[0].exact = E[2].exact = cols; E[1].exact = E[3].exact = rows;
+  }
+  D.sew('SkirtFront.b', '-SkirtBack.a', 'join'); D.sew('SkirtBack.b', '-SkirtFront.a', 'join');
+  return ['SkirtFront', 'SkirtBack'];
+}
+/** Prints repeat once per pleat of this width, so checks line up with the folds. */
+export const PLEAT = .09;
+
+/** Waistband: a smooth stiff strip over the top edge, closed with a button. */
+function band(D, F, o, y) {
+  const H = cm(o.band); if (!H) return;
+  const C = Math.max(F.circ(y), F.circ(y + H)) + .02, w = C / 2, at = .11, y0 = y - .006;
+  D.panel('Band', [['low', [[-w, 0], [w, 0]]], ['b', [[w, 0], [w, H]]], ['top', [[w, H], [-w, H]]], ['a', [[-w, H], [-w, 0]]]],
+    (x, v, g) => { const L = F.loop(y0 + v), [X, Z] = L.at(x / C + .5 + at, Math.max(.003, (C - L.len) / (2 * PI) * .5) + .005 + g); return [X, y0 + v, Z]; }, (x, v) => [x / w, v / H], { stiff: 4, trim: 1, label: 'Waistband' });
+  D.sew('Band.b', '-Band.a', 'join');
+  D.button('Band', -w + .022, H / 2, .009);
+}
+
+function trousers(D, F, o) {
+  const { m } = F, yw = lerp(m.hips.y + .09, m.waist.y, o.riseAt ?? .75) - cm(o.band || 0) * .5, yh = Math.max(m.hips.y, m.crotch + .055), yc = m.crotch - .008 - cm(o.dropCrotch || 0);
+  const e = cm(o.ease), hw = (F.circ(yh) + e) / 4, ww = (F.circ(yw) + .008) / 4, thigh = F.thigh + e * .55 + .012, ext = Math.max(thigh - hw * 2, .07);
+  const y0 = Math.max(yw - cm(o.length), .012), lc = y => F.leg(y)?.len ?? .22;
+  for (const [bk, f] of [['Front', 1], ['Back', -1]]) {
+    const ex = ext * (f > 0 ? .32 : .68), xc = (hw - ex) / 2, wT = hw + ex, kneeY = F.body.joint('lowerleg01.L')[1];
+    // crease line runs straight down from xc
+    const wid = y => {
+      if (y >= yc) return wT;
+      const need = (lc(y) + .008) / 2 * (f > 0 ? .97 : 1.03), t = (yc - y) / Math.max(yc - y0, .1), hemW = cm(o.hem) / 2;
+      const straight = lerp(wT, Math.max(hemW, (lc(Math.max(y0, .1)) + .008) / 2), o.flareFrom === 'knee' ? (y > kneeY ? smooth(0, 1, (yc - y) / (yc - kneeY)) * .0 : smooth(0, 1, (kneeY - y) / (kneeY - y0))) : t);
+      const slim = o.flareFrom === 'knee' ? lerp(need + e * .18, straight, smooth(kneeY + .06, y0, y)) : straight;
+      return Math.max(slim, need);
+    };
+    const xo = y => xc + wid(y) / 2, xi = y => xc - wid(y) / 2;
+    const top = y => y > yh ? lerp(hw, ww, smooth(yh, yw, y)) : lerp(xo(yc), hw, smooth(yc, yh, y));
+    for (const s of ['L', 'R']) {
+      const sg = s === 'L' ? 1 : -1, M = sg > 0 ? p => p : p => p.map(([x, y]) => [-x, y]);
+      const place = (px, y, g) => {
+        const x = px * sg, G = o.gap + g;
+        const legAt = () => {
+          const Y = Math.min(y, yc), L = F.leg(Y), u = clamp((x - xi(Y)) / wid(Y), 0, 1), c = wid(Y) * 2, r = Math.max(G, (c - L.len) / (2 * PI) + g), a = -PI / 2 + PI * u;
+          const R = L.radius(f > 0 ? a : PI - a) + r; return [L.cx + Math.sin(a) * R, y, L.cz + f * Math.cos(a) * R];
+        };
+        const hipAt = () => { const w = top(y), c = w * 4, fr = x / w * .25, L = F.loop(y), r = G + Math.max(0, (c - L.len) / (2 * PI)), [X, Z] = L.at(f > 0 ? fr : .5 - fr, r); return [X, y, Z]; };
+        const k = smooth(yc - .005, yc + .07, y); let p = k <= 0 ? legAt() : k >= 1 ? hipAt() : mix(legAt(), hipAt(), k);
+        return [p[0] * sg, p[1], p[2]];
+      };
+      const crotch = curve([-ex, yc], [-ex * .45, yc + .012], [-.002, yc + (f > 0 ? .055 : .07)], [0, yc + .11]).concat([[0, yw]]);
+      const N = 10, seg = (fn, a, b) => Array.from({ length: N + 1 }, (_, i) => { const y = lerp(a, b, i / N); return [fn(y), y]; });
+      const out = seg(xo, y0, yc).concat(seg(top, yc, yw).slice(1)), inn = seg(xi, yc, y0);
+      inn[0] = [-ex, yc];
+      D.panel(bk + s, [['hem', M([[xi(y0), y0], [xo(y0), y0]])], ['side', M(out)], ['waist', M([[ww, yw], [0, yw]])], ['centre', M(crotch.slice().reverse())], ['in', M(inn)]], place,
+        (x, y) => [y > yc ? x * sg / top(y) : (x * sg - xi(y)) / wid(y) * 2 - 1, y > yc ? 1 + (y - yc) / (yw - yc) : (y - y0) / (yc - y0)], { label: `${bk} ${s === 'L' ? 'left' : 'right'}` });
+    }
+    D.sew(bk + 'L.centre', bk + 'R.centre');
+  }
+  for (const s of ['L', 'R']) { D.sew('Front' + s + '.side', 'Back' + s + '.side'); D.sew('Front' + s + '.in', 'Back' + s + '.in'); }
+  return ['FrontL.waist', 'FrontR.waist', 'BackL.waist', 'BackR.waist'];
+}
+
+/** Cloak or cape: a ring sector hung from the neck. */
+function cloak(D, F, o) {
+  const L = cm(o.length), A = o.turn * 2 * PI, back = !!o.behind, r0 = back ? Math.max(.16, .34 / A) : Math.max((F.m.neck.c + .05) / A, .05), half = A / 2;
+  const c = F.neck, slope = back ? 1.25 : .75, base = F.hps + .012, waves = back ? 5 : 9;
+  const P = (r, a) => [Math.sin(a) * r, -Math.cos(a) * r + r0], pol = (x, y) => { const q = r0 - y; return [Math.hypot(x, q) - r0, Math.atan2(x, q)]; };
+  const place = (x, y, g) => {
+    const [l, a] = pol(x, y);
+    if (back) {
+      const u = a / half, X0 = u * F.S[0] * .98, [ty, tz] = F.top(X0), over = smooth(0, .05, l), Y = Math.min(ty + .012, F.hps + .01) - Math.max(0, l - .035) * .985;
+      const bz = F.loop(clamp(Y, F.m.crotch, F.m.underarm)).back - .03, w = 1 + l * (A / .34 * .34 - .1) * .55, dz = .02 * l * 6 * Math.cos(u * PI * waves);
+      return [X0 * Math.min(w, 2.1), Y + g, lerp(tz + .01, bz - l * .16 + dz, over) - g];
+    }
+    const f = PI + a / half * PI * .94, circ = A * (r0 + l), R = F.neckR + .02 + l * Math.cos(slope), Y = base - .015 * (1 + Math.cos(f)) - l * Math.sin(slope);
+    const ex = circ / (2 * PI * R * .94), amp = ex > 1 ? R / waves * Math.sqrt(2 * (ex * ex - 1)) : 0, q = R + g + Math.min(amp, .1) * (1 + Math.cos(a / half * PI * waves));
+    return [Math.sin(f) * q, Y + g + .03 * smooth(0, .12, l), c[2] - .005 + Math.cos(f) * q];
+  };
+  const arc = (r, a, b) => { const p = [], N = Math.max(2, Math.ceil(Math.abs(b - a) * r / .02)); for (let i = 0; i <= N; i++) p.push(P(r, lerp(a, b, i / N))); return p; };
+  D.panel('Cape', [['hem', arc(r0 + L, -half, half)], ['b', [P(r0 + L, half), P(r0, half)]], ['neck', arc(r0, half, -half)], ['a', [P(r0, -half), P(r0 + L, -half)]]], place, (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; });
+}
+
+function belt(D, F, o) {
+  const y = F.m.waist.y + cm(o.at || 0), H = cm(o.width), C = F.circ(y) + cm(o.ease), w = C / 2;
+  D.panel('Belt', [['low', [[-w, -H / 2], [w, -H / 2]]], ['b', [[w, -H / 2], [w, H / 2]]], ['top', [[w, H / 2], [-w, H / 2]]], ['a', [[-w, H / 2], [-w, -H / 2]]]],
+    (x, v, g) => F.wrap(y + v, x / C, C, o.gap + g), (x, v) => [x / w, v / H], { stiff: 3 });
+  D.sew('Belt.b', '-Belt.a');
+}
+
+const R = (key, label, min, max, step, unit = 'cm') => ({ key, label, min, max, step, unit });
+const FITS = R('ease', 'Ease', 0, 50, 1);
+
+/**
+ * slot: which picker it lives in. layer: inner garments have lower numbers.
+ * params: the sliders; def: their starting values and fixed cutting choices.
+ */
+export const GARMENTS = {
+  tee: { name: 'T-shirt', slot: 'top', layer: 2, fabric: 'jersey', params: [R('length', 'Length', 40, 95, 1), FITS, R('sleeve', 'Sleeve', 8, 62, 1), R('neck', 'Neckline', 5, 20, 1)],
+    def: { length: 64, ease: 12, sleeve: 20, neck: 8, neckWide: 1.5, sleeveEase: 9, shoulder: .5 } },
+  tank: { name: 'Tank', slot: 'top', layer: 2, fabric: 'jersey', params: [R('length', 'Length', 34, 90, 1), FITS, R('neck', 'Neckline', 8, 24, 1)],
+    def: { length: 58, ease: 3, sleeve: 0, neck: 15, neckBack: 9, neckWide: 4.2, shoulder: -3, shape: .8, drop: 1.5 } },
+  shirt: { name: 'Shirt', slot: 'top', layer: 2, fabric: 'cotton', params: [R('length', 'Length', 45, 100, 1), FITS, R('sleeve', 'Sleeve', 14, 64, 1), R('fall', 'Collar', 4, 9, .5)],
+    def: { length: 66, ease: 20, sleeve: 56, neck: 7, neckWide: .4, neckBack: 1.2, sleeveEase: 6, shoulder: 1, collar: 'shirt', fall: 5.5, buttons: true } },
+  sweater: { name: 'Sweater', slot: 'top', layer: 2, fabric: 'wool', params: [R('length', 'Length', 40, 95, 1), FITS, R('sleeve', 'Sleeve', 20, 66, 1), R('stand', 'Neck height', 2, 16, 1)],
+    def: { length: 62, ease: 20, sleeve: 56, neck: 5.5, neckWide: .8, neckBack: 1, sleeveEase: 14, shoulder: 2, rib: true, collar: 'band', stand: 4, closed: true } },
+  hoodie: { name: 'Hoodie', slot: 'top', layer: 2, fabric: 'fleece', params: [R('length', 'Length', 45, 95, 1), FITS, R('sleeve', 'Sleeve', 20, 66, 1)],
+    def: { length: 66, ease: 24, sleeve: 57, neck: 8, neckWide: 2, neckBack: 1.5, sleeveEase: 15, shoulder: 2.5, rib: true, hood: true } },
+  slip: { name: 'Slip dress', slot: 'top', layer: 2, fabric: 'silk', dress: true, params: [R('length', 'Length', 70, 145, 1), FITS, R('flare', 'Flare', 0, 160, 2), R('neck', 'Neckline', 10, 26, 1)],
+    def: { length: 104, ease: 3, flare: 46, sleeve: 0, neck: 17, neckBack: 16, neckWide: 4.4, shoulder: -4.4, shape: .75, vneck: true } },
+  dress: { name: 'Circle dress', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('skirt', 'Skirt', 25, 115, 1), R('turn', 'Fullness', .2, 1.5, .05, 'circle'), R('sleeve', 'Sleeve', 0, 60, 1), R('neck', 'Neckline', 6, 20, 1)],
+    def: { ease: 3, shape: 1, waistSeam: true, skirt: 58, turn: .85, sleeve: 14, neck: 11, neckWide: 1.6, sleeveEase: 6, shoulder: -.5, square: true } },
+  robe: { name: 'Robe', slot: 'top', layer: 2, fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 150, 1), FITS, R('sleeve', 'Sleeve', 25, 70, 1), R('sleeveFlare', 'Sleeve width', 0, 90, 2)],
+    def: { length: 128, ease: 26, flare: 50, sleeve: 58, sleeveFlare: 56, sleeveEase: 8, neck: 15, vneck: true, neckWide: 1.5, neckBack: 1, shoulder: 3 } },
+
+  trousers: { name: 'Trousers', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 30, 110, 1), R('ease', 'Ease', 0, 30, 1), R('hem', 'Hem', 18, 70, 1), R('riseAt', 'Rise', .2, 1, .05, '')],
+    def: { length: 100, ease: 9, hem: 36, riseAt: .85, band: 3.8 } },
+  jeans: { name: 'Slim jeans', slot: 'bottom', layer: 1, fabric: 'denim', params: [R('length', 'Length', 40, 110, 1), R('ease', 'Ease', 0, 16, 1), R('hem', 'Hem', 18, 60, 1), R('riseAt', 'Rise', .2, 1, .05, '')],
+    def: { length: 100, ease: 3, hem: 27, riseAt: .6, band: 3.8 } },
+  wide: { name: 'Wide-leg', slot: 'bottom', layer: 1, fabric: 'linen', params: [R('length', 'Length', 40, 112, 1), R('ease', 'Ease', 4, 40, 1), R('hem', 'Hem', 40, 130, 1)],
+    def: { length: 103, ease: 16, hem: 78, riseAt: 1, band: 3.8 } },
+  shorts: { name: 'Shorts', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 26, 60, 1), R('ease', 'Ease', 2, 30, 1), R('hem', 'Hem', 48, 90, 1)],
+    def: { length: 40, ease: 10, hem: 64, riseAt: .85, band: 3.8 } },
+  circle: { name: 'Circle skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 25, 100, 1), R('turn', 'Fullness', .1, 1.75, .05, 'circle')], def: { length: 55, turn: 1, band: 3 } },
+  pencil: { name: 'Pencil skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 35, 95, 1), R('ease', 'Ease', 1, 16, 1), R('flare', 'Flare', -6, 60, 1)], def: { length: 60, ease: 4, flare: 0, band: 3 } },
+  pleats: { name: 'Pleated skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 12, 36, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 44, pleats: 20, fullness: 3.2, band: 4.5 } },
+
+  coat: { name: 'Long coat', slot: 'over', layer: 4, fabric: 'melton', params: [R('length', 'Length', 60, 140, 1), FITS, R('sleeve', 'Sleeve', 30, 66, 1), R('flare', 'Flare', 0, 120, 2)],
+    def: { length: 112, ease: 28, flare: 36, sleeve: 57, sleeveEase: 16, neck: 9, neckWide: 2.2, neckBack: 1, shoulder: 2, open: true, collar: 'shirt', fall: 7.5 } },
+  jacket: { name: 'Jacket', slot: 'over', layer: 4, fabric: 'leather', params: [R('length', 'Length', 42, 80, 1), FITS, R('sleeve', 'Sleeve', 30, 66, 1)],
+    def: { length: 56, ease: 20, sleeve: 56, sleeveEase: 12, neck: 7, neckWide: 1.5, neckBack: 1, shoulder: 1.5, open: true, collar: 'band', stand: 4.5 } },
+  cape: { name: 'Cape', slot: 'over', layer: 4, fabric: 'satin', params: [R('length', 'Length', 40, 150, 1), R('turn', 'Fullness', .15, .6, .05, 'circle')], def: { length: 122, turn: .35, behind: true } },
+  cloak: { name: 'Cloak', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 40, 140, 1), R('turn', 'Fullness', .4, 1, .05, 'circle')], def: { length: 100, turn: .7 } },
+
+  belt: { name: 'Belt', slot: 'waist', layer: 3, fabric: 'leather', params: [R('width', 'Width', 2, 12, .5), R('ease', 'Looseness', -4, 8, .5)], def: { width: 4, ease: 1.5 } },
+  sash: { name: 'Wide sash', slot: 'waist', layer: 3, fabric: 'satin', params: [R('width', 'Width', 6, 24, 1), R('ease', 'Looseness', -4, 8, .5)], def: { width: 15, ease: 1, at: 2 } },
+};
+
+/** Height of the top edge of a skirt's or trousers' waistband. */
+export function waistline(type, params, F) {
+  const o = { ...GARMENTS[type].def, ...params }, y = F.m.waist.y;
+  return (o.riseAt === undefined ? y : lerp(F.m.hips.y + .09, y, o.riseAt) - cm(o.band || 0) * .5) + cm(o.band || 0);
+}
+
+/**
+ * Cuts one garment. Returns the mesh plus what the solver should hold on to.
+ * tuckAt: height at which a tucked-in top ends, gathered under the waistband.
+ */
+export function cut(type, params, F, h, gap, tuckAt) {
+  const G = GARMENTS[type], o = { ...G.def, ...params, gap }, z = sizing(F);
+  if (tuckAt) o.tuckY = tuckAt - .024;
+  for (const k of ['length', 'skirt']) if (o[k]) o[k] *= z.tall;
+  if (o.sleeve) o.sleeve *= z.arm;
+  const D = new Draft(h), { m } = F;
+  let hold = [], holdK = 'waist';
+  if (G.slot === 'waist') { belt(D, F, o); hold = ['Belt.top', 'Belt.low']; holdK = 'belt'; }
+  else if (type === 'cape') { cloak(D, F, o); hold = ['Cape.neck']; holdK = 'cape'; }
+  else if (type === 'cloak') { cloak(D, F, o); hold = ['Cape.neck']; holdK = 'neck'; }
+  else if (G.slot === 'bottom') {
+    if (type === 'circle') hold = skirt(D, F, o, m.waist.y, m.waist.c + .012).map(n => n + '.waist');
+    else if (type === 'pencil') {
+      // a sheath: two shaped panels, waist to hem
+      const yw = m.waist.y, y0 = yw - cm(o.length), e = cm(o.ease) / 4, hip = y => F.circ(clamp(y, m.hips.y, yw)) / 4 + e * smooth(yw, yw - .08, y) + .003;
+      const half = y => hip(y) + cm(o.flare) / 4 * smooth(m.hips.y, y0, y);
+      const sd = Array.from({ length: 13 }, (_, i) => { const y = lerp(y0, yw, i / 12); return [half(y), y]; }), mir = sd.map(([x, y]) => [-x, y]).reverse();
+      for (const [n, f] of [['SkirtFront', 1], ['SkirtBack', -1]])
+        D.panel(n, [['hem', [[-half(y0), y0], [half(y0), y0]]], ['b', sd], ['waist', [[half(yw), yw], [-half(yw), yw]]], ['a', mir]], (x, y, g) => F.wrap(y, f > 0 ? x / half(y) * .25 : .5 - x / half(y) * .25, half(y) * 4, gap + g), (x, y) => [x / half(y), (y - y0) / (yw - y0)], { label: f > 0 ? 'Skirt front' : 'Skirt back' });
+      D.sew('SkirtFront.b', 'SkirtBack.b'); D.sew('SkirtFront.a', 'SkirtBack.a');
+      hold = ['SkirtFront.waist', 'SkirtBack.waist'];
+    } else if (type === 'pleats') hold = pleated(D, F, o, m.waist.y, m.waist.c + .012).map(n => n + '.waist');
+    else hold = trousers(D, F, o);
+    band(D, F, o, waistline(type, params, F) - cm(o.band || 0));
+  } else {
+    const B = bodice(D, F, o);
+    if (o.waistSeam) {
+      const N = skirt(D, F, { ...o, length: o.skirt }, B.hem, B.hemHalf * 4);
+      joinWaist(D, N, B);
+    }
+  }
+  const M = D.build();
+  F.eject(M, gap);
+  if (o.open) { hold = ['Back.neckL', 'Back.neckR']; holdK = 'strap'; }
+  if (!o.sleeve && G.slot === 'top') { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
+  // tops hang from the points where neck and shoulder seams meet
+  const hps = G.slot === 'top' && o.sleeve ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
+  M.type = type; M.tube = o.riseAt !== undefined;
+  M.hold = [...new Set(hold.flatMap(e => M.edgeIds[e]))]; const bi = M.panels.findIndex(p => p.name === 'Band'), bandIds = bi < 0 ? [] : [...new Set(M.part.filter((_, i) => M.panelOf[i] === bi))]; M.holdKind = holdK;
+  // the edge that bears the garment's weight
+  M.carry = hold.length ? M.hold.slice() : ['shoulderL', 'shoulderR', 'neckL', 'neckR'].flatMap(e => M.edgeIds['Back.' + e]);
+  if (o.tuckY) for (const p of ['Front', 'FrontL', 'FrontR', 'Back']) for (const i of M.edgeIds[p + '.hem'] || []) {
+    const L = F.loop(o.tuckY), X = M.x[i * 3] - L.cx, Z = M.x[i * 3 + 2] - L.cz, r = Math.hypot(X, Z), R = L.radius(Math.atan2(X, Z)) + .002;
+    M.x[i * 3] = L.cx + X / r * R; M.x[i * 3 + 1] = o.tuckY; M.x[i * 3 + 2] = L.cz + Z / r * R; M.hold.push(i);
+  }
+  M.tucked = o.tuckY; M.hold.push(...bandIds, ...hps); if (hps.length) M.holdKind = 'strap';
+  return M;
+}
+
+/** Splits the bodice hem to match however many gores the skirt has, then sews the waist. */
+function joinWaist(D, N, B) {
+  const w = B.hemHalf, y = B.hem, f = D.panels.find(p => p.name === 'Front'), b = D.panels.find(p => p.name === 'Back');
+  if (N.length === 2) { D.sew('Front.hem', '-' + N[0] + '.waist'); D.sew('Back.hem', N[1] + '.waist'); return; }
+  for (const p of [f, b]) {
+    const i = p.edges.findIndex(e => e.name === 'hem');
+    p.edges.splice(i, 1, { name: 'hem1', pts: [[-w, y], [-w / 2, y]], n: 0 }, { name: 'hem2', pts: [[-w / 2, y], [w / 2, y]], n: 0 }, { name: 'hem3', pts: [[w / 2, y], [w, y]], n: 0 });
+  }
+  for (const k of [1, 3]) {
+    const P = D.panels.find(p => p.name === N[k]), i = P.edges.findIndex(e => e.name === 'waist'), pts = P.edges[i].pts, c = pts.length >> 1;
+    if (!(pts.length & 1)) pts.splice(c, 0, [(pts[c - 1][0] + pts[c][0]) / 2, (pts[c - 1][1] + pts[c][1]) / 2]);
+    P.edges.splice(i, 1, { name: 'waist2', pts: pts.slice(0, c + 1), n: 0 }, { name: 'waist1', pts: pts.slice(c), n: 0 });
+  }
+  D.sew('Front.hem2', '-' + N[0] + '.waist'); D.sew('Back.hem2', N[2] + '.waist');
+  D.sew('Front.hem3', '-' + N[1] + '.waist1'); D.sew('Back.hem3', N[1] + '.waist2');
+  D.sew('Front.hem1', '-' + N[3] + '.waist2'); D.sew('Back.hem1', N[3] + '.waist1');
+}

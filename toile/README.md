@@ -1,0 +1,19 @@
+# Toile
+
+A dress-form studio for artists: put simulated clothes and shoes on a see-through 3D doll, pose it or let it walk and run, tune the fabric, light it, and save the result as drawing reference.
+
+Static files, no build step. Serve the repo and open `toile/`, for example `python3 -m http.server` from the repo root.
+
+| File | What |
+|---|---|
+| `src/garments.js`, `pattern.js` | Garments as flat sewing patterns, sewn into meshes round the body |
+| `src/cloth.js`, `engine.js` | Cloth solver (XPBD) and the wardrobe behind it; runs in `worker.js` |
+| `src/fabrics.js` | Fabric presets in SI units |
+| `src/shoes.js` | Running and walking shoes that bend and crease under the ball of the foot |
+| `src/pose.js`, `poses.js`, `posing.js` | Rig, poses, walk and run cycles, dragging joints |
+| `src/view.js`, `shaders.js`, `surface.js` | Drawing: soft light, ink lines, prints, weaves |
+| `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes |
+| `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
+| `tools/thumbs.html` | Renders the picker thumbnails in `data/thumbs.webp` |
+
+The doll is built from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh and targets (CC0). Drawing uses [three.js](https://threejs.org) (MIT).

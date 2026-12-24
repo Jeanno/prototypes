@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toile</title>
+<meta name="claude:search" content="A 3D dress-form studio for artists: dress a see-through doll and watch simulated cloth fold, drape and crease, then use it as drawing reference. Pick garments and shoes, tune the fabric's weight, stiffness, stretch and shine, pose the doll or let it walk and run, pull the cloth by hand, light it, and save pictures or a turnaround sheet. Pale paper backdrop, inked outlines, yellow tape-measure sliders. Also: clothing simulator, drapery and fold reference, mannequin posing tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="app">
+  <main id="stage" data-mode="look">
+    <canvas id="view" aria-label="The dressed doll"></canvas>
+    <svg id="guides" aria-hidden="true"></svg>
+    <div id="dots"></div>
+    <header>
+      <h1>Toile</h1>
+      <div class="group" role="group" aria-label="History and saving">
+        <button type="button" id="undo" aria-label="Undo" title="Undo"></button>
+        <button type="button" id="redo" aria-label="Redo" title="Redo"></button>
+        <button type="button" id="save" aria-expanded="false" aria-controls="save-menu"><span>Save picture</span></button>
+      </div>
+      <div id="save-menu" hidden><div id="save-list"></div><h2>Size</h2><div id="save-size"></div></div>
+    </header>
+    <div id="notes"><p id="tip"></p><p id="status" role="status"></p></div>
+    <footer>
+      <div class="group" id="modes" role="group" aria-label="What dragging does"></div>
+      <div class="group" role="group" aria-label="Cloth"><button type="button" id="freeze"></button><button type="button" id="shake"></button></div>
+    </footer>
+    <div id="load"><p id="load-text">Fetching the doll</p><div><i id="load-bar"></i></div></div>
+    <div id="veil" hidden><p id="veil-text">Drawing your picture</p></div>
+    <p id="toast" role="status" hidden></p>
+  </main>
+  <aside aria-label="Controls">
+    <button type="button" id="fold" aria-expanded="true" aria-controls="body" aria-label="Hide the controls"></button>
+    <nav id="tabs" role="tablist" aria-label="Controls"></nav>
+    <div id="body" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</div>
+<dialog id="shot" aria-label="Your picture"><p>Right-click the picture, or press and hold it, to save it.</p><img id="shot-img" alt="The picture you made"><button type="button" class="wide" id="shot-close">Close</button></dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

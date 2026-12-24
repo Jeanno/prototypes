@@ -1,0 +1,57 @@
+import { Engine } from './engine.js';
+
+/** Runs the solver. post sends a message out; the returned function takes one in. */
+export function host(post) {
+
+  let E, playing = false, sent = 0, timer = 0, spare = [], cost = 0;
+
+  function send() {
+    const o = E.render(), b = E.body, N = o.n * 7 + b.n * 6 + E.surfaces.reduce((s, q) => s + q.marks.length, 0) * 9;
+    let f = spare.pop(); while (f && f.length !== N) f = spare.pop(); f ||= new Float32Array(N);
+    let at = 0; for (const a of [o.pos, o.nrm, o.str, b.pos, b.nrm]) { f.set(a, at); at += a.length; }
+    E.surfaces.forEach(s => { for (const m of s.marks) { for (const [a, k] of [[o.pos, 0], [o.nrm, 0], [o.pos, 1]]) for (let c = 0; c < 3; c++) f[at++] = k ? a[(s.at + m.v[1]) * 3 + c] - a[(s.at + m.v[0]) * 3 + c] : m.v.reduce((q, v, i) => q + a[(s.at + v) * 3 + c] * m.w[i], 0); } });
+    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, joints: E.jointPositions(), grabs: E.grabPoints(), feet: E.feet(), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
+    if (E.cloth.stool) info.stool = E.cloth.stool;
+    post(info, [f.buffer]); sent++;
+  }
+
+  function layout() {
+    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, rim: s.rim, trim: Uint8Array.from(s.panel, p => q.mesh.panels[p].trim ? 1 : 0), marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
+    post({ t: 'layout', v: E.version, g, n: E.cloth.n, h: E.h });
+  }
+
+  let shown = -1;
+  function loop() {
+    timer = 0; if (!playing) return;
+    // the page returns each buffer once drawn: never run more than two frames ahead
+    if (sent > 1) { timer = setTimeout(loop, 4); return; }
+    const t = performance.now(), live = E.tick();
+    if (shown !== E.version) { shown = E.version; layout(); send(); }
+    else if (live || E.dirty) { E.dirty = false; send(); }
+    const d = performance.now() - t; if (live) cost = cost ? cost * .9 + d * .1 : d;
+    if (!live) { playing = false; send(); post({ t: 'rest' }); return; }
+    timer = setTimeout(loop, Math.max(0, 16 - d));
+  }
+  function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
+
+  const on = {
+    init({ meta, buf }) { E = new Engine(meta, buf); },
+    set(m) { E.pace = m.pace; E.configure(m); },
+    dress(m) { E.dress(m.items, m.tuck, m.quality); },
+    alter(m) { E.alter(m.items); },
+    shape(m) { E.reshape(m.shape); },
+    pose(m) { E.setPose(m.pose, m.live); },
+    motion(m) { if (m.pace) E.pace = m.pace; if ('name' in m) E.setMotion(m.name); },
+    shoes(m) { E.setShoes(m.type); },
+    freeze(m) { E.frozen = m.on; },
+    wind(m) { E.setWind(m.w, m.gust); },
+    grab(m) { E.grab(m); }, pull(m) { E.pull(m); }, drop(m) { E.drop(m.id); },
+    shake() { E.shake(); },
+  };
+  return m => {
+    if (m.t === 'back') { sent--; spare.push(m.f); return; }
+    on[m.t](m); if (E.rig) go();
+  };
+}
+
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) { const take = host((m, t) => self.postMessage(m, t)); self.onmessage = e => take(e.data); self.postMessage({ t: 'ready' }); }

@@ -1,0 +1,196 @@
+import { Body } from './body.js';
+import { Rig, clonePose } from './pose.js';
+import { POSES, MOTIONS } from './poses.js';
+import { GARMENTS } from './garments.js';
+import { SHOES } from './shoes.js';
+import { View } from './view.js';
+import { Stage, LENSES, VIEWS } from './stage.js';
+import { Posing, GRIPS } from './posing.js';
+import { panels, pieces, TABS } from './panels.js';
+import { fresh, lookOf, shoeKey, shuffle } from './looks.js';
+import { h, icon, chips } from './ui.js';
+
+const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
+const START = {
+  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'pleats', over: null, waist: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
+  wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -.7, el: .85, soft: .5, key: 1, fill: .5, warm: .15 }, lens: 85, ground: 'auto', guides: false,
+};
+const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
+
+/** Fills gaps in a stored state, and drops anything this version does not know. */
+function mend(s) {
+  const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) for (const n in o[k]) if (typeof s?.[k]?.[n] === 'number' && isFinite(s[k][n])) o[k][n] = s[k][n];
+  if (s?.wear) for (const k in o.wear) o.wear[k] = (k === 'shoes' ? SHOES : GARMENTS)[s.wear[k]] ? s.wear[k] : null;
+  for (const k in s?.make || {}) if (GARMENTS[k] || SHOES[k.slice(5)]) { const f = fresh(k), m = s.make[k]; o.make[k] = { ...f, ...m, skin: { ...f.skin, ...m.skin } }; }
+  if (typeof s?.pose === 'string' ? POSES[s.pose] : s?.pose?.q) o.pose = s.pose; if (MOTIONS[s?.motion]) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (PAPER[s?.ground]) o.ground = s.ground;
+  for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; if (s?.pace > 0) o.pace = s.pace; return o;
+}
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...app.S, cam: stage.cam, tab })); } catch {} };
+
+let body, rig, view, stage, posing, post, sent = null, tab = 'clothes', last = null, laid = null, shown = -1, frozen = false, past = [], future = [], pieceLists = [], busy = false;
+
+const app = {
+  S: null, sel: null, joint: null,
+  make: k => app.S.make[k] ||= fresh(k),
+  worn: () => ['top', 'bottom', 'over', 'waist'].map(s => app.S.wear[s]).filter(Boolean).concat(app.S.wear.shoes ? [shoeKey(app.S.wear.shoes)] : []),
+  /** A slider is moving: show it, but leave the panel and the undo list alone. */
+  edit(f) { f(); sync(); },
+  commit() { const now = JSON.stringify(app.S); if (now !== past.at(-1)) { past.push(now); if (past.length > 120) past.shift(); future = []; } keep(); app.draw(); },
+  change(f) { f(); sync(); app.commit(); },
+  draw() { drawPanel(); }, tab(t) { tab = t; app.draw(true); $('body').scrollTop = 0; },
+  wear(slot, k) {
+    const W = app.S.wear; W[slot] = k; if (slot === 'top' && GARMENTS[k]?.dress) W.bottom = null; if (slot === 'bottom' && k && GARMENTS[W.top]?.dress) W.top = 'tee';
+    app.sel = k ? (slot === 'shoes' ? shoeKey(k) : k) : app.sel; app.change(() => {});
+  },
+  outfit(o) {
+    const S = app.S; S.wear = { top: null, bottom: null, over: null, waist: null, shoes: null, ...o.wear }; S.tuck = !!o.tuck; const list = app.worn(); for (const k of list) { const e = o.make?.[k], f = fresh(k); S.make[k] = { ...f, ...e, skin: { ...f.skin, ...e?.skin } }; }
+    app.sel = list[0]; app.change(() => {});
+  },
+  shuffle: () => app.outfit(shuffle()),
+  heads() { return `${(body.height * 100).toFixed(0)} cm tall, ${(body.height / headUnit()).toFixed(1)} heads.`; },
+  view(k) { stage.look(k); },
+
+  // ---- posing
+  current: () => last?.pose ? clonePose(last.pose) : poseOf(app.S),
+  settle(P) { app.S.pose = P; app.S.motion = null; sent.pose = copy(P); sent.motion = null; },
+  pick(k) { posing.begin(app.current()); app.joint = { key: k, v: [0, 0, 0] }; setMode('pose'); app.draw(); },
+  turn(i, x) { const j = app.joint; j.v[i] = x; app.live(posing.turn(GRIPS[j.key][1], j.v)); },
+  live(P) { thaw(); app.next = P; send('pose', () => post({ t: 'pose', pose: P, live: true })); },
+  turned() { const j = app.joint; if (app.next) { app.settle(app.next); app.next = null; } app.commit(); app.joint = j; app.draw(); },
+  curl: s => app.current()['curl' + s] ?? .3,
+  setCurl(s, x) { const P = app.next ||= app.current(); P['curl' + s] = x; app.live(P); if (app.joint) posing.begin(P); },
+  mirror() { const P = posing.mirror(app.current()); app.joint = null; app.change(() => { app.S.pose = P; app.S.motion = null; }); },
+  hold() { const P = app.current(); app.change(() => { app.S.pose = P; app.S.motion = null; }); },
+};
+const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clonePose(s.pose);
+
+/** Sends the worker at most one message of a kind every 90 ms while a slider moves. */
+const queue = {}; function send(kind, f) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + 90 - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
+const drop = kind => clearTimeout(queue[kind]?.id);
+
+const items = s => ['bottom', 'top', 'waist', 'over'].map(k => s.wear[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
+const gale = w => { const a = w.from * Math.PI / 180; return { w: [Math.sin(a) * w.w, 0, -Math.cos(a) * w.w], gust: w.gust }; };
+function thaw() { if (frozen) { frozen = false; post({ t: 'freeze', on: false }); bar(); } }
+
+/** Compares the state with what was last sent, and sends the difference. */
+function sync() {
+  const s = app.S, o = sent, list = items(s), now = { ...copy(s), list: copy(list), skins: copy(app.worn().map(k => [k, app.make(k).skin, app.make(k).look, app.make(k).fabric])) };
+  if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
+  if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: s.wear.shoes }); view.shoes(s.wear.shoes, s.wear.shoes && app.make(shoeKey(s.wear.shoes)).skin); }
+  else {
+    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) })); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
+    if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
+    if (s.wear.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: s.wear.shoes }); shoe(); }
+    if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });
+    if (!same(s.wind, o.wind)) { thaw(); post({ t: 'wind', ...gale(s.wind) }); }
+    if (!same(now.skins, o.skins)) { paint(); const k = s.wear.shoes && shoeKey(s.wear.shoes); if (k && s.wear.shoes === o.wear.shoes) view.dye(app.make(k).skin); }
+  }
+  if (!same(s.style, o?.style)) view.look('style', s.style); if (!same(s.light, o?.light)) view.look('light', s.light);
+  if (s.lens !== o?.lens) { stage.cam.lens = s.lens; stage.apply(); } if (s.ground !== o?.ground) ground(); if (s.guides !== o?.guides) stage.moved = true;
+  sent = now;
+}
+function reshape(shape) { body.shape(shape); rig ? rig.refresh() : rig = new Rig(body); posing ||= new Posing(rig); unit = 0; stage.moved = true; }
+function shoe() { const t = app.S.wear.shoes; view.shoes(t, t && app.make(shoeKey(t)).skin); }
+function paint() { view.G.forEach((g, i) => { const m = app.make(g.type); view.dressUp(i, { ...m.skin, look: lookOf(m) }); }); }
+function ground() { const [a, b] = PAPER[app.S.ground]; view.paper(a, b); document.documentElement.dataset.ground = app.S.ground; }
+let unit = 0; function headUnit() { if (unit) return unit; let lo = 9, hi = 0; const H = body.bi.head, { skinIndex: I, skinWeight: W } = body.a; for (let i = 0; i < body.meta.bodyVerts; i++) { const y = body.rest[i * 3 + 1]; if (y > hi) hi = y; if (I[i * 4] === H && W[i * 4] > 235 && y < lo) lo = y; } return unit = hi - lo; }
+
+// ---- page
+function drawPanel() {
+  const at = document.activeElement?.id, box = $('body'), y = box.scrollTop, side = [...box.querySelectorAll('.tiles,.chips')].map(e => e.scrollLeft);
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.id === 'tab-' + tab)); $('body').setAttribute('aria-labelledby', 'tab-' + tab);
+  const was = box.dataset.tab === tab; box.dataset.tab = tab; box.replaceChildren(...panels[tab](app).flat(3).filter(Boolean)); if (was) { box.scrollTop = y; box.querySelectorAll('.tiles,.chips').forEach((e, i) => { e.scrollLeft = side[i] || 0; }); }
+  if (at && document.activeElement?.id !== at) $(at)?.focus({ preventScroll: true }); if (tab === 'fit') cutting(); bar();
+}
+function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
+function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.setAttribute('aria-pressed', String(frozen)); }
+function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); keep(); app.draw(); }
+function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose') app.joint = null; $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
+
+const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
+function dots() {
+  const m = last, list = []; if (!m || !stage) return; for (const [id, x, y, z] of m.grabs) list.push({ id: 'g' + id, p: [x, y, z], kind: 'pin', label: 'Pulled point. Drag to move, tap to let go.' });
+  if (stage.mode === 'pose') { const J = m.joints, up = (a, b, d) => { const v = a.map((x, k) => x - b[k]), l = Math.hypot(...v) || 1; return a.map((x, k) => x + v[k] / l * d); }; for (const k in GRIPS) list.push({ id: k, p: k === 'head' ? up(J.head, J.neck, .1) : k === 'chest' ? J.neck : J[k], kind: 'joint', label: GRIPS[k][0], sel: app.joint?.key === k }); }
+  stage.handles(list); guides();
+}
+function guides() {
+  const g = $('guides'), on = app.S.guides; g.style.display = on ? '' : 'none'; if (!on) return; const u = headUnit(), H = body.height, c = view.cam, W = view.canvas.clientWidth, T = view.canvas.clientHeight, m = c.matrixWorld.elements, L = [m[0], m[2]].map(x => x / Math.hypot(m[0], m[2])), p = (s, y) => { const v = c.position.clone().set(L[0] * s, y, L[1] * s).project(c); return [((v.x + 1) / 2 * W).toFixed(1), ((1 - v.y) / 2 * T).toFixed(1)]; };
+  let s = ''; for (let k = 0; H - k * u > -.02 * u; k++) { const a = p(-.62, H - k * u), b = p(.62, H - k * u); s += `<path d="M${a} L${b}"/><text x="${a[0]}" y="${a[1] - 5}">${k ? k + (k > 1 ? ' heads' : ' head') : 'Crown'}</text>`; } if ((H / u) % 1 > .03) { const a = p(-.62, 0), b = p(.62, 0); s += `<path d="M${a} L${b}"/>`; } g.innerHTML = s;
+}
+
+// ---- drawing loop: full sharpness at rest, less while moving on slow machines
+let level = 1, slow = 0, tick = 0, moved = 0;
+function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+function loop(t) {
+  requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0;
+  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); last = m; $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
+  if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
+  fit(t - moved < 200 ? level : 1); view.render(); if (stage.moved) { stage.moved = false; dots(); }
+}
+function receive(m) {
+  if (m.t === 'layout') { laid = m; return; } if (m.t === 'rest') { if (last) { last.idle = true; $('status').textContent = status(last); } return; }
+  if (app.fresh) { post({ t: 'back', f: app.fresh.m.f }, [app.fresh.m.f.buffer]); if (app.fresh.lay && !laid) laid = app.fresh.lay; }
+  const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } app.fresh = { m, lay };
+}
+
+// ---- pictures
+async function picture(kind, long) {
+  busy = true; $('veil').hidden = false; $('save-menu').hidden = true; const cam = { ...stage.cam }; await new Promise(f => setTimeout(f, 60));
+  try {
+    let out; if (kind === 'sheet') {
+      const V = ['front', 'three', 'side', 'back'], H = Math.round(long / 4 / .5), W = Math.round(long / 4), ctx = (out = Object.assign(document.createElement('canvas'), { width: W * 4, height: H })).getContext('2d'), [a, b] = PAPER[app.S.ground], g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, b); g.addColorStop(1, a); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 4, H);
+      const P = last?.joints.pelvis || [0, .9, 0], r = view.radius; for (const [i, k] of V.entries()) { $('veil-text').textContent = `Drawing ${VIEWS[k][0].toLowerCase()} view, ${i + 1} of 4`; Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span: Math.max(1.95, r * 2.05) }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
+    } else { $('veil-text').textContent = 'Drawing your picture'; const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); out = await view.still(W, H, 64, kind === 'clear'); }
+    await deliver(out, { png: 'toile.png', clear: 'toile-no-background.png', sheet: 'toile-turnaround.png' }[kind]);
+  } catch (e) { console.error(e); say('The picture could not be made. Try a smaller size.'); }
+  finally { Object.assign(stage.cam, cam); view.w = 0; busy = false; fit(1); stage.apply(); $('veil').hidden = true; }
+}
+async function deliver(canvas, filename) {
+  const blob = await new Promise(f => canvas.toBlob(f, 'image/png')); const d = await saver;
+  if (d) { try { await d.save({ filename, data: blob }); say('Picture saved.'); return; } catch (e) { if (/declin|cancel|denied|abort/i.test(`${e?.code} ${e?.message}`)) return; } }
+  else if (!window.claude) { const a = h('a', { href: URL.createObjectURL(blob), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); return; }
+  const img = $('shot-img'); URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); $('shot').showModal();
+}
+const saver = (async () => { try { return await window.claude?.use?.('downloads'); } catch { return null; } })();
+let hush; function say(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(hush); hush = setTimeout(() => { e.hidden = true; }, 3200); }
+
+// ---- start
+async function bytes(url, on) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) return r.arrayBuffer(); const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; on(n); } const o = new Uint8Array(n); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o.buffer;
+}
+async function start(hot) {
+  const old = hot?.S ? hot : load(), meta = await (await fetch('data/body.json')).json(), total = 1103292, buf = await bytes('data/body.bin', n => { $('load-bar').style.width = Math.min(100, n / total * 100) + '%'; $('load-text').textContent = `Fetching the doll, ${(n / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
+  $('load-text').textContent = 'Cutting the cloth'; await new Promise(f => setTimeout(f, 30));
+  body = new Body(meta, buf); app.S = mend(hot?.S || old); body.shape(app.S.shape); view = new View($('view'), body);
+  let id = 0; stage = new Stage($('stage'), view, {
+    camera: keep, grab(garment, at) { thaw(); post({ t: 'grab', id: ++id, garment, at }); return id; }, pull(i, to) { send('pull', () => post({ t: 'pull', id: i, to })); }, held() {}, drop(i) { drop('pull'); post({ t: 'drop', id: i }); },
+    handle(what, k, p) {
+      const pin = /^g(\d+)$/.exec(k); if (pin) { const n = +pin[1]; if (what === 'tap') { thaw(); drop('pull'); post({ t: 'drop', id: n }); } else if (what === 'move') { thaw(); send('pull', () => post({ t: 'pull', id: n, to: p })); } return; }
+      if (what === 'down') { app.next = null; posing.begin(app.current()); } else if (what === 'move') app.live(posing.move(k, p)); else if (what === 'tap') app.pick(k); else { if (app.next) { app.settle(app.next); app.next = null; app.joint = null; app.commit(); } }
+    },
+  });
+  if (old?.cam && Object.values(old.cam).every(Number.isFinite)) Object.assign(stage.cam, old.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab;
+  post = await solver(); post({ t: 'init', meta, buf: buf.slice(0) }); fit(1); stage.apply(); sync(); past = [JSON.stringify(app.S)]; app.sel ||= app.worn()[0] || null;
+  if (app.S.wear.bottom && app.sel === app.S.wear.top) app.sel = app.S.wear.bottom; setMode('look'); app.draw(); $('load').hidden = true; requestAnimationFrame(loop);
+  window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, get view() { return view; }, get last() { return last; } };
+}
+/** The solver runs in a worker, or on the page itself where workers are blocked. */
+async function solver() {
+  const here = async () => { const { host } = await import('./worker.js'), take = host(m => setTimeout(() => receive(m))); return m => setTimeout(() => take(m)); };
+  try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+}
+
+$('tabs').append(...TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', id: 'tab-' + k, 'aria-controls': 'body', onclick: () => { if ($('app').classList.contains('low')) lower(false); app.tab(k); } }, icon(k), h('span', {}, l))));
+$('modes').append(...[['look', 'turn', 'Turn'], ['pull', 'pull', 'Pull cloth'], ['pose', 'pose', 'Pose']].map(([k, i, l]) => h('button', { type: 'button', id: 'mode-' + k, onclick: () => setMode(k) }, icon(i), h('span', {}, l))));
+for (const [k, f] of [['undo', () => step(past, future)], ['redo', () => step(future, past)]]) { $(k).append(icon(k)); $(k).onclick = f; }
+$('freeze').onclick = () => { frozen = !frozen; post({ t: 'freeze', on: frozen }); if (last) $('status').textContent = status(last); bar(); }; $('shake').append(icon('shake'), h('span', {}, 'Shake out')); $('shake').onclick = () => { thaw(); post({ t: 'shake' }); };
+$('save').prepend(icon('save')); $('save').onclick = () => { const m = $('save-menu'); m.hidden = !m.hidden; $('save').setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) m.querySelector('button').focus(); };
+let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size', [[1200, 'Small'], [2000, 'Medium'], [3600, 'Large']], size, k => { size = k; sizes(); })); sizes();
+for (const [k, t, d] of [['png', 'Picture', 'What you see, with the backdrop'], ['clear', 'No background', 'Doll and clothes on transparency'], ['sheet', 'Turnaround', 'Front, three-quarter, side and back']]) $('save-list').append(h('button', { type: 'button', id: 'save-' + k, onclick: () => picture(k, size) }, h('b', {}, t), h('span', {}, d)));
+document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) { $('save-menu').hidden = true; $('save').setAttribute('aria-expanded', 'false'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('save-menu').hidden = true; if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
+function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
+$('shot-close').onclick = () => $('shot').close();
+const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'; });
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

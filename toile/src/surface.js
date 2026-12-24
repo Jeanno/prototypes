@@ -1,0 +1,100 @@
+/**
+ * Render surface for one garment: a single Loop subdivision of the simulated
+ * mesh. Pressed creases stay sharp and panel coordinates stay apart at seams.
+ */
+export class Surface {
+  constructor(m) {
+    const { tri, rtri, part, n, uv: U } = m, E = new Map(), key = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
+    let ne = 0; const ends = [], opp = [], hard = [];
+    const pleat = m.panels.map(p => p.pleat), line = i => pleat[m.panelOf[i]] ? pleat[m.panelOf[i]].line(U[i * 2], U[i * 2 + 1]) : -1;
+    const ln = pleat.some(Boolean) ? Int32Array.from(part, (_, i) => line(i)) : null, facet = new Int32Array(tri.length / 3);
+    for (let t = 0; t < tri.length; t += 3) {
+      const p = pleat[m.panelOf[rtri[t]]]; if (p) facet[t / 3] = p.facet((U[rtri[t] * 2] + U[rtri[t + 1] * 2] + U[rtri[t + 2] * 2]) / 3, (U[rtri[t] * 2 + 1] + U[rtri[t + 1] * 2 + 1] + U[rtri[t + 2] * 2 + 1]) / 3) + 1;
+      for (let k = 0; k < 3; k++) {
+        const a = tri[t + k], b = tri[t + (k + 1) % 3], c = tri[t + (k + 2) % 3], q = key(a, b); let e = E.get(q);
+        if (e === undefined) { E.set(q, e = ne++); ends.push(a, b); opp.push(c, -1); hard.push(0); } else opp[e * 2 + 1] = c;
+        if (ln && ln[rtri[t + k]] >= 0 && ln[rtri[t + k]] === ln[rtri[t + (k + 1) % 3]]) hard[e] = 1;
+      }
+    }
+    this.n = n; this.ne = ne; this.ends = Uint32Array.from(ends); this.opp = Int32Array.from(opp); this.hard = Uint8Array.from(hard, (h, e) => h || opp[e * 2 + 1] < 0 ? 1 : 0);
+    const S = this.rs = new Uint32Array(n + 1), bd = this.bd = new Int32Array(n * 2).fill(-1), cnt = new Uint8Array(n), soft = new Uint8Array(n);
+    for (const v of ends) S[v + 1]++; for (let i = 0; i < n; i++) S[i + 1] += S[i];
+    this.ring = new Uint32Array(ends.length); const at = S.slice();
+    for (let e = 0; e < ne; e++) {
+      const a = ends[e * 2], b = ends[e * 2 + 1]; this.ring[at[a]++] = b; this.ring[at[b]++] = a; if (hard[e]) soft[a] = soft[b] = 1;
+      if (this.hard[e]) for (const [u, v] of [[a, b], [b, a]]) { if (cnt[u] < 2) bd[u * 2 + cnt[u]] = v; cnt[u]++; }
+    }
+    this.rule = Uint8Array.from(cnt, c => c < 2 ? 0 : c === 2 ? 1 : 2);
+
+    // pattern coordinates follow the same smoothing as the cloth, or straight stripes would ripple with the mesh
+    const near = new Map(), over = new Map(), solo = new Int32Array(n).fill(-1), ck = (i, j) => i < j ? i * 131072 + j : j * 131072 + i, put = (M, k, v) => M.get(k)?.add(v) || M.set(k, new Set([v]));
+    for (let t = 0; t < rtri.length; t += 3) for (let k = 0; k < 3; k++) { const i = rtri[t + k], j = rtri[t + (k + 1) % 3], o = rtri[t + (k + 2) % 3], p = part[i]; solo[p] = solo[p] === -1 || solo[p] === i ? i : -2; put(near, i, j); put(near, j, i); put(over, ck(i, j), o); }
+    const flat = (A, i, j, c) => {
+      const a = A[i * 2 + c], b = A[j * 2 + c];
+      if (i === j) { const s = part[i]; if (this.rule[s] || solo[s] < 0) return a; const N = near.get(i), v = N.size, B = v === 3 ? .1875 : .375 / v; let q = 0; for (const x of N) q += A[x * 2 + c]; return a * (1 - v * B) + q * B; }
+      const O = over.get(ck(i, j)); if (O.size < 2 || this.hard[E.get(key(part[i], part[j]))]) return (a + b) / 2; const [x, y] = O; return (a + b) * .375 + (A[x * 2 + c] + A[y * 2 + c]) * .125;
+    };
+
+    const src = [], uv = [], tex = [], dS = [], dH = [], pn = [], grp = [], ids = new Map(), groups = new Map(), nt = tri.length;
+    const R = this.index = new Uint32Array(nt * 4), T = this.tri = new Uint32Array(nt * 4), rim = [];
+    const vert = (i, j, f) => { // render vertex for corner i (or the middle of i-j) on facet f
+      const s = i === j ? part[i] : n + E.get(key(part[i], part[j])), sharp = i === j ? soft[s] : hard[s - n], k = (i < j ? i * 131072 + j : j * 131072 + i) + (sharp ? '/' + f : '');
+      let r = ids.get(k); if (r !== undefined) return r; ids.set(k, r = src.length); src.push(s);
+      uv.push(flat(U, i, j, 0), flat(U, i, j, 1)); tex.push(flat(m.tex, i, j, 0), flat(m.tex, i, j, 1));
+      dS.push((m.dS[i] + m.dS[j]) / 2); dH.push((m.dH[i] + m.dH[j]) / 2); pn.push(m.panelOf[i]);
+      const gk = sharp ? s + '/' + f : s; let g = groups.get(gk); if (g === undefined) groups.set(gk, g = groups.size); grp.push(g); return r;
+    };
+    for (let t = 0, o = 0; t < nt; t += 3) {
+      const f = facet[t / 3], [a, b, c] = [rtri[t], rtri[t + 1], rtri[t + 2]], A = vert(a, a, f), B = vert(b, b, f), C = vert(c, c, f), ab = vert(a, b, f), bc = vert(b, c, f), ca = vert(c, a, f);
+      for (const v of [A, ab, ca, ab, B, bc, ca, bc, C, ab, bc, ca]) { R[o] = v; T[o++] = src[v]; }
+      for (const [i, j, I, J, M] of [[a, b, A, B, ab], [b, c, B, C, bc], [c, a, C, A, ca]]) if (opp[E.get(key(part[i], part[j])) * 2 + 1] < 0) rim.push(I, M, M, J);
+    }
+    this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.NG = new Float32Array(groups.size * 3);
+    this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
+    this.edge = new Float32Array(src.length * 2); for (let i = 0; i < src.length; i++) { this.edge[i * 2] = dS[i]; this.edge[i * 2 + 1] = dH[i]; }
+    this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne);
+    this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
+  }
+
+  locate(k) {
+    const { index: R, uv, panel } = this; let best = -1e9, out = null;
+    for (let t = 0; t < R.length; t += 3) {
+      const a = R[t], b = R[t + 1], c = R[t + 2]; if (panel[a] !== k.panel) continue;
+      const x1 = uv[b * 2] - uv[a * 2], y1 = uv[b * 2 + 1] - uv[a * 2 + 1], x2 = uv[c * 2] - uv[a * 2], y2 = uv[c * 2 + 1] - uv[a * 2 + 1], d = x1 * y2 - x2 * y1, px = k.x - uv[a * 2], py = k.y - uv[a * 2 + 1], u = (px * y2 - x2 * py) / d, v = (x1 * py - px * y1) / d, m = Math.min(u, v, 1 - u - v);
+      if (m > best) { best = m; out = { ...k, v: [a, b, c], w: [1 - u - v, u, v] }; if (m >= 0) break; }
+    }
+    return out;
+  }
+
+  /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
+  update(x, o, strain, pos, nrm, str, at) {
+    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, src, count, tri, index, group, NG } = this;
+    for (let i = 0; i < n; i++) {
+      const a = (o + i) * 3, q = i * 3, r = rule[i];
+      if (r === 2) { P[q] = x[a]; P[q + 1] = x[a + 1]; P[q + 2] = x[a + 2]; }
+      else if (r === 1) { const b = (o + bd[i * 2]) * 3, c = (o + bd[i * 2 + 1]) * 3; for (let k = 0; k < 3; k++) P[q + k] = x[a + k] * .75 + (x[b + k] + x[c + k]) * .125; }
+      else {
+        const s = rs[i], e = rs[i + 1], v = e - s, B = v === 3 ? .1875 : .375 / v; let X0 = 0, Y0 = 0, Z0 = 0;
+        for (let k = s; k < e; k++) { const j = (o + ring[k]) * 3; X0 += x[j]; Y0 += x[j + 1]; Z0 += x[j + 2]; }
+        const w = 1 - v * B; P[q] = x[a] * w + X0 * B; P[q + 1] = x[a + 1] * w + Y0 * B; P[q + 2] = x[a + 2] * w + Z0 * B;
+      }
+      X[i] = strain ? strain[o + i] : 0;
+    }
+    for (let e = 0; e < ne; e++) {
+      const a = (o + ends[e * 2]) * 3, b = (o + ends[e * 2 + 1]) * 3, q = (n + e) * 3;
+      if (hard[e]) for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .5;
+      else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .375 + (x[c + k] + x[f + k]) * .125; }
+      X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2;
+    }
+    NG.fill(0);
+    for (let t = 0; t < tri.length; t += 3) {
+      const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (let k = 0; k < 3; k++) { const g = group[index[t + k]] * 3; NG[g] += nx; NG[g + 1] += ny; NG[g + 2] += nz; }
+    }
+    for (let i = 0; i < count; i++) {
+      const r = (at + i) * 3, s = src[i] * 3, g = group[i] * 3, l = 1 / (Math.sqrt(NG[g] ** 2 + NG[g + 1] ** 2 + NG[g + 2] ** 2) || 1);
+      pos[r] = P[s]; pos[r + 1] = P[s + 1]; pos[r + 2] = P[s + 2]; nrm[r] = NG[g] * l; nrm[r + 1] = NG[g + 1] * l; nrm[r + 2] = NG[g + 2] * l; str[at + i] = X[src[i]];
+    }
+  }
+}
