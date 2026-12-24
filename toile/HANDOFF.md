@@ -8,7 +8,7 @@ Live at `/prototypes/toile/`. A push to `main` deploys it through GitHub Pages; 
 
 The last two requests were "I can still see wobble" (twice) and "separate the items, each in their own view".
 
-**Views.** The bar at the top opens one kind of item alone on the doll (dress, top, skirt, trousers, coat, belt, scarf, hat, shoes) or the full outfit. The state keeps the outfit in `wear`, each view's item in `solo`, and the open view in `view`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the item, so a change made in its view also shows in the outfit.
+**One garment is the main mode.** The owner asked for it: "how do i focus on one garment? i want this to be the main mode". The page always opens on one garment, even if the last visit ended in the outfit. In that mode the Clothes tab lists everything by kind, and a tap shows that garment alone with the camera on it. The bar at the top switches between "One garment" and "Full outfit" and jumps between kinds. The state keeps the outfit in `wear`, each kind's garment in `solo`, the open view in `view`, and the kind to return to from the outfit in `alone`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the garment, so a change made on its own also shows in the outfit.
 
 **Wobble.** Commit `06c30c4` made cloth come to rest. It still shook while the doll moved: in the walk, 3.4% of drawn points jumped back and forth by more than 1 mm from one frame to the next. Now it is about 0.3%:
 
@@ -31,17 +31,31 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 | A slower machine cuts the cloth coarser after about 2.5 s over budget | `lighten()`, `engine.js` |
 | The page blends between frames at each screen refresh, one frame behind | `playback.js` |
 
+**Sharp picture.** The owner found the shirt not crisp and the shadows boxy.
+
+| Cause | Fix |
+|---|---|
+| The picture was capped at 3.6 million pixels, so a 1608 by 1203 window on a 2x screen was drawn at 1.37x and stretched | cap is 12 million in `fit()`, `main.js`; `pace()` lowers sharpness only while moving, and undoes it if that did not help |
+| Eight sky shadow maps of 512 pixels, one unfiltered sample each | 1,024 pixels, ten samples in a disc about 3 cm wide while moving (`skyLight`, `shaders.js`) |
+| No edge smoothing on a moving picture | `smoothed()` in `SHOW`, used for the first few samples |
+| Seam and border distances averaged between mesh points, though the points themselves are smoothed | `away()` in `surface.js` measures them on the pattern |
+| Seam lines pulled sideways by the uneven mesh beside them | `sew` in `surface.js`: a seam is smoothed along its own line |
+
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
 **Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
+
+**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
 
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
-4. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
-5. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
+4. **Full outfits still move slowly**: a dress under a trench coat, or a gown under a cloak, gets about 16 new frames a second in the walk, at a quarter to a third of real speed. A single garment, or a shirt and skirt, gets 60. An earlier check that said otherwise had only shown one garment.
+5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
+6. The detailed cut can settle differently from the moving one: the hanfu's front catches on the left hand, and the scarf slides round. Seen in Chrome on the live page, in the default pose. The thumbnails use the moving cut for this reason.
+7. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
 
