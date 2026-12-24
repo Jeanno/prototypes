@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=72ca509573';
-import { GARMENTS } from './garments.js?v=72ca509573';
-import { SHOES } from './shoes.js?v=72ca509573';
-import { HATS } from './hats.js?v=72ca509573';
+import { FABRICS } from './fabrics.js?v=82f4ca5ae2';
+import { GARMENTS } from './garments.js?v=82f4ca5ae2';
+import { SHOES } from './shoes.js?v=82f4ca5ae2';
+import { HATS } from './hats.js?v=82f4ca5ae2';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -11,23 +11,25 @@ export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : k.st
 
 const NONE = { top: null, bottom: null, over: null, waist: null, neck: null, hat: null, shoes: null }, SKIRTS = new Set('circle pencil pleats boxpleats invpleats accordion gathered tiers points hilow'.split(' ')), all = () => true;
 /**
- * The views: one kind of item each, alone on the doll, and the whole outfit last. first: what the view opens with.
+ * The views: one kind of item each, alone on the doll, which is how the page opens, and the whole outfit last. first: what the view opens with.
  * frame: the joint the camera looks at, how far above it, and how much it takes in, as shares of the doll's height.
  */
 export const ITEMS = [
-  { key: 'dress', name: 'Dress', slot: 'top', has: k => !!GARMENTS[k].dress, first: 'dress', frame: ['pelvis', -.045, 1.14] },
-  { key: 'top', name: 'Top', slot: 'top', has: k => !GARMENTS[k].dress, first: 'shirt', frame: ['neck', -.17, .68] },
-  { key: 'skirt', name: 'Skirt', slot: 'bottom', has: k => SKIRTS.has(k), first: 'circle', frame: ['pelvis', -.18, .84] },
-  { key: 'trousers', name: 'Trousers', slot: 'bottom', has: k => !SKIRTS.has(k), first: 'jeans', frame: ['pelvis', -.24, .86] },
-  { key: 'coat', name: 'Coat', slot: 'over', has: all, first: 'coat', frame: ['pelvis', -.045, 1.14] },
-  { key: 'belt', name: 'Belt', slot: 'waist', has: all, first: 'belt', frame: ['pelvis', 0, .56] },
-  { key: 'scarf', name: 'Scarf', slot: 'neck', has: all, first: 'scarf', frame: ['neck', -.2, .86] },
-  { key: 'hat', name: 'Hat', slot: 'hat', has: all, first: 'fedora', frame: ['head', .045, .34] },
-  { key: 'shoes', name: 'Shoes', slot: 'shoes', has: all, first: 'walk', frame: ['foot', .01, .36] },
+  { key: 'dress', name: 'Dress', title: 'Dresses', slot: 'top', has: k => !!GARMENTS[k].dress, first: 'dress', frame: ['pelvis', -.045, 1.14] },
+  { key: 'top', name: 'Top', title: 'Tops', slot: 'top', has: k => !GARMENTS[k].dress, first: 'shirt', frame: ['neck', -.17, .68] },
+  { key: 'skirt', name: 'Skirt', title: 'Skirts', slot: 'bottom', has: k => SKIRTS.has(k), first: 'circle', frame: ['pelvis', -.18, .84] },
+  { key: 'trousers', name: 'Trousers', title: 'Trousers', slot: 'bottom', has: k => !SKIRTS.has(k), first: 'jeans', frame: ['pelvis', -.24, .86] },
+  { key: 'coat', name: 'Coat', title: 'Coats and capes', slot: 'over', has: all, first: 'coat', frame: ['pelvis', -.045, 1.14] },
+  { key: 'belt', name: 'Belt', title: 'Belts and aprons', slot: 'waist', has: all, first: 'belt', frame: ['pelvis', 0, .56] },
+  { key: 'scarf', name: 'Scarf', title: 'Scarves', slot: 'neck', has: all, first: 'scarf', frame: ['neck', -.2, .86] },
+  { key: 'hat', name: 'Hat', title: 'Hats', slot: 'hat', has: all, first: 'fedora', frame: ['head', .045, .34] },
+  { key: 'shoes', name: 'Shoes', title: 'Shoes', slot: 'shoes', has: all, first: 'walk', frame: ['foot', .01, .36] },
   { key: 'outfit', name: 'Full outfit' },
 ];
 export const itemOf = S => ITEMS.find(v => v.key === S.view), inView = v => inSlot(v.slot).filter(v.has);
 export const isSkirt = k => SKIRTS.has(k);
+/** The view an item belongs to. */
+export const homeOf = (slot, k) => ITEMS.find(v => v.slot === slot && v.has(k));
 /** What the doll has on in the view that is open. */
 export const wearing = S => { const v = itemOf(S); return v.slot ? { ...NONE, [v.slot]: S.solo[v.key] } : S.wear; };
 

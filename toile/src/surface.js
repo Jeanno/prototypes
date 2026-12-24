@@ -1,4 +1,4 @@
-import { smooth } from './math.js?v=72ca509573';
+import { smooth } from './math.js?v=82f4ca5ae2';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 
 /**
