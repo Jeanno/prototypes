@@ -38,6 +38,7 @@ export const KINDS = [
 ].map(([key, name, list]) => ({ key, name, has: new Set(list.split(' ')) }));
 
 export const OUTFITS = [
+  { name: 'Circle skirt', star: 1, kind: 'daily', wear: { top: 'shirt', bottom: 'circle', shoes: 'walk' }, tuck: true },
   { name: 'Plaid skirt', star: 1, kind: 'daily', wear: { top: 'shirt', bottom: 'pleats', shoes: 'walk' }, tuck: true },
   { name: 'Weekend', star: 1, kind: 'daily hoods', wear: { top: 'hoodie', bottom: 'jeans', shoes: 'run' } },
   { name: 'Red dress', kind: 'daily gowns', wear: { top: 'dress' } },

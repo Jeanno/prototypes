@@ -103,9 +103,21 @@ export class Engine {
   }
 
   /** Stands the pose on the floor (or the stool) unless it is airborne. */
-  ground(P) {
+  /** Brings the feet named in P.plant to one level: the longer leg bends, or a kneeling doll's foot reaches down. */
+  plant(P, tmp, tn) {
+    const b = this.body, F = this.cloth.foot, side = i => b.rest[i * 3] > 0 ? 'L' : 'R';
+    for (let k = 0; k < 4; k++) {
+      if (P.flex) this.rig.flex(P); const M = this.rig.solve(P), low = { L: 9, R: 9, body: 9 }; b.skin(M, tmp, tn);
+      for (let i = 0; i < b.meta.bodyVerts; i++) { const y = tmp[i * 3 + 1], w = F[i] ? side(i) : 'body'; if (y < low[w]) low[w] = y; }
+      if (this.shoes) for (const [j, s] of this.shoes.entries()) low['LR'[j]] = s.lowest(M);
+      const floor = P.plant.length > 1 ? Math.max(low.L, low.R) : Math.min(low.body, low[P.plant === 'L' ? 'R' : 'L']); let off = 0;
+      for (const s of P.plant) { const d = floor - low[s]; off = Math.max(off, Math.abs(d)); if (Math.abs(d) > 4e-4) this.rig.lift(P, s, d); }
+      if (off < 4e-4) break;
+    }
+  }
+  ground(P) { // the doll stands on its lowest point
     const b = this.body, tmp = this._tp ||= new Float32Array(b.n * 3), tn = this._tn ||= new Float32Array(b.n * 3), y0 = P.offset[1];
-    P.offset[1] = 0; if (P.flex) this.rig.flex(P); const M = this.rig.solve(P), F = this.cloth.foot; b.skin(M, tmp, tn); let lo = 9;
+    P.offset[1] = 0; if (P.plant) this.plant(P, tmp, tn); if (P.flex) this.rig.flex(P); const M = this.rig.solve(P), F = this.cloth.foot; b.skin(M, tmp, tn); let lo = 9;
     for (let i = 0; i < b.meta.bodyVerts; i++) if (tmp[i * 3 + 1] < lo && !(this.shoes && F[i])) lo = tmp[i * 3 + 1];
     if (this.shoes) for (const s of this.shoes) lo = Math.min(lo, s.lowest(M));
     P.offset[1] = -lo + (P.free ? P.lift ??= Math.max(y0, 0) : 0);

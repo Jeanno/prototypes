@@ -19,7 +19,7 @@ export class View {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     r.autoClear = false; r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(24, 1, .1, 40);
-    this.G = []; this.acc = 0; this.limit = 96; this.jitter = true;
+    this.G = []; this.old = []; this.acc = 0; this.deep = r.getContext().getExtension('EXT_float_blend') ? THREE.FloatType : THREE.HalfFloatType; this.limit = 96; this.jitter = true;
     const depth = (w, h) => { const t = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), format: THREE.RedFormat }); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; };
     this.keyRT = depth(2048, 2048); this.skyRT = depth(2048, 1024); this.lightCam = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 10);
     const U = this.U = {
@@ -55,7 +55,7 @@ export class View {
 
   /** New garment meshes from the worker. */
   layout(list) {
-    for (const q of this.G) { q.group.removeFromParent(); q.geo.dispose(); q.rimGeo.dispose(); for (const m of q.mats) m.dispose(); }
+    for (const q of this.G) { q.group.removeFromParent(); q.geo.dispose(); q.rimGeo.dispose(); this.old.push(q); }
     const top = Math.max(0, ...list.map(l => l.layer)); this.G = [];
     list.forEach((l, i) => {
       const geo = new THREE.BufferGeometry(), n = l.count;
@@ -134,7 +134,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   targets(W, H) {
     const mk = () => new THREE.WebGLRenderTarget(W, H, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     for (const t of [this.rt, this.dollRT, this.accRT]) t?.dispose(); this.rt = mk(); this.dollRT = mk();
-    this.accRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, depthBuffer: false }); this.touch();
+    this.accRT = new THREE.WebGLRenderTarget(W, H, { type: this.deep, depthBuffer: false }); this.touch();
   }
 
   aim(dir, M) {
@@ -156,9 +156,12 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
     s.overrideMaterial = null; this.floor.visible = this.catcher !== false; this.figure.visible = true;
   }
 
-  /** One frame. Returns true while the picture is still improving. */
-  render() {
-    if (!this.rt) return false; if (this.acc >= this.limit) return false;
+  /**
+   * One frame. Returns true while the picture is still improving. hold: something is still moving, so
+   * draw only what changed; single jittered light samples between cloth frames would show as flicker.
+   */
+  render(hold) {
+    if (!this.rt) return false; if (this.acc >= (hold ? 1 : this.limit)) return false;
     const r = this.r, i = this.acc, c = this.cam, S = this.style, C = this.compose.uniforms, still = i > 0;
     if (still || this.stale || this.jig) { this.shadows(i, still); this.jig = still; this.stale = false; }
     this.U.uMode.value = S.mode; this.U.uLift.value = lerp(.62, .12, smooth(.6, 1, S.ghost)); this.U.uTones.value = S.tones; this.U.uSeed.value = i * 7.13;
@@ -172,10 +175,11 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
     }
     this.figure.visible = true; c.clearViewOffset(); C.uGhost.value = S.ghost; C.tDoll.value = this.dollRT.textures[0]; C.tDollGeo.value = this.dollRT.textures[1];
     C.tCol.value = this.rt.textures[0]; C.tGeo.value = this.rt.textures[1]; C.px.value.set(1 / this.W, 1 / this.H); C.uInk.value = S.mode === 3 ? 1 : S.ink; C.uWide.value = Math.max(.75, S.width * this.H / 1100) * (S.mode === 3 ? 1.2 : 1); C.uFull.value = S.mode === 3 ? 1 : S.mode ? .55 : 0;
-    // the first settled frames replace the coarse estimate quickly
-    this.compose.blendAlpha = still ? 1 / Math.max(1, i) : 1; this.compose.blendColor = new THREE.Color(1, 1, 1);
+    // later samples weigh more, so the coarse estimate fades into the settled picture without a jump
+    this.compose.blendAlpha = still ? 2 * i / (i * i + i + 60) : 1; this.compose.blendColor = new THREE.Color(1, 1, 1);
     this.quad.material = this.compose; r.setRenderTarget(this.accRT); r.render(this.quadScene, this.quadCam);
     this.quad.material = this.show; this.show.uniforms.tAcc.value = this.accRT.texture; r.setRenderTarget(null); r.clear(); r.render(this.quadScene, this.quadCam);
+    for (const q of this.old.splice(0)) for (const m of q.mats) m.dispose(); // kept until now so their programs are reused
     this.acc++; return this.acc < this.limit;
   }
 

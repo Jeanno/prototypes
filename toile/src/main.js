@@ -12,13 +12,16 @@ import { h, icon, chips } from './ui.js';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
 const START = {
-  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'pleats', over: null, waist: null, neck: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
+  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
 
 /** Fills gaps in a stored state, and drops anything this version does not know. */
 function mend(s) {
+  // someone who never changed the first version's outfit or light gets today's
+  if (s?.wear?.top === 'shirt' && s.wear.bottom === 'pleats' && !s.wear.over && !s.wear.waist && !s.wear.neck && ['shirt', 'pleats'].every(k => !s.make?.[k] || same({ ...fresh(k), ...s.make[k] }, fresh(k)))) s.wear = START.wear;
+  if (s?.light?.az === -.7 && s.light.el === .85 && s.light.key === 1 && s.light.fill === .5) s.light = START.light;
   const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) for (const n in o[k]) if (typeof s?.[k]?.[n] === 'number' && isFinite(s[k][n])) o[k][n] = s[k][n];
   if (s?.wear) for (const k in o.wear) o.wear[k] = (k === 'shoes' ? SHOES : GARMENTS)[s.wear[k]] ? s.wear[k] : null;
   for (const k in s?.make || {}) if (GARMENTS[k] || SHOES[k.slice(5)]) { const f = fresh(k), m = s.make[k]; o.make[k] = { ...f, ...m, skin: { ...f.skin, ...m.skin } }; }
@@ -122,13 +125,13 @@ function guides() {
 let level = 1, slow = 0, tick = 0, moved = 0;
 function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
 function loop(t) {
-  requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0;
+  requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
   if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); last = m; $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
   if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
-  fit(t - moved < 200 ? level : 1); view.render(); if (stage.moved) { stage.moved = false; dots(); }
+  const hold = !last?.idle || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
-  if (m.t === 'layout') { laid = m; return; } if (m.t === 'rest') { if (last) { last.idle = true; $('status').textContent = status(last); } return; }
+  if (m.t === 'layout') { laid = m; return; } if (m.t === 'rest') { const q = app.fresh?.m || last; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
   if (app.fresh) { post({ t: 'back', f: app.fresh.m.f }, [app.fresh.m.f.buffer]); if (app.fresh.lay && !laid) laid = app.fresh.lay; }
   const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } app.fresh = { m, lay };
 }

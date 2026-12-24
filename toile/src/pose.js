@@ -1,4 +1,4 @@
-import { qid, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js';
+import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js';
 
 export const JOINTS = ['pelvis', 'waist', 'chest', 'neck', 'head',
   ...['L', 'R'].flatMap(s => ['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe'].map(j => j + s))];
@@ -18,8 +18,25 @@ export class Rig {
       const a = dir(`upperarm01.${s}`, `lowerarm01.${s}`), b = dir(`lowerarm01.${s}`, `wrist.${s}`);
       const t = dir(`upperleg01.${s}`, `lowerleg01.${s}`), k = dir(`lowerleg01.${s}`, `foot.${s}`);
       const palm = norm(cross(sub(J(`finger2-1.${s}`), J(`wrist.${s}`)), sub(J(`finger5-1.${s}`), J(`wrist.${s}`))));
-      this.ax[s] = { arm: a, fore: b, elbow: norm(cross(a, b)), thigh: t, shin: k, knee: orth([1, 0, 0], norm(add(t, k))), palm: s === 'L' ? palm : mul(palm, -1) };
+      this.ax[s] = { arm: a, fore: b, elbow: norm(cross(a, b)), thigh: t, shin: k, knee: orth([1, 0, 0], norm(add(t, k))), palm: s === 'L' ? mul(palm, -1) : palm };
     }
+  }
+
+  /**
+   * Fingers for a grip from 0 (open) to 1 (fist). The body is modelled with fingers spread, so
+   * they gather towards the middle one, and the outer ones close further, as in a resting hand.
+   */
+  hand(s, grip, L) {
+    const J = (f, k) => this.body.joint(`finger${f}-${k}.${s}`), dir = f => norm(sub(J(f, 2), J(f, 1))), { palm, fore } = this.ax[s];
+    const mid = dir(3), along = orth(mid, palm), thumbward = mul(cross(along, palm), s === 'L' ? -1 : 1), fist = smooth(.45, .9, grip), close = smooth(.02, .3, grip); grip **= 1.7;
+    for (let f = 2; f <= 5; f++) {
+      const d = dir(f), flat = orth(d, palm), away = Math.asin(clamp(dot(cross(flat, along), palm), -1, 1)), bend = norm(cross(d, palm)), more = lerp([.78, .95, 1.12, 1.28][f - 2], 1, fist);
+      L(`finger${f}-1.${s}`, qmul(qaxis(palm, away * lerp(.45, .88, close)), qaxis(bend, more * lerp(.05, 1.3, grip))));
+      L(`finger${f}-2.${s}`, qaxis(bend, more * lerp(.08, 1.75, grip))); L(`finger${f}-3.${s}`, qaxis(bend, more * lerp(.05, .95, grip)));
+    }
+    // the thumb lies beside the index finger, and folds over the fingers in a fist
+    const d = dir(1), rest = norm(add(mul(along, .8), add(mul(palm, lerp(.36, .72, fist)), mul(thumbward, lerp(lerp(.7, .4, close), .1, fist))))), n = norm(cross(d, rest)), turn = Math.acos(clamp(dot(d, rest), -1, 1)), fold = norm(cross(d, add(mul(along, 1 - fist * .6), mul(thumbward, -.25 - fist))));
+    L(`finger1-1.${s}`, qaxis(n, turn * lerp(.35, .9, close))); L(`finger1-2.${s}`, qaxis(fold, lerp(.05, .55, grip))); L(`finger1-3.${s}`, qaxis(fold, lerp(.08, .9, grip)));
   }
 
   /** Two hinged segments aimed along a and b, in the parent joint's frame. */
@@ -56,15 +73,7 @@ export class Rig {
       [sw, tw] = swingTwist(g('thigh' + s), ax.thigh);
       L('upperleg01.' + s, qmul(sw, qpow(tw, .4))); L('upperleg02.' + s, qpow(tw, .6));
       L('lowerleg01.' + s, g('shin' + s)); L('foot.' + s, g('foot' + s)); L('toes.' + s, g('toe' + s));
-      const curl = P["curl" + s] ?? .25;
-      for (let f = 1; f <= 5; f++) {
-        const a = this.body.joint(`finger${f}-1.${s}`), b = this.body.joint(`finger${f}-2.${s}`), d = norm(sub(b, a));
-        const side = orth(cross(d, ax.palm), d);
-        for (let k = 1; k <= 3; k++) {
-          const amt = f === 1 ? curl * [.35, .5, .6][k - 1] : (curl * [1.25, 1.6, 1.1][k - 1] + (f - 2) * .05 * (curl < .7 ? 1 : 0));
-          L(`finger${f}-${k}.${s}`, qaxism(side, amt));
-        }
-      }
+      this.hand(s, P['curl' + s] ?? .25, L);
     }
     for (let i = 0; i < bones.length; i++) {
       const p = parents[i], r = local[bones[i]] || qid(), o = i * 12;
@@ -105,7 +114,17 @@ export class Rig {
       q['foot' + s] = euler(f[0], m * f[1], m * f[2]);
       q['toe' + s] = euler((p['toe' + s] ?? 0), 0, 0);
     }
-    return { q, offset: p.offset?.slice() || [0, 0, 0], curlL: p.curlL ?? p.curl ?? .3, curlR: p.curlR ?? p.curl ?? .3, free: !!p.free, stool: p.stool || 0, flex: true };
+    return { q, offset: p.offset?.slice() || [0, 0, 0], curlL: p.curlL ?? p.curl ?? .3, curlR: p.curlR ?? p.curl ?? .3, free: !!p.free, stool: p.stool || 0, plant: p.plant || '', flex: true };
+  }
+
+  /** Moves one ankle up by d metres by bending or straightening that leg; the foot keeps its angle. */
+  lift(P, s, d) {
+    const M = this.solve(P), Q = this.q, { bi, meta } = this.body, at = n => { const i = bi[n + '.' + s] * 12; return [M[i + 3], M[i + 7], M[i + 11]]; };
+    const H = at('upperleg01'), K = at('lowerleg01'), A = at('foot'), a = len(sub(K, H)), b = len(sub(A, K)), to = add(A, [0, d, 0]), u = norm(sub(to, H)), D = clamp(len(sub(to, H)), Math.abs(a - b) + .01, (a + b) * .9995);
+    const hip = Q[meta.parents[bi['upperleg01.' + s]]], out = orth(add(sub(K, H), qrot(hip, [0, 0, .002])), u), x = (a * a - b * b + D * D) / (2 * D), knee = add(H, add(mul(u, x), mul(out, Math.sqrt(Math.max(0, a * a - x * x))))), end = add(H, mul(u, D));
+    const arc = (p, q) => { p = norm(p); q = norm(q); return qnorm([...cross(p, q), 1 + dot(p, q)]); };
+    const r1 = arc(sub(K, H), sub(knee, H)), r2 = arc(qrot(r1, sub(A, K)), sub(end, knee)), thigh = qmul(hip, P.q['thigh' + s]), shin = qmul(thigh, P.q['shin' + s]), foot = qmul(shin, P.q['foot' + s]), T = qmul(r1, thigh), S = qmul(r2, qmul(r1, shin));
+    P.q['thigh' + s] = qmul(qinv(hip), T); P.q['shin' + s] = qmul(qinv(T), S); P.q['foot' + s] = qmul(qinv(S), foot);
   }
 
   /** Toes stay flat on the floor while the heel comes up. */
@@ -118,11 +137,10 @@ export class Rig {
   /** [flex towards palm, turn about the forearm, tilt to thumb side], degrees. */
   handTurn(s, [flex, turn, tilt]) {
     const x = this.ax[s], m = s === 'L' ? 1 : -1, side = orth(cross(x.fore, x.palm), x.fore), D = Math.PI / 180;
-    return qmul(qaxism(x.fore, m * turn * D), qmul(qaxism(side, flex * D), qaxism(x.palm, m * tilt * D)));
+    return qmul(qaxis(x.fore, m * turn * D), qmul(qaxis(side, flex * D), qaxis(x.palm, m * tilt * D)));
   }
 }
 
-function qaxism(a, r) { const s = Math.sin(r / 2); return [a[0] * s, a[1] * s, a[2] * s, Math.cos(r / 2)]; }
 
 export function blend(A, B, t) {
   const q = {};

@@ -64,7 +64,7 @@ export class Surface {
     }
     if (m.creases && crease) {
       const f = m.creases(this.uv, pn), W = this.wear = new Float32Array(n + ne), c = new Uint8Array(n + ne); this.PN ||= new Float32Array((n + ne) * 3);
-      for (let i = 0; i < src.length; i++) { W[src[i]] += f[i] * crease; c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
+      for (let i = 0; i < src.length; i++) { const e = Math.min(1, dH[i] / .045); W[src[i]] += f[i] * crease * e * e * (3 - 2 * e); c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
     }
     this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne); this.V = new Float32Array(n + ne);
     this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
