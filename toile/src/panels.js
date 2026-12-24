@@ -49,6 +49,7 @@ export const panels = {
         T('m-thick', 'Thickness', v.thick * 1000, .4, 7, x => x.toFixed(1) + ' mm', x => mat('thick')(x / 1000)),
         T('m-mu', 'Grip', v.mu, .02, 1, x => x.toFixed(2), mat('mu'), false)),
       sec('How it looks',
+        T('m-crease', 'Worn creases', v.crease ?? 0, 0, 2, x => x < .01 ? 'Pressed' : pct(x), mat('crease'), false),
         T('l-shine', 'Shine', 1 - L.rough, 0, .8, pct, x => look('rough')(1 - x), false),
         T('l-gloss', 'Highlights', L.gloss || 0, 0, 1, pct, look('gloss'), false),
         T('l-sheen', 'Soft edge glow', L.sheen, 0, 1.6, x => pct(x / 1.6), look('sheen'), false),

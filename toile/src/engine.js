@@ -54,7 +54,7 @@ export class Engine {
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
     this.h = clamp(.045 * Math.sqrt(n * .86 / BUDGET[this.quality]), .0125, .027);
-    this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh, g.fabric.crease));
+    this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh)); this.creased();
   }
 
   /** New sizes or fabrics on the same garments: keeps the current drape. */
@@ -73,12 +73,13 @@ export class Engine {
     }
     this.reload();
   }
-  reload() { this.cloth.load(this.list).bind(this.body.rest, this.body.restNrm); this.wake(); this.version++; }
+  creased() { this.list.forEach((g, i) => { g.fabric = this.stuff(this.items[i]); this.surfaces[i].crease = g.fabric.crease || 0; }); }
+  reload() { this.creased(); this.cloth.load(this.list).bind(this.body.rest, this.body.restNrm); this.wake(); this.version++; }
 
   /** Swaps the live mesh for one several times finer, or back, without losing the drape. */
   remesh(fine) {
     const C = this.cloth, old = this.list, x = C.x, v = C.v, h = this.h;
-    if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh, g.fabric.crease)); }
+    if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
     else { this.list = this.live.list; this.surfaces = this.live.surfaces; this.h = this.live.h; }
     old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
     this.refined = this.refining = false; this.reload(); this.refining = fine; this.fineT = 0;

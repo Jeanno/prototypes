@@ -5,6 +5,7 @@ import { Wind } from './wind.js';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
+const TIGHT = 1.1; // radians left open between the two sides of the sharpest fold one edge can carry
 const LEAN = .1; // cloth lying on skin gives way this much when something lies on top of it
 
 /**
@@ -35,7 +36,7 @@ export class Cloth {
     F('x', n * 3); F('p', n * 3); F('v', n * 3); F('w', n); F('area', n); F('acc', n * 3);
     this.nrm = new Float32Array(n * 3); this.gid = new Uint8Array(n); this.layer = new Uint8Array(n); this.th = new Float64Array(n); this.mu = new Float64Array(n); this.rad = new Float64Array(n); this.fall = new Float32Array(n); this.prop = new Float32Array(n).fill(1);
     this.tri = new Uint32Array(nt); let to = 0;
-    const eI = [], eL = [], eC = [], eQ = [], bI = [], bK = [], bC = [];
+    const eI = [], eL = [], eC = [], eQ = [], bI = [], bK = [], bC = [], bR = [];
     list.forEach((g, gi) => {
       const { mesh: m, fabric: f } = g, o = g.at, uv = m.uv, T = m.rtri, P = m.part;
       this.x.set(g.x || m.x, o * 3); if (g.v) this.v.set(g.v, o * 3);
@@ -52,6 +53,8 @@ export class Cloth {
         }
       }
       for (let i = 0; i < m.n; i++) { this.area[o + i] = mass[i]; this.w[o + i] = 1 / Math.max(mass[i] * (f.density + AIR), 1e-7); this.fall[o + i] = f.density / (f.density + AIR); this.gid[o + i] = gi; this.layer[o + i] = g.layer; this.th[o + i] = f.thick; this.mu[o + i] = f.mu; this.rad[o + i] = g.h * .75; } // wide enough that a point cannot slip through a triangle
+      const foot = (p, q, r) => { const l = L(p, q), x = ((uv[r * 2] - uv[p * 2]) * (uv[q * 2] - uv[p * 2]) + (uv[r * 2 + 1] - uv[p * 2 + 1]) * (uv[q * 2 + 1] - uv[p * 2 + 1])) / l; return [x, Math.sqrt(Math.max(L(p, r) ** 2 - x * x, 0))]; };
+      const across = (a, b, c, e0, e1, d, th) => { const [t1, h1] = foot(a, b, c), [t2, h2] = foot(e0, e1, d); return Math.sqrt(h1 * h1 + h2 * h2 - 2 * h1 * h2 * Math.cos(th) + (t1 - t2) ** 2); }; // from corner to corner over a shared edge, opened to th
       const cot = (a, b, c) => { // angle at a in triangle abc, from flat lengths
         const x = L(a, b), y = L(a, c), z = L(b, c), d = (x * x + y * y - z * z) / (2 * x * y); return d / Math.sqrt(Math.max(1 - d * d, 1e-4)); };
       // folds finer than the mesh can carry turn into noise, so very limp cloth is stiffened a little until the mesh is fine enough
@@ -69,9 +72,7 @@ export class Cloth {
           const ln = q => roll ? 0 : pn.pleat.line(uv[q * 2], uv[q * 2 + 1]), f = ln(a);
           if (f >= 0 && f === ln(b)) { // a pressed crease: hold the two flanks at their angle
             const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]], th = roll ? .45 : pn.pleat.fold(uv[a * 2], uv[a * 2 + 1]);
-            const co = (p, q, r) => { const l = L(p, q), x = ((uv[r * 2] - uv[p * 2]) * (uv[q * 2] - uv[p * 2]) + (uv[r * 2 + 1] - uv[p * 2 + 1]) * (uv[q * 2 + 1] - uv[p * 2 + 1])) / l; return [x, Math.sqrt(Math.max(L(p, r) ** 2 - x * x, 0))]; };
-            const [t1, h1] = co(a, b, c), [t2, h2] = co(e0, e1, d);
-            eI.push(o + P[c], o + P[d]); eL.push(Math.sqrt(h1 * h1 + h2 * h2 - 2 * h1 * h2 * Math.cos(th) + (t1 - t2) ** 2)); eC.push(1 / 250); eQ.push(.05);
+            eI.push(o + P[c], o + P[d]); eL.push(across(a, b, c, e0, e1, d, th)); eC.push(1 / 250); eQ.push(.05);
             continue;
           }
         }
@@ -79,7 +80,7 @@ export class Cloth {
         const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]];
         const c1 = cot(a, b, c), c2 = cot(e0, e1, d), c3 = cot(b, a, c), c4 = cot(e1, e0, d);
         const stiff = (pn.stiff || 1) * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
-        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff));
+        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff)); bR.push(across(a, b, c, e0, e1, d, TIGHT));
       }
     });
     // pressed fold lines behave like thin rods, tied across each face so it stays flat; the cloth between them is free to give
@@ -92,7 +93,7 @@ export class Cloth {
       }
     }
     this.eI = Uint32Array.from(eI); this.eL = Float64Array.from(eL); this.eC = Float64Array.from(eC); this.eQ = Float64Array.from(eQ);
-    this.bI = Uint32Array.from(bI); this.bK = Float64Array.from(bK); this.bC = Float64Array.from(bC);
+    this.bI = Uint32Array.from(bI); this.bK = Float64Array.from(bK); this.bC = Float64Array.from(bC); this.bR = Float64Array.from(bR);
     // vertex -> triangles
     const c = this.vtS = new Uint32Array(n + 1); for (const v of this.tri) c[v + 1]++;
     for (let i = 0; i < n; i++) c[i + 1] += c[i];
@@ -242,12 +243,12 @@ export class Cloth {
       if (reg[i] === 5) continue;
       const X = b1[i * 3], Y = b1[i * 3 + 1], Z = b1[i * 3 + 2], a = bn[i * 3], b = bn[i * 3 + 1], d = bn[i * 3 + 2]; let hit = 0;
       const qx = X + a * .012, qy = Y + b * .012, qz = Z + d * .012, ix = Math.floor(qx / c - .5), iy = Math.floor(qy / c - .5), iz = Math.floor(qz / c - .5);
-      for (let k = 0; k < 8 && hit !== 1; k++) {
+      for (let k = 0; k < 8 && !(hit & 1); k++) { // 1 against an arm, 2 against itself, 3 thigh against belly
         const h = G.key(ix + (k & 1), iy + (k >> 1 & 1), iz + (k >> 2));
         for (let e = start[h], z = start[h + 1]; e < z; e++) {
           const j = items[e] * 3; if (a * bn[j] + b * bn[j + 1] + d * bn[j + 2] > -.35) continue;
           const dx = X - b1[j], dy = Y - b1[j + 1], dz = Z - b1[j + 2]; if (dx * dx + dy * dy + dz * dz > .0009) continue;
-          if (dx * bn[j] + dy * bn[j + 1] + dz * bn[j + 2] < .014 && dx * a + dy * b + dz * d < .004) { hit = limb[items[e]] === limb[i] ? 2 : 1; if (hit === 1) break; }
+          if (dx * bn[j] + dy * bn[j + 1] + dz * bn[j + 2] < .014 && dx * a + dy * b + dz * d < .004) { const l = limb[items[e]]; hit = l === limb[i] ? 2 : (l | limb[i]) & 6 ? 1 : 3; if (hit & 1) break; }
         }
       }
       off[i] = hit;
@@ -504,7 +505,7 @@ export class Cloth {
 
   step(dt, sub) {
     if (!this.n) return;
-    const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, hasC, clip, cp, cpad, th, mu, acc } = this;
+    const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
     const h = dt / sub, ih2 = 1 / (h * h), ib2 = ih2 / 2, ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1.0, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = (this.reach || .0055) / h; // slower than the contact search can see in one frame
@@ -530,6 +531,8 @@ export class Cloth {
         const ex = (x[a] * k0 + x[b] * k1 + x[c] * k2 + x[d] * k3) * t, ey = (x[a + 1] * k0 + x[b + 1] * k1 + x[c + 1] * k2 + x[d + 1] * k3) * t, ez = (x[a + 2] * k0 + x[b + 2] * k1 + x[c + 2] * k2 + x[d + 2] * k3) * t;
         x[a] -= ex * w0; x[a + 1] -= ey * w0; x[a + 2] -= ez * w0; x[b] -= ex * w1; x[b + 1] -= ey * w1; x[b + 2] -= ez * w1;
         x[c] -= ex * w2; x[c + 1] -= ey * w2; x[c + 2] -= ez * w2; x[d] -= ex * w3; x[d + 1] -= ey * w3; x[d + 2] -= ez * w3;
+        const dx = x[c] - x[d], dy = x[c + 1] - x[d + 1], dz = x[c + 2] - x[d + 2], l = dx * dx + dy * dy + dz * dz, R = bR[k]; if (l >= R * R) continue; // a fold cannot turn right back within one edge
+        const wc = w[bI[q + 2]], wd = w[bI[q + 3]], L = Math.sqrt(l) || 1e-9, m = .5 * (R - L) / (L * (wc + wd || 1)); x[c] += dx * m * wc; x[c + 1] += dy * m * wc; x[c + 2] += dz * m * wc; x[d] -= dx * m * wd; x[d + 1] -= dy * m * wd; x[d + 2] -= dz * m * wd;
       }
       for (let k = 0; k < ne; k++) {
         const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, wi = w[i], wj = w[j], W = wi + wj; if (!W) continue;

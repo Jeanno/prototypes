@@ -23,7 +23,7 @@ const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey
 const DYE = /^#[0-9a-f]{6}$/i, RULES = {
   shape: { sex: [0, 1], weight: [-1, 1], muscle: [-1, 1], legs: [.85, 1.3], head: [.75, 1.35] }, wind: { w: [0, 9], from: [0, 360], gust: [0, 1] },
   style: { mode: [0, 4, 1], ink: [0, 1], width: [.5, 3], tones: [2, 7, 1], ghost: [0, 1] }, light: { az: [-99, 99], el: [.1, 1.5], soft: [0, 1], key: [0, 1.6], fill: [0, 1.2], warm: [-.6, 1] },
-  mat: { density: [.02, 1], bend: [3e-7, 6e-4], stretch: [40, 4000], shear: [8, 1100], thick: [3e-4, .008], mu: [.01, 1] }, look: { rough: [0, 1], gloss: [0, 1], sheen: [0, 1.6], alpha: [.1, 1], depth: [0, 1], weave: WEAVES.map(w => w[0]) },
+  mat: { density: [.02, 1], bend: [3e-7, 6e-4], stretch: [40, 4000], shear: [8, 1100], thick: [3e-4, .008], mu: [.01, 1], crease: [0, 2] }, look: { rough: [0, 1], gloss: [0, 1], sheen: [0, 1.6], alpha: [.1, 1], depth: [0, 1], weave: WEAVES.map(w => w[0]) },
   skin: { c1: DYE, c2: DYE, c3: DYE, c4: DYE, lace: DYE, lining: DYE, trim: DYE, thread: DYE, print: [0, PRINTS.length - 1, 1], scale: [.01, .4], shift: [0, 1], stitch: [0, 2, 1] }, cam: { az: [-999, 999], el: [-.6, 1.45], span: [.18, 5], x: [-1.5, 2.4], y: [-1.5, 2.4], z: [-1.5, 2.4] },
 };
 const has = Object.hasOwn, nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);

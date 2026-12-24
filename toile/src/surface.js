@@ -6,7 +6,8 @@ const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten u
  * mesh. Pressed creases stay sharp and panel coordinates stay apart at seams.
  */
 export class Surface {
-  constructor(m, crease = 0) {
+  constructor(m) {
+    this.crease = 0;
     this.sink = m.tucked ? SINK * 1.6 : SINK;
     const { tri, rtri, part, n, uv: U } = m, E = new Map(), key = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
     let ne = 0; const ends = [], opp = [], hard = [];
@@ -64,9 +65,9 @@ export class Surface {
         H[src[i]] = loft * Math.sqrt(a) * (.86 + .09 * Math.sin(x * 61 + row * 2.4) + .07 * Math.sin(x * 143 + row * 5.1 + 1)) * Math.min(1, .25 + Math.min(dS[i], dH[i]) / .016);
       }
     }
-    if (m.creases && crease) {
+    if (m.creases) {
       const f = m.creases(this.uv, pn), W = this.wear = new Float32Array(n + ne), c = new Uint8Array(n + ne); this.PN ||= new Float32Array((n + ne) * 3);
-      for (let i = 0; i < src.length; i++) { const e = Math.min(1, dH[i] / .045); W[src[i]] += f[i] * crease * e * e * (3 - 2 * e); c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
+      for (let i = 0; i < src.length; i++) { const e = Math.min(1, dH[i] / .045); W[src[i]] += f[i] * e * e * (3 - 2 * e); c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
     }
     this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne); this.V = new Float32Array(n + ne);
     this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
@@ -84,7 +85,7 @@ export class Surface {
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
   update(x, o, strain, cover, sunk, pos, nrm, str, at) {
-    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, index, group, NG } = this;
+    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, index, group, NG, crease } = this, wear = crease ? this.wear : null;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
       if (r === 2) { P[q] = x[a]; P[q + 1] = x[a + 1]; P[q + 2] = x[a + 2]; }
@@ -108,11 +109,11 @@ export class Surface {
       const f = this.sink; for (let i = 0; i < n; i++) { const a = (o + i) * 3, q = i * 3, x = sunk[a], y = sunk[a + 1], z = sunk[a + 2]; deep[i] = x || y || z ? 1 : 0; if (deep[i]) { P[q] += x * f; P[q + 1] += y * f; P[q + 2] += z * f; } }
       for (let e = 0; e < ne; e++) { const a = ends[e * 2], b = ends[e * 2 + 1], q = (n + e) * 3; deep[n + e] = deep[a] | deep[b]; if (deep[n + e]) for (let k = 0; k < 3; k++) P[q + k] += (sunk[(o + a) * 3 + k] + sunk[(o + b) * 3 + k]) * f * .5; }
     }
-    if (this.puff || this.wear) {
-      const { puff, wear, PN } = this, PA = this.PA ||= new Float32Array(n + ne); PN.fill(0); PA.fill(0); let D = puff;
+    if (this.puff || wear) {
+      const { puff, PN } = this, PA = this.PA ||= new Float32Array(n + ne); PN.fill(0); PA.fill(0); let D = puff;
       if (wear) {
         const first = !this.D, A = this.D ||= new Float32Array(n + ne); this.R ||= new Float32Array(n + ne); D = this.R;
-        for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * (first ? 1 : .15); D[i] = wear[i] * A[i] + (puff ? puff[i] : 0); }
+        for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * (first ? 1 : .15); D[i] = wear[i] * crease * A[i] + (puff ? puff[i] : 0); }
       }
       if (deep) { const B = D; D = this.R ||= new Float32Array(n + ne); for (let i = 0; i < n + ne; i++) D[i] = deep[i] ? 0 : B[i]; }
       for (let t = 0; t < tri.length; t += 3) {
