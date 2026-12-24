@@ -530,8 +530,12 @@ export const GARMENTS = {
     def: { length: 56, ease: 20, sleeve: 56, sleeveEase: 12, neck: 7, neckWide: 1.5, neckBack: 1, shoulder: 1.5, open: true, collar: 'band', stand: 4.5 } },
   blazer: { name: 'Blazer', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 55, 95, 1), FITS, R('sleeve', 'Sleeve', 40, 64, 1), R('lapel', 'Lapel width', 4, 11, .5)],
     def: { length: 72, ease: 20, shape: .5, sleeve: 57, sleeveEase: 11, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 2.5, wrapAt: 0, lapel: 7.5 } },
-  waistcoat: { name: 'Waistcoat', slot: 'over', vest: 1, layer: 4, fabric: 'wool', params: [R('length', 'Length', 48, 75, 1), FITS],
+  waistcoat: { name: 'Waistcoat', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 48, 75, 1), FITS],
     def: { length: 57, ease: 12, shape: .9, sleeve: 0, drop: 5, neckWide: 1.4, neckBack: 1, shoulder: -2.6, open: true, wrap: 2, wrapAt: 7, neck: 20 } },
+  labcoat: { name: 'Lab coat', slot: 'over', layer: 4, fabric: 'cotton', params: [R('length', 'Length', 70, 125, 1), FITS, R('sleeve', 'Sleeve', 30, 64, 1), R('lapel', 'Lapel width', 4, 10, .5)],
+    def: { length: 98, ease: 24, shape: .3, flare: 12, sleeve: 57, sleeveEase: 13, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 3.5, wrapAt: 4, lapel: 7 } },
+  puffer: { name: 'Puffer jacket', slot: 'over', layer: 4, fabric: 'nylon', params: [R('length', 'Length', 45, 110, 1), FITS, R('sleeve', 'Sleeve', 0, 64, 1), R('pitch', 'Channel height', 4, 16, .5), R('loft', 'Filling', .4, 3.5, .1)],
+    def: { length: 60, ease: 24, sleeve: 57, sleeveEase: 17, rib: true, neck: 6, neckWide: 1.6, neckBack: 1, shoulder: 2, open: true, collar: 'band', stand: 7, pitch: 8.5, loft: 1.9 } },
   cardigan: { name: 'Cardigan', slot: 'over', layer: 4, fabric: 'fleece', params: [R('length', 'Length', 48, 110, 1), FITS, R('sleeve', 'Sleeve', 30, 66, 1)],
     def: { length: 70, ease: 26, sleeve: 57, sleeveEase: 15, neck: 20, vneck: true, neckWide: 1.8, neckBack: 1, shoulder: 3, open: true, rib: true } },
   trench: { name: 'Trench coat', slot: 'over', layer: 4, fabric: 'denim', params: [R('length', 'Length', 80, 130, 1), FITS, R('flare', 'Flare', 0, 100, 5), R('lapel', 'Lapel width', 5, 12, .5)],
@@ -601,10 +605,11 @@ export function cut(type, params, F, h, gap, tuckAt) {
   const M = D.build();
   F.eject(M, gap);
   if (o.open) { hold = ['Back.neckL', 'Back.neckR']; holdK = 'strap'; }
-  if (!o.sleeve && !G.block && (G.slot === 'top' || G.vest)) { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
+  if (!o.sleeve && !G.block && (G.slot === 'top' || G.slot === 'over' && !G.cloak && type !== 'cape')) { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
   // tops hang from the points where neck and shoulder seams meet
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
+  if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };
   M.type = type; M.tube = o.riseAt !== undefined;
   M.hold = [...new Set(hold.flatMap(e => M.edgeIds[e]))]; const bi = M.panels.findIndex(p => p.name === 'Band'), bandIds = bi < 0 ? [] : [...new Set(M.part.filter((_, i) => M.panelOf[i] === bi))]; M.holdKind = holdK;
   if (G.block === 'flat') M.hold = M.hold.filter(i => Math.abs(M.x[i * 3]) < F.hpsX + .06); // sewn shoulders rest there, the rest is free

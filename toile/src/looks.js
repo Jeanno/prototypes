@@ -2,7 +2,7 @@ import { FABRICS } from './fabrics.js';
 import { GARMENTS } from './garments.js';
 import { SHOES } from './shoes.js';
 
-export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['shoes', 'Shoes']];
+export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
 /** Shoes are stored beside garments under these keys. */
 export const shoeKey = k => 'shoe-' + k;
@@ -15,22 +15,66 @@ const SKINS = {
   trousers: dye('#c0ab8a', { c2: '#8b7552', thread: '#a08c6b' }), jeans: dye('#3f5c88', { thread: '#d99a4a', stitch: 2 }), wide: dye('#dcd3c0', { c2: '#a5977b', thread: '#bdb196' }), shorts: dye('#2e3c56', { thread: '#6d7a94' }),
   circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#2b3a63', { c2: '#8d9ab5', print: 5, shift: .36, trim: '#2b3658', thread: '#b9c2d6' }),
   coat: dye('#b48e60', { c2: '#7b5c37', thread: '#8d6d45' }), jacket: dye('#3b2b27', { thread: '#6b534c' }), cape: dye('#5d2140', { thread: '#8f4d6e' }), cloak: dye('#37484f', { c2: '#71858c', thread: '#667a82' }),
+  blouse: dye('#f4efe4', { c2: '#b9a37c', thread: '#d6cbb4' }), gi: dye('#f1efe8', { c2: '#9aa3b5', thread: '#cfcabc' }), empire: dye('#eef0ec', { c2: '#a9bcc9', thread: '#cdd2cb' }), gown: dye('#8f1f33', { c2: '#e7c98d', thread: '#b8586a' }),
+  tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#e9c06a' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
+  kimono: dye('#33507f', { c2: '#e8e0cf', trim: '#efe7d6', thread: '#7f97bd' }), hanfu: dye('#c7d9d4', { c2: '#4f8076', trim: '#2f5f5a', thread: '#a3bfb8' }), kurta: dye('#e9dcc3', { c2: '#a9793c', thread: '#c9a873' }), chiton: dye('#f3efe5', { c2: '#b08d4c', thread: '#d8cfba' }), kaftan: dye('#d9793b', { c2: '#fbe6c6', thread: '#efb084' }),
+  leggings: dye('#25272e', { c2: '#5b606d', thread: '#565b68' }), joggers: dye('#9aa1ac', { thread: '#c1c6ce' }), harem: dye('#7b2f4a', { c2: '#e2b659', thread: '#ab6a81' }), bell: dye('#5b7ca6', { thread: '#dca55a', stitch: 2 }), hakama: dye('#2c2f3c', { c2: '#6c7183', thread: '#555a6c' }),
+  gathered: dye('#6d8f5f', { c2: '#eaf0dc', thread: '#a3bd97' }), tiers: dye('#c98a94', { c2: '#fbeeee', thread: '#e2b8be' }), points: dye('#4b3a72', { c2: '#b9a5dd', thread: '#8574ad' }), hilow: dye('#25584f', { c2: '#9cc7bb', thread: '#5e8f85' }),
+  blazer: dye('#39435c', { c2: '#8b96b3', thread: '#6a7593' }), waistcoat: dye('#6b5a48', { c2: '#b59f82', print: 3, thread: '#97836c' }), labcoat: dye('#f7f8fa', { c2: '#b6c2d6', thread: '#d3d9e4' }), puffer: dye('#d8582f', { c2: '#2b2f3c', trim: '#2f3340', thread: '#ee9474' }), cardigan: dye('#7d9272', { c2: '#e7e3cf', thread: '#a8b89f' }), trench: dye('#c9b189', { c2: '#8f7646', thread: '#a58d62', stitch: 2 }),
+  gownrobe: dye('#4d6a93', { c2: '#dfe6f0', thread: '#8aa1c2' }), haori: dye('#6a3346', { c2: '#e6c47d', trim: '#4f2434', thread: '#a06a7e' }), poncho: dye('#b4552f', { c2: '#efd9ae', c3: '#2f4a5b', print: 1, thread: '#de9a78' }), tabard: dye('#2e4d85', { c2: '#e6bf5a', thread: '#6f8abb' }), tatters: dye('#54504c', { c2: '#8e877e', thread: '#7a746c' }),
+  apron: dye('#d9c7a5', { c2: '#8c5a35', trim: '#c9b48d', thread: '#a88f66' }), scarf: dye('#b63a35', { c2: '#f0dfc0', c3: '#2b3a63', print: 5, thread: '#dc8f86' }),
   belt: dye('#6d452c', { thread: '#c79b6a' }), sash: dye('#d8a53f', { c2: '#8a4a2b', thread: '#f0cf85' }),
 };
 export const fresh = type => type.startsWith('shoe-') ? { skin: { ...SHOES[type.slice(5)].skin } } : { params: {}, fabric: GARMENTS[type].fabric, mat: {}, look: {}, skin: { ...SKINS[type] } };
 export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 
+const plain = (c, thread) => ({ c1: c, trim: c, thread, print: 0 });
+/** Ways to browse: what each kind of clothing is good for drawing, and the pieces in it. */
+export const KINDS = [
+  ['daily', 'Everyday', 'tee tank shirt sweater hoodie dress trousers jeans bell wide shorts circle pleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt blazer waistcoat trousers pencil trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
+  ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao kurta sash'],
+  ['past', 'Historical', 'chiton empire blouse tabard waistcoat cape tiers'], ['hoods', 'Hoods and scarves', 'hoodie scarf poncho cloak'], ['sport', 'Sport and stretch', 'tee tank leggings joggers shorts gi hoodie puffer'],
+  ['work', 'Workwear', 'labcoat apron shirt trousers jeans jacket tee'], ['outer', 'Outerwear', 'coat trench puffer jacket poncho cape cloak cardigan scarf'], ['lounge', 'Sleep and lounge', 'gownrobe slip robe wide kaftan joggers cardigan'], ['fantasy', 'Fantasy', 'tatters cloak tabard robe hanfu cape harem hilow sash belt'],
+].map(([key, name, list]) => ({ key, name, has: new Set(list.split(' ')) }));
+
 export const OUTFITS = [
-  { name: 'Plaid skirt', wear: { top: 'shirt', bottom: 'pleats', shoes: 'walk' }, tuck: true },
-  { name: 'Morning run', wear: { top: 'tee', bottom: 'shorts', shoes: 'run' }, make: { tee: { skin: { print: 0, c1: '#e8573f', trim: '#e8573f', thread: '#f39a87' } } } },
-  { name: 'Winter coat', wear: { top: 'sweater', bottom: 'trousers', over: 'coat', shoes: 'walk' }, make: { trousers: { fabric: 'wool', skin: { c1: '#4b4f5c', trim: '#4b4f5c', thread: '#6c7180' } } } },
-  { name: 'Red dress', wear: { top: 'dress' } },
-  { name: 'Weekend', wear: { top: 'hoodie', bottom: 'jeans', shoes: 'run' } },
-  { name: 'Slip', wear: { top: 'slip' } },
-  { name: 'Robe and sash', wear: { top: 'robe', waist: 'sash' } },
-  { name: 'Rider', wear: { top: 'tee', bottom: 'jeans', over: 'jacket', shoes: 'walk' }, make: { tee: { skin: { print: 0 } } } },
-  { name: 'Linen summer', wear: { top: 'tank', bottom: 'wide' }, tuck: true, make: { tank: { skin: { c1: '#2f4a6b', trim: '#2f4a6b', thread: '#6f88a6' } } } },
-  { name: 'Traveller', wear: { top: 'shirt', bottom: 'trousers', over: 'cloak', shoes: 'walk' }, tuck: true },
+  { name: 'Plaid skirt', star: 1, kind: 'daily', wear: { top: 'shirt', bottom: 'pleats', shoes: 'walk' }, tuck: true },
+  { name: 'Weekend', star: 1, kind: 'daily hoods', wear: { top: 'hoodie', bottom: 'jeans', shoes: 'run' } },
+  { name: 'Red dress', kind: 'daily gowns', wear: { top: 'dress' } },
+  { name: 'Linen summer', kind: 'daily', wear: { top: 'tank', bottom: 'wide' }, tuck: true, make: { tank: { skin: plain('#2f4a6b', '#6f88a6') } } },
+  { name: 'Three-piece suit', star: 1, kind: 'tailored', wear: { top: 'shirt', bottom: 'trousers', over: 'waistcoat', shoes: 'walk' }, tuck: true, make: { trousers: { fabric: 'wool', skin: { ...plain('#6b5a48', '#97836c'), c2: '#b59f82', print: 3 } } } },
+  { name: 'Blazer', kind: 'tailored', wear: { top: 'tee', bottom: 'trousers', over: 'blazer', shoes: 'walk' }, make: { tee: { skin: plain('#f3f1ea', '#d2cec2') }, trousers: { fabric: 'wool', skin: plain('#39435c', '#6a7593') } } },
+  { name: 'Trench coat', kind: 'tailored outer', wear: { top: 'sweater', bottom: 'trousers', over: 'trench', shoes: 'walk' }, make: { sweater: { skin: plain('#33353d', '#666a76') }, trousers: { fabric: 'wool', skin: plain('#4b4f5c', '#6c7180') } } },
+  { name: 'Poet', kind: 'gathered past', wear: { top: 'blouse', bottom: 'trousers', shoes: 'walk' }, tuck: true, make: { trousers: { fabric: 'wool', skin: plain('#33302f', '#605b58') } } },
+  { name: 'Smock dress', kind: 'gathered', wear: { top: 'tiered', shoes: 'walk' } },
+  { name: 'Tiered skirt', star: 1, kind: 'gathered', wear: { top: 'tank', bottom: 'tiers' }, tuck: true, make: { tank: { skin: plain('#f4efe4', '#d6cbb4') } } },
+  { name: 'Ballgown', star: 1, kind: 'gowns', wear: { top: 'gown' } },
+  { name: 'Mermaid gown', kind: 'gowns', wear: { top: 'mermaid' } },
+  { name: 'Slip', kind: 'gowns lounge', wear: { top: 'slip' } },
+  { name: 'Wrap dress', kind: 'draped', wear: { top: 'wrapdress', shoes: 'walk' } },
+  { name: 'Handkerchief skirt', kind: 'draped', wear: { top: 'tank', bottom: 'points' }, tuck: true, make: { tank: { skin: plain('#25272e', '#565b68') } } },
+  { name: 'Kaftan', kind: 'draped lounge', wear: { top: 'kaftan' } },
+  { name: 'Kimono and obi', star: 1, kind: 'asia', wear: { top: 'kimono', waist: 'sash' }, make: { sash: { fabric: 'brocade' } } },
+  { name: 'Gi and hakama', kind: 'asia sport', wear: { top: 'gi', bottom: 'hakama' }, tuck: true },
+  { name: 'Hanfu', star: 1, kind: 'asia fantasy', wear: { top: 'hanfu', waist: 'sash' }, make: { sash: { params: { width: 9 }, skin: plain('#2f5f5a', '#6b9a92') } } },
+  { name: 'Qipao', kind: 'asia gowns', wear: { top: 'qipao' } },
+  { name: 'Kurta', kind: 'asia', wear: { top: 'kurta', bottom: 'wide' }, make: { wide: { skin: plain('#f1ebdc', '#cfc6af') } } },
+  { name: 'Chiton', star: 1, kind: 'past draped', wear: { top: 'chiton', waist: 'belt' }, make: { belt: { params: { width: 3 } } } },
+  { name: 'Regency gown', kind: 'past gathered', wear: { top: 'empire' } },
+  { name: 'Tabard', kind: 'past fantasy', wear: { top: 'sweater', bottom: 'leggings', over: 'tabard', shoes: 'walk' }, make: { sweater: { fabric: 'linen', skin: plain('#cbbd9f', '#a3946f') } } },
+  { name: 'Scarf and coat', star: 1, kind: 'hoods outer', wear: { top: 'sweater', bottom: 'trousers', over: 'coat', neck: 'scarf', shoes: 'walk' }, make: { trousers: { fabric: 'wool', skin: plain('#4b4f5c', '#6c7180') } } },
+  { name: 'Morning run', star: 1, kind: 'sport', wear: { top: 'tee', bottom: 'shorts', shoes: 'run' }, make: { tee: { skin: plain('#e8573f', '#f39a87') } } },
+  { name: 'Warm-up', kind: 'sport', wear: { top: 'tank', bottom: 'leggings', shoes: 'run' }, make: { tank: { fabric: 'lycra', skin: plain('#4fb0a5', '#93d3cb') } } },
+  { name: 'Joggers', kind: 'sport lounge', wear: { top: 'tee', bottom: 'joggers', shoes: 'run' }, make: { tee: { skin: plain('#2e3c56', '#6d7a94') } } },
+  { name: 'Lab coat', kind: 'work', wear: { top: 'shirt', bottom: 'trousers', over: 'labcoat', shoes: 'walk' }, tuck: true, make: { shirt: { skin: plain('#a9c3dd', '#d2e0ee') }, trousers: { skin: plain('#4b4f5c', '#6c7180') } } },
+  { name: 'Baker', kind: 'work', wear: { top: 'tee', bottom: 'jeans', waist: 'apron', shoes: 'run' }, make: { tee: { skin: plain('#f3f1ea', '#d2cec2') } } },
+  { name: 'Puffer', star: 1, kind: 'outer sport', wear: { top: 'tee', bottom: 'jeans', over: 'puffer', shoes: 'run' }, make: { tee: { skin: plain('#f3f1ea', '#d2cec2') } } },
+  { name: 'Rider', kind: 'outer work', wear: { top: 'tee', bottom: 'jeans', over: 'jacket', shoes: 'walk' }, make: { tee: { skin: plain('#f3f1ea', '#d2cec2') } } },
+  { name: 'Poncho', kind: 'outer hoods', wear: { top: 'shirt', bottom: 'jeans', over: 'poncho', shoes: 'walk' } },
+  { name: 'Dressing gown', kind: 'lounge', wear: { top: 'tee', bottom: 'wide', over: 'gownrobe' }, make: { tee: { skin: plain('#e9e4d6', '#cfc6af') } } },
+  { name: 'Robe and sash', kind: 'fantasy lounge', wear: { top: 'robe', waist: 'sash' } },
+  { name: 'Traveller', kind: 'fantasy hoods', wear: { top: 'shirt', bottom: 'trousers', over: 'cloak', shoes: 'walk' }, tuck: true },
+  { name: 'Wanderer', star: 1, kind: 'fantasy', wear: { top: 'robe', waist: 'belt', over: 'tatters' }, make: { robe: { params: { length: 104 }, skin: plain('#7c6a52', '#a8977d') } } },
 ];
 
 /** Dye sets: main, second, line, trim, thread. */
@@ -41,9 +85,9 @@ export const DYES = [
 ];
 export const dyed = d => ({ c1: d[1], c2: d[2], c3: d[3], trim: d[4], thread: d[5] });
 
-const CLOTHS = { top: ['cotton', 'linen', 'jersey', 'silk', 'wool'], bottom: ['cotton', 'linen', 'wool', 'denim'], over: ['melton', 'wool', 'leather'], waist: ['leather', 'satin'] };
+const CLOTHS = { top: ['cotton', 'linen', 'jersey', 'silk', 'wool'], bottom: ['cotton', 'linen', 'wool', 'denim'], over: ['melton', 'wool', 'tweed'], waist: ['leather', 'satin'], neck: ['wool', 'silk', 'linen'] };
 export function shuffle(rnd = Math.random) {
-  const one = a => a[Math.floor(rnd() * a.length)], full = rnd() < .3, wear = { top: one(inSlot('top').filter(k => !!GARMENTS[k].dress === full)), bottom: full ? null : one(inSlot('bottom')), over: rnd() < .35 ? one(inSlot('over')) : null, waist: rnd() < .25 ? one(inSlot('waist')) : null, shoes: rnd() < .75 ? one(inSlot('shoes')) : null }, make = {};
-  for (const slot of ['top', 'bottom', 'over', 'waist']) { const k = wear[slot]; if (!k) continue; const m = make[k] = fresh(k); Object.assign(m.skin, dyed(one(DYES))); if (rnd() < .5 && slot !== 'waist') m.fabric = one(CLOTHS[slot]); if (slot !== 'waist' && slot !== 'over' && rnd() < .4) { m.skin.print = 1 + Math.floor(rnd() * 8); m.skin.shift = 0; } }
+  const one = a => a[Math.floor(rnd() * a.length)], full = rnd() < .3, wear = { top: one(inSlot('top').filter(k => !!GARMENTS[k].dress === full)), bottom: full ? null : one(inSlot('bottom')), over: rnd() < .35 ? one(inSlot('over')) : null, waist: rnd() < .25 ? one(inSlot('waist')) : null, neck: rnd() < .15 ? 'scarf' : null, shoes: rnd() < .75 ? one(inSlot('shoes')) : null }, make = {};
+  for (const slot of ['top', 'bottom', 'over', 'waist', 'neck']) { const k = wear[slot]; if (!k) continue; const m = make[k] = fresh(k); Object.assign(m.skin, dyed(one(DYES))); if (rnd() < .5 && slot !== 'waist' && !['leggings', 'puffer', 'qipao', 'mermaid'].includes(k)) m.fabric = one(CLOTHS[slot]); if (slot !== 'waist' && slot !== 'over' && rnd() < .4) { m.skin.print = 1 + Math.floor(rnd() * 8); m.skin.shift = 0; } }
   return { wear, make, tuck: !full && rnd() < .5 };
 }

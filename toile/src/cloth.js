@@ -65,6 +65,8 @@ export class Cloth {
       for (let i = 0; i < m.n; i++) { this.area[o + i] = mass[i]; this.w[o + i] = 1 / Math.max(mass[i] * f.density, 1e-7); this.gid[o + i] = gi; this.layer[o + i] = g.layer; this.th[o + i] = f.thick; this.mu[o + i] = f.mu; this.rad[o + i] = g.h * .75; } // wide enough that a point cannot slip through a triangle
       const cot = (a, b, c) => { // angle at a in triangle abc, from flat lengths
         const x = L(a, b), y = L(a, c), z = L(b, c), d = (x * x + y * y - z * z) / (2 * x * y); return d / Math.sqrt(Math.max(1 - d * d, 1e-4)); };
+      // folds finer than the mesh can carry turn into noise, so very limp cloth is stiffened a little until the mesh is fine enough
+      const bend = Math.max(f.bend, Math.min(f.bend * 4, 9.8 * f.density * (1.15 * g.h) ** 3));
       for (const s of E.values()) {
         const [a, b, c, A0] = s[0], pn = m.panels[m.panelOf[a]];
         let l = L(a, b); if (s[1]) l = (l + L(s[1][0], s[1][1])) / 2;
@@ -88,7 +90,7 @@ export class Cloth {
         const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]];
         const c1 = cot(a, b, c), c2 = cot(e0, e1, d), c3 = cot(b, a, c), c4 = cot(e1, e0, d);
         const stiff = (pn.stiff || 1) * (seam ? 1.6 : 1) * (m.dH[a] < .02 && m.dH[b] < .02 ? 1.8 : 1);
-        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * f.bend * .4 * stiff));
+        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff));
       }
     });
     // pressed fold lines behave like thin rods, tied across each face so it stays flat; the cloth between them is free to give
@@ -108,6 +110,7 @@ export class Cloth {
     this.vt = new Uint32Array(nt); const at = c.slice(); for (let i = 0; i < nt; i++) this.vt[at[this.tri[i]]++] = i - i % 3;
     // body contact, cloth pair and layer contact storage
     this.near = new Int32Array(n).fill(-1); this.hasC = new Uint8Array(n); this.home = new Uint8Array(n); this.cin = new Uint8Array(n); this.own = new Int32Array(n).fill(-1); this.ownT = new Int32Array(n).fill(-1); this.clip = new Float32Array(n); this.tang = new Uint8Array(n);
+    this.loft = new Float32Array(n); for (const g of list) if (g.mesh.quilt) this.loft.fill(g.mesh.quilt.loft * .8, g.at, g.at + g.mesh.n);
     this.lap = new Uint8Array(n); this.lapped = false; for (const g of list) if (g.mesh.lap) { this.lap.set(g.mesh.lap, g.at); this.lapped = true; }
     for (const g of list) g.mesh.part.forEach((p, i) => { const k = g.mesh.panels[g.mesh.panelOf[i]].name, r = k.endsWith('R'); this.home[g.at + p] |= /^(Sleeve|Cuff)/.test(k) ? r ? 4 : 2 : g.mesh.tube && k !== 'Band' ? r ? 17 : 9 : 1; });
     this.edges(); this.cpad = new Float32Array(n); this.cp = new Float64Array(n * 9);
@@ -332,12 +335,12 @@ export class Cloth {
         if (tucked && (cin[i] || cin[A])) continue; // it runs down inside the waistband
         const px = x[A * 3] * u + x[B * 3] * v + x[C * 3] * ww, py = x[A * 3 + 1] * u + x[B * 3 + 1] * v + x[C * 3 + 1] * ww, pz = x[A * 3 + 2] * u + x[B * 3 + 2] * v + x[C * 3 + 2] * ww;
         const d = s * ((X - px) * nx + (Y - py) * ny + (Z - pz) * nz), agree = nrm[i * 3] * nx + nrm[i * 3 + 1] * ny + nrm[i * 3 + 2] * nz;
-        if (d > .012 || d < -.02 || agree < (s < 0 ? .3 : d < 0 ? -.1 : -1) || s < 0 && d < -.012) continue;
+        const up = this.loft[s > 0 ? A : i]; if (d > .012 + up || d < -.02 || agree < (s < 0 ? .3 : d < 0 ? -.1 : -1) || s < 0 && d < -.012) continue;
         // skip contacts that would pull past an open edge
         const side = Math.sqrt(Math.max(0, best - d * d)); if (side > .006) continue;
         const o = nl * 4, f = nl * 7; if ((nl + 1) * 4 > this.lay.length) break;
         this.lay[o] = i; this.lay[o + 1] = A; this.lay[o + 2] = B; this.lay[o + 3] = C;
-        this.layF[f] = nx * s; this.layF[f + 1] = ny * s; this.layF[f + 2] = nz * s; this.layF[f + 3] = u; this.layF[f + 4] = v; this.layF[f + 5] = ww; this.layF[f + 6] = (this.th[i] + this.th[A]) * .5 + .0022; nl++;
+        this.layF[f] = nx * s; this.layF[f + 1] = ny * s; this.layF[f + 2] = nz * s; this.layF[f + 3] = u; this.layF[f + 4] = v; this.layF[f + 5] = ww; this.layF[f + 6] = (this.th[i] + this.th[A]) * .5 + .0022 + up; nl++;
       }
     }
     this.nPairs = np; this.nLay = nl;

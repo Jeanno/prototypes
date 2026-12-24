@@ -52,6 +52,14 @@ export class Surface {
     this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.NG = new Float32Array(groups.size * 3);
     this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
     this.edge = new Float32Array(src.length * 2); for (let i = 0; i < src.length; i++) { this.edge[i * 2] = dS[i]; this.edge[i * 2 + 1] = dH[i]; }
+    // quilted channels stand away from the cloth between their stitching lines
+    if (m.quilt) {
+      const { pitch, loft } = m.quilt, H = this.puff = new Float32Array(n + ne); this.PN = new Float32Array((n + ne) * 3);
+      for (let i = 0; i < src.length; i++) {
+        const x = uv[i * 2], y = uv[i * 2 + 1], P = m.panels[pn[i]]; if (P.rib) continue; const a = Math.abs(Math.sin(Math.PI * (y / pitch + (P.name.startsWith('Sleeve') ? .3 : 0)))), row = Math.floor(y / pitch);
+        H[src[i]] = loft * Math.sqrt(a) * (.86 + .09 * Math.sin(x * 61 + row * 2.4) + .07 * Math.sin(x * 143 + row * 5.1 + 1)) * Math.min(1, .25 + Math.min(dS[i], dH[i]) / .016);
+      }
+    }
     this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne);
     this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
   }
@@ -85,6 +93,14 @@ export class Surface {
       if (hard[e]) for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .5;
       else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .375 + (x[c + k] + x[f + k]) * .125; }
       X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2;
+    }
+    if (this.puff) {
+      const { puff, PN } = this; PN.fill(0);
+      for (let t = 0; t < tri.length; t += 3) {
+        const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const q of [a, b, c]) { PN[q] += nx; PN[q + 1] += ny; PN[q + 2] += nz; }
+      }
+      for (let i = 0; i < n + ne; i++) { const q = i * 3, l = puff[i] / (Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1); P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
     }
     NG.fill(0);
     for (let t = 0; t < tri.length; t += 3) {

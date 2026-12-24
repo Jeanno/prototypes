@@ -6,7 +6,7 @@ import { POSES, MOTIONS } from './poses.js';
 import { PRINTS } from './view.js';
 import { GRIPS } from './posing.js';
 import { LENSES, VIEWS } from './stage.js';
-import { SLOTS, inSlot, OUTFITS, DYES, dyed, lookOf, shoeKey } from './looks.js';
+import { SLOTS, KINDS, inSlot, OUTFITS, DYES, dyed, lookOf, shoeKey } from './looks.js';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
 const THUMBS = [...Object.keys(GARMENTS), ...Object.keys(SHOES).map(shoeKey), ...Object.keys(POSES).map(k => 'pose:' + k), ...Object.keys(MOTIONS).map(k => 'move:' + k)];
@@ -23,10 +23,11 @@ function tile(key, label, on, pick, id) {
 /** Each function returns the contents of one tab. app: state plus the ways to change it. */
 export const panels = {
   clothes(app) {
-    const S = app.S;
+    const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k));
     return [
-      sec('Outfits', chips('outfit', OUTFITS.map((o, i) => [i, o.name]), -1, i => app.outfit(OUTFITS[i])), h('button.wide', { type: 'button', id: 'shuffle', onclick: app.shuffle }, icon('dice'), 'Shuffle an outfit')),
-      SLOTS.map(([slot, title]) => sec(title, h('div.tiles', {}, inSlot(slot).map(k => { const key = slot === 'shoes' ? shoeKey(k) : k; return tile(key, slot === 'shoes' ? SHOES[k].name.replace(' shoes', '') : GARMENTS[k].name, S.wear[slot] === k, () => app.wear(slot, S.wear[slot] === k ? null : k), 'wear-' + key); })))),
+      sec('Kind', chips('kind', [[null, 'All'], ...KINDS.map(k => [k.key, k.name])], app.kind, k => { app.kind = k; app.draw(); })),
+      sec('Outfits', chips('outfit', OUTFITS.map((o, i) => [i, o.name]).filter(([i]) => K ? OUTFITS[i].kind.split(' ').includes(K.key) : OUTFITS[i].star), -1, i => app.outfit(OUTFITS[i])), h('button.wide', { type: 'button', id: 'shuffle', onclick: app.shuffle }, icon('dice'), 'Shuffle an outfit')),
+      SLOTS.filter(([slot]) => inSlot(slot).some(k => shows(slot, k))).map(([slot, title]) => sec(title, h('div.tiles', {}, inSlot(slot).filter(k => shows(slot, k)).map(k => { const key = slot === 'shoes' ? shoeKey(k) : k; return tile(key, slot === 'shoes' ? SHOES[k].name.replace(' shoes', '') : GARMENTS[k].name, S.wear[slot] === k, () => app.wear(slot, S.wear[slot] === k ? null : k), 'wear-' + key); })))),
     ];
   },
 

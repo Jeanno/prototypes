@@ -12,7 +12,7 @@ import { h, icon, chips } from './ui.js';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
 const START = {
-  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'pleats', over: null, waist: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
+  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'pleats', over: null, waist: null, neck: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -.7, el: .85, soft: .5, key: 1, fill: .5, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
@@ -30,9 +30,9 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch
 let body, rig, view, stage, posing, post, sent = null, tab = 'clothes', last = null, laid = null, shown = -1, frozen = false, past = [], future = [], pieceLists = [], busy = false;
 
 const app = {
-  S: null, sel: null, joint: null,
+  S: null, sel: null, joint: null, kind: null,
   make: k => app.S.make[k] ||= fresh(k),
-  worn: () => ['top', 'bottom', 'over', 'waist'].map(s => app.S.wear[s]).filter(Boolean).concat(app.S.wear.shoes ? [shoeKey(app.S.wear.shoes)] : []),
+  worn: () => ['top', 'bottom', 'over', 'waist', 'neck'].map(s => app.S.wear[s]).filter(Boolean).concat(app.S.wear.shoes ? [shoeKey(app.S.wear.shoes)] : []),
   /** A slider is moving: show it, but leave the panel and the undo list alone. */
   edit(f) { f(); sync(); },
   commit() { const now = JSON.stringify(app.S); if (now !== past.at(-1)) { past.push(now); if (past.length > 120) past.shift(); future = []; } keep(); app.draw(); },
@@ -43,7 +43,7 @@ const app = {
     app.sel = k ? (slot === 'shoes' ? shoeKey(k) : k) : app.sel; app.change(() => {});
   },
   outfit(o) {
-    const S = app.S; S.wear = { top: null, bottom: null, over: null, waist: null, shoes: null, ...o.wear }; S.tuck = !!o.tuck; const list = app.worn(); for (const k of list) { const e = o.make?.[k], f = fresh(k); S.make[k] = { ...f, ...e, skin: { ...f.skin, ...e?.skin } }; }
+    const S = app.S; S.wear = { top: null, bottom: null, over: null, waist: null, neck: null, shoes: null, ...o.wear }; S.tuck = !!o.tuck; const list = app.worn(); for (const k of list) { const e = o.make?.[k], f = fresh(k); S.make[k] = { ...f, ...e, skin: { ...f.skin, ...e?.skin } }; }
     app.sel = list[0]; app.change(() => {});
   },
   shuffle: () => app.outfit(shuffle()),
@@ -68,7 +68,7 @@ const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clon
 const queue = {}; function send(kind, f) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + 90 - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
 const drop = kind => clearTimeout(queue[kind]?.id);
 
-const items = s => ['bottom', 'top', 'waist', 'over'].map(k => s.wear[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
+const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => s.wear[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
 const gale = w => { const a = w.from * Math.PI / 180; return { w: [Math.sin(a) * w.w, 0, -Math.cos(a) * w.w], gust: w.gust }; };
 function thaw() { if (frozen) { frozen = false; post({ t: 'freeze', on: false }); bar(); } }
 
