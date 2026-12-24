@@ -34,19 +34,19 @@ export class Surface {
     // pattern coordinates follow the same smoothing as the cloth, or straight stripes would ripple with the mesh
     const near = new Map(), over = new Map(), solo = new Int32Array(n).fill(-1), ck = (i, j) => i < j ? i * 131072 + j : j * 131072 + i, put = (M, k, v) => M.get(k)?.add(v) || M.set(k, new Set([v]));
     for (let t = 0; t < rtri.length; t += 3) for (let k = 0; k < 3; k++) { const i = rtri[t + k], j = rtri[t + (k + 1) % 3], o = rtri[t + (k + 2) % 3], p = part[i]; solo[p] = solo[p] === -1 || solo[p] === i ? i : -2; put(near, i, j); put(near, j, i); put(over, ck(i, j), o); }
-    const flat = (A, i, j, c) => {
-      const a = A[i * 2 + c], b = A[j * 2 + c];
-      if (i === j) { const s = part[i]; if (this.rule[s] || solo[s] < 0) return a; const N = near.get(i), v = N.size, B = v === 3 ? .1875 : .375 / v; let q = 0; for (const x of N) q += A[x * 2 + c]; return a * (1 - v * B) + q * B; }
-      const O = over.get(ck(i, j)); if (O.size < 2 || this.hard[E.get(key(part[i], part[j]))]) return (a + b) / 2; const [x, y] = O; return (a + b) * .375 + (A[x * 2 + c] + A[y * 2 + c]) * .125;
+    const flat = (A, i, j, c, w = 2) => {
+      const a = A[i * w + c], b = A[j * w + c];
+      if (i === j) { const s = part[i]; if (this.rule[s] || solo[s] < 0) return a; const N = near.get(i), v = N.size, B = v === 3 ? .1875 : .375 / v; let q = 0; for (const x of N) q += A[x * w + c]; return a * (1 - v * B) + q * B; }
+      const O = over.get(ck(i, j)); if (O.size < 2 || this.hard[E.get(key(part[i], part[j]))]) return (a + b) / 2; const [x, y] = O; return (a + b) * .375 + (A[x * w + c] + A[y * w + c]) * .125;
     };
 
-    const src = [], uv = [], tex = [], dS = [], dH = [], pn = [], grp = [], ids = new Map(), groups = new Map(), nt = tri.length;
+    const src = [], uv = [], tex = [], dS = [], dH = [], hem = [], pn = [], grp = [], ids = new Map(), groups = new Map(), nt = tri.length;
     const R = this.index = new Uint32Array(nt * 4), T = this.tri = new Uint32Array(nt * 4), rim = [];
     const vert = (i, j, f) => { // render vertex for corner i (or the middle of i-j) on facet f
       const s = i === j ? part[i] : n + E.get(key(part[i], part[j])), sharp = i === j ? soft[s] : hard[s - n], k = (i < j ? i * 131072 + j : j * 131072 + i) + (sharp ? '/' + f : '');
       let r = ids.get(k); if (r !== undefined) return r; ids.set(k, r = src.length); src.push(s);
       uv.push(flat(U, i, j, 0), flat(U, i, j, 1)); tex.push(flat(m.tex, i, j, 0), flat(m.tex, i, j, 1));
-      dS.push((m.dS[i] + m.dS[j]) / 2); dH.push((m.dH[i] + m.dH[j]) / 2); pn.push(m.panelOf[i]);
+      dS.push((m.dS[i] + m.dS[j]) / 2); dH.push((m.dH[i] + m.dH[j]) / 2); hem.push(flat(m.dL, i, j, 0, 1)); pn.push(m.panelOf[i]);
       const gk = sharp ? s + '/' + f : s; let g = groups.get(gk); if (g === undefined) groups.set(gk, g = groups.size); grp.push(g); return r;
     };
     for (let t = 0, o = 0; t < nt; t += 3) {
@@ -55,7 +55,7 @@ export class Surface {
       for (const [i, j, I, J, M] of [[a, b, A, B, ab], [b, c, B, C, bc], [c, a, C, A, ca]]) if (opp[E.get(key(part[i], part[j])) * 2 + 1] < 0) rim.push(I, M, M, J);
     }
     this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.NG = new Float32Array(groups.size * 3);
-    this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
+    this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.hem = Float32Array.from(hem); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
     this.edge = new Float32Array(src.length * 2); for (let i = 0; i < src.length; i++) { this.edge[i * 2] = dS[i]; this.edge[i * 2 + 1] = dH[i]; }
     // quilted channels stand away from the cloth between their stitching lines
     if (m.quilt) {

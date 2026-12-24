@@ -6,11 +6,11 @@ precision highp float; precision highp int;
 `;
 export const VERT = /* glsl */`
 uniform float uPush, uBack, uUnder;
-in vec2 tex; in vec2 edge; in float strain, trim, part;
-out vec3 vP, vN; out vec2 vUv, vTex, vEdge; out float vStrain, vTrim, vPart, vDist;
+in vec2 tex; in vec2 edge; in float strain, trim, part, hem;
+out vec3 vP, vN; out vec2 vUv, vTex, vEdge; out float vStrain, vTrim, vPart, vDist, vHem;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); w.xyz += n * uPush;
-  vP = w.xyz; vN = n; vUv = uv; vTex = tex; vEdge = edge; vStrain = strain; vTrim = trim; vPart = part;
+  vP = w.xyz; vN = n; vUv = uv; vTex = tex; vEdge = edge; vStrain = strain; vTrim = trim; vPart = part; vHem = hem;
   vec4 v = viewMatrix * w; vDist = -v.z; gl_Position = projectionMatrix * v;
   // inner layers and skin sit a touch deeper than drawn, so they never graze through what covers them
   float d = max(length(v.xyz), .01), f = uUnder * smoothstep(0., .3, -dot(mat3(viewMatrix) * n, v.xyz) / d);
@@ -75,11 +75,11 @@ uniform float uId; uniform vec2 uRange;
 // depth is stored relative to the scene's centre, which keeps half floats precise to under a millimetre
 void emit(vec3 c, vec3 N, float id) { oCol = vec4(c, 1.); oGeo = vec4(normalize(mat3(viewMatrix) * N).xy, (vDist - uRange.x) / uRange.y, id); }
 `;
-const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain, vTrim, vPart, vDist;`;
+const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain, vTrim, vPart, vDist, vHem;`;
 
 /** Woven cloth: print, weave, seams, hems and stitching, all in pattern space. */
 export const CLOTH = HEAD + IN + OUT + LIGHT + /* glsl */`
-uniform vec3 c1, c2, c3, cTrim, cThread; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed;
+uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem;
 float band(float x, float c, float w) { float f = abs(fract(x - c + .5) - .5), a = max(fwidth(x), 1e-5); return mix(clamp((w - f) / a + .5, 0., 1.), 2. * w, smoothstep(.35, 1., a)); }
 vec3 sett(vec3 c, float t) {
   vec3 lo = c1 * .45;
@@ -121,6 +121,8 @@ void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
   bool tr = vTrim > .5; vec3 alb = tr ? cTrim : print(vTex);
+  // flat braid sewn on along the hem: stripes 7 mm wide, 14 mm apart, the lowest 26 mm up
+  float hb = vHem * 1000. - 29.5, hr = floor(hb / 14. + .5), ha = fwidth(vHem) * 1000. + 1e-4; if (!tr && uSide > 0. && hr >= 0. && hr < uHem) alb = mix(alb, cHem, clamp((3.5 - abs(hb - hr * 14.)) / ha + .5, 0., 1.));
   // tangent frame from the pattern itself
   vec3 p1 = dFdx(vP), p2 = dFdy(vP); vec2 u1 = dFdx(vUv), u2 = dFdy(vUv); vec3 q1 = cross(p2, N), q2 = cross(N, p1), T = q1 * u1.x + q2 * u2.x, B = q1 * u1.y + q2 * u2.y; float m = 1. / sqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= m; B *= m;
   float e = max(px * .5, .0002), k = uDepth * smoothstep(.0011, .00025, px), w0 = weave(vUv); vec2 dw = vec2(weave(vUv + vec2(e, 0)), weave(vUv + vec2(0, e))) - w0;

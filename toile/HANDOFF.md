@@ -19,6 +19,10 @@ The last two requests were "I can still see wobble" (twice) and "separate the it
 
 Lifting sunken cloth out of the skin without giving it speed was tried and dropped: it left single points chattering in `sit` and `slip`. All 12 cases in `calm.mjs` come to rest 65 to 132 frames after the pose. Nobody has confirmed by eye on a real machine that the wobble is gone.
 
+**Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
+
+**Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
+
 ## Open
 
 1. **Ask whether the wobble is gone.** If not, find out when it shows: at rest, while walking, or in wind.
@@ -42,9 +46,9 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 
 | Script | What it checks | Expect |
 |---|---|---|
-| `node toile/tools/check/calm.mjs def,sit,hips` | How soon cloth is still, how much it trembles. Also: `robe coat gown pleat cloak hood hak puf slip` | Still before 135 |
-| `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt and leggings are normal |
-| `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
+| `node toile/tools/check/calm.mjs def,sit,hips` | How soon cloth is still, how much it trembles. Also: `robe coat gown pleat box inv acc cloak hood hak puf slip` | Still before 135 |
+| `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt, leggings and the accordion skirt are normal |
+| `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 

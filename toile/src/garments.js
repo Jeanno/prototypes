@@ -343,23 +343,37 @@ const HEMS = {
 const hemAt = o => { const k = Object.keys(HEMS).find(k => o[k]); return k && HEMS[k](o); };
 
 /**
- * Pressed knife pleats: a strip that widens towards the hem, folded into broad
- * faces and narrower returns. The fold lines are mesh edges and keep their angle.
+ * One pleat of each kind, seen from the hem. parts: the faces between folds, as shares of its cloth. out: whether each
+ * face starts at the outer (1) or the inner (0) level. open: width left at the hem, as a share of the cloth. repeat: prints per pleat.
+ */
+const FOLDS = {
+  knife: { parts: [2, 1], out: [0, 1], open: .8, repeat: 1 }, // a broad face and the return under it
+  box: { parts: [3, 1, 2, 1], out: [1, 1, 0, 0], open: .8, repeat: 2 }, // a raised panel with a sunken one beside it
+  inverted: { parts: [4, 2, 1, 2], out: [1, 1, 0, 0], open: .62, repeat: 2 }, // broad panels whose edges nearly meet over a deep fold
+  accordion: { parts: [1, 1], out: [0, 1], open: .62, repeat: .5 }, // even zigzag that stands on its edges
+};
+
+/**
+ * Pressed pleats: a strip that widens towards the hem, folded into the faces of
+ * its kind. The fold lines are mesh edges and keep their angle.
  */
 function pleated(D, F, o, y0, circ) {
-  const L = cm(o.length), n = o.pleats, W0 = circ * 1.1, W1 = circ * o.fullness, A = Math.max((W1 - W0) / L, .02), r0 = W0 / A, half = A / 4, Q = 2 / 3;
+  const L = cm(o.length), n = o.pleats, W0 = circ * 1.1, W1 = circ * o.fullness, A = Math.max((W1 - W0) / L, .02), r0 = W0 / A, half = A / 4;
+  const { parts, out, open, repeat } = FOLDS[o.fold], m = parts.length, unit = parts.reduce((s, p) => s + p), part = parts.map(p => p / unit), at = part.map((_, j) => part.slice(0, j).reduce((s, p) => s + p, 0)), slant = part.map((_, j) => out[j] !== out[(j + 1) % m]);
+  const face = t => { let j = m - 1; while (j && t < at[j]) j--; return j; };
   const P = (r, a) => [Math.sin(a) * r, -Math.cos(a) * r + r0], pol = (x, y) => { const q = r0 - y; return [Math.hypot(x, q) - r0, Math.atan2(x, q)]; };
   const cut = l => {
-    const w = (W0 + A * l) / n, f = w * Q, r = w - f, sp = w * lerp(circ / W0, .8, smooth(0, .2, l)), g = d => Math.sqrt(f * f - d * d) + Math.sqrt(r * r - d * d);
-    let a = 0, b = r; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; g(c) > sp ? a = c : b = c; }
-    return { sp: g(a), d: a, f: Math.sqrt(f * f - a * a), fold: PI - Math.asin(a / f) - Math.asin(Math.min(1, a / r)) };
+    const w = (W0 + A * l) / n, sp = w * lerp(circ / W0, open, smooth(0, .2, l)), wide = d => part.map((p, j) => slant[j] ? Math.sqrt(p * p * w * w - d * d) : p * w), g = d => wide(d).reduce((s, x) => s + x);
+    let a = 0, b = w * Math.min(...part.filter((_, j) => slant[j])); for (let i = 0; i < 24; i++) { const c = (a + b) / 2; g(c) > sp ? a = c : b = c; }
+    const tilt = j => slant[j] ? Math.asin(Math.min(1, a / part[j] / w)) : 0; // every fold of a pleat has the same angle
+    return { sp: g(a), d: a, wide: wide(a), fold: PI - tilt(0) - tilt(1) };
   };
-  const c = Math.max(1, Math.round(W1 / n / 3 / D.h)), cols = c * 3 * n / 2, rows = Math.max(3, Math.round(L / D.h));
+  const c = Math.max(1, Math.round(W1 / n / unit / D.h)), cols = c * unit * n / 2, rows = Math.max(3, Math.round(L / D.h));
   for (let k = 0; k < 2; k++) {
-    const pos = a => (a / half + 1 + 2 * k) * n / 4 + .5 * 0;
+    const pos = a => (a / half + 1 + 2 * k) * n / 4;
     const place = (x, y, g) => {
-      const [l, a] = pol(x, y), s = pos(a), i = Math.floor(s + 1e-6), t = Math.max(0, s - i), { sp, d, f } = cut(Math.max(l, 0));
-      const u = t < Q ? t / Q * f : lerp(f, sp, (t - Q) / (1 - Q)), h = t < Q ? t / Q * d : d * (1 - t) / (1 - Q);
+      const [l, a] = pol(x, y), s = pos(a), i = Math.floor(s + 1e-6), t = Math.max(0, s - i), { sp, d, wide } = cut(Math.max(l, 0));
+      const j = face(t), e = (t - at[j]) / part[j], h = d * lerp(out[j], out[(j + 1) % m], e); let u = e * wide[j]; for (let q = 0; q < j; q++) u += wide[q];
       let R = 0, Y = y0 - l; const B = F.loop(Math.max(Y, F.m.hips.y - .02)), R0 = B.len / (2 * PI);
       R = Math.max(o.gap + g, sp * n / (2 * PI) - R0 + g);
       const [X, Z] = B.at((i + u / sp) / n - .25, R + h); return [X, Y + l * .02, Z];
@@ -367,11 +381,11 @@ function pleated(D, F, o, y0, circ) {
     const row = (r, dir) => Array.from({ length: cols + 1 }, (_, i) => P(r, lerp(-half, half, dir > 0 ? i / cols : 1 - i / cols)));
     D.panel(['SkirtFront', 'SkirtBack'][k], [['hem', row(r0 + L, 1)], ['b', [P(r0 + L, half), P(r0, half)]], ['waist', row(r0, -1)], ['a', [P(r0, -half), P(r0 + L, -half)]]], place, (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, {
       label: k ? 'Skirt back' : 'Skirt front',
-      tex: (x, y) => { const [l, a] = pol(x, y); return [pos(a) * PLEAT, -l]; },
+      tex: (x, y) => { const [l, a] = pol(x, y); return [pos(a) * PLEAT * repeat, -l]; },
       grid() { const q = []; for (let j = 1; j < rows; j++) for (let i = 1; i < cols; i++) q.push(P(r0 + L * (1 - j / rows), lerp(-half, half, i / cols))); return q; },
       stiff: 14, pleat: {
-        line(x, y) { const s = pos(pol(x, y)[1]) + 1e-3, i = Math.floor(s), t = s - i; return t < 3e-3 ? i * 2 : Math.abs(t - Q - 1e-3) < 2e-3 ? i * 2 + 1 : -1; },
-        facet(x, y) { const s = pos(pol(x, y)[1]), i = Math.floor(s); return i * 2 + (s - i > Q ? 1 : 0); },
+        line(x, y) { const s = pos(pol(x, y)[1]) + 1e-3, i = Math.floor(s), j = at.findIndex(q => Math.abs(s - i - q - 1e-3) < 2e-3); return j < 0 ? -1 : i * m + j; },
+        facet(x, y) { const s = pos(pol(x, y)[1]), i = Math.floor(s); return i * m + face(s - i); },
         fold: (x, y) => cut(Math.max(pol(x, y)[0], 0)).fold,
       },
     });
@@ -380,7 +394,7 @@ function pleated(D, F, o, y0, circ) {
   D.sew('SkirtFront.b', '-SkirtBack.a', 'join'); D.sew('SkirtBack.b', '-SkirtFront.a', 'join');
   return ['SkirtFront', 'SkirtBack'];
 }
-/** Prints repeat once per pleat of this width, so checks line up with the folds. */
+/** Prints repeat once per knife pleat of this width, so checks line up with the folds. */
 export const PLEAT = .09;
 
 /** Waistband: a smooth stiff strip over the top edge, closed with a button. */
@@ -533,7 +547,10 @@ export const GARMENTS = {
   hakama: { name: 'Hakama', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 70, 110, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 90, 190, 5)], def: { length: 97, ease: 30, hem: 140, riseAt: 1, band: 7 } },
   circle: { name: 'Circle skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 25, 100, 1), R('turn', 'Fullness', .1, 1.75, .05, 'circle')], def: { length: 55, turn: 1, band: 3 } },
   pencil: { name: 'Pencil skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 35, 95, 1), R('ease', 'Ease', 1, 16, 1), R('flare', 'Flare', -6, 60, 1)], def: { length: 60, ease: 4, flare: 0, band: 3 } },
-  pleats: { name: 'Pleated skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 12, 36, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 44, pleats: 20, fullness: 3.2, band: 4.5 } },
+  pleats: { name: 'Pleated skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 12, 36, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 44, fold: 'knife', pleats: 20, fullness: 3.2, band: 4.5 } },
+  boxpleats: { name: 'Box pleat skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 8, 20, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 46, fold: 'box', pleats: 12, fullness: 3, band: 4.5 } },
+  invpleats: { name: 'Inverted pleat skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 6, 16, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 50, fold: 'inverted', pleats: 10, fullness: 3, band: 4.5 } },
+  accordion: { name: 'Accordion skirt', slot: 'bottom', layer: 1, fabric: 'silk', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 24, 60, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 64, fold: 'accordion', pleats: 44, fullness: 3.2, band: 3.5 } },
   gathered: { name: 'Gathered skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 28, 100, 1), R('gather', 'Gathers', 1.2, 3, .1, 'x'), R('turn', 'Flare', .05, .6, .05, 'circle')], def: { length: 64, turn: .1, slope: .3, gather: 2.1, band: 3.5 } },
   tiers: { name: 'Tiered skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 40, 102, 1), R('tiers', 'Tiers', 2, 5, 1, ''), R('gather', 'Gathers', 1.1, 1.9, .05, 'x')], def: { length: 92, tiers: 3, gather: 1.4, band: 3 } },
   points: { name: 'Handkerchief skirt', slot: 'bottom', layer: 1, fabric: 'silk', params: [R('length', 'Length', 30, 75, 1), R('turn', 'Fullness', .5, 1.5, .05, 'circle'), R('points', 'Points', 20, 100, 5, '%')], def: { length: 50, turn: 1, points: 80, band: 3 } },
@@ -608,7 +625,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
         D.panel(n, [['hem', [[-half(y0), y0], [half(y0), y0]]], ['b', sd], ['waist', [[half(yw), yw], [-half(yw), yw]]], ['a', mir]], (x, y, g) => F.wrap(y, f > 0 ? x / half(y) * .25 : .5 - x / half(y) * .25, half(y) * 4, gap + g), (x, y) => [x / half(y), (y - y0) / (yw - y0)], { label: f > 0 ? 'Skirt front' : 'Skirt back' });
       D.sew('SkirtFront.b', 'SkirtBack.b'); D.sew('SkirtFront.a', 'SkirtBack.a');
       hold = ['SkirtFront.waist', 'SkirtBack.waist'];
-    } else if (type === 'pleats') hold = pleated(D, F, o, m.waist.y, m.waist.c + .012).map(n => n + '.waist');
+    } else if (o.fold) hold = pleated(D, F, o, m.waist.y, m.waist.c + .012).map(n => n + '.waist');
     else hold = trousers(D, F, o);
     band(D, F, o, waistline(type, params, F) - cm(o.band || 0));
   } else {
