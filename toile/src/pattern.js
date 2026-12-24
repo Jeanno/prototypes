@@ -173,13 +173,13 @@ export class Draft {
   }
 }
 
-/** Carries positions x (3 per particle) and velocities from one drape of a garment to a re-cut one. */
-export function transfer(from, x, v, to) {
+/** Carries positions x (3 per particle) and velocities from one drape of a garment to a re-cut one, or, with same, to another mesh of the very same pattern. */
+export function transfer(from, x, v, to, same) {
   const X = new Float32Array(to.n * 3), V = new Float32Array(to.n * 3), cnt = new Float32Array(to.n);
   const byName = Object.fromEntries(from.panels.map((p, i) => [p.name, i]));
   const G = 24, bins = from.panels.map(() => null), tb = from.panels.map(() => []);
   for (let t = 0; t < from.rtri.length; t += 3) tb[from.panelOf[from.rtri[t]]].push(t);
-  const S = from.st;
+  const S = same ? from.uv : from.st, Z = same ? to.uv : to.st;
   const prep = p => {
     let a = [1e9, 1e9], b = [-1e9, -1e9];
     const P = from.panels[p];
@@ -195,10 +195,10 @@ export function transfer(from, x, v, to) {
   for (let i = 0; i < to.part.length; i++) {
     const p = byName[to.panels[to.panelOf[i]].name];
     if (p === undefined) return null;
-    const { cell, ix } = bins[p] || prep(p), s = to.st[i * 2], t = to.st[i * 2 + 1];
+    const { cell, ix } = bins[p] || prep(p), s = Z[i * 2], t = Z[i * 2 + 1];
     let best = -1e9, bt = -1, bw = null;
     const gi = ix(s, 0), gj = ix(t, 1);
-    for (let r = 0; r < G && (bt < 0 || r < 2 && best < -.02); r++)
+    for (let r = 0; r < G && (bt < 0 || r < 2 && best < (same ? 0 : -.02)); r++)
       for (let a = Math.max(0, gi - r); a <= Math.min(G - 1, gi + r); a++) for (let b = Math.max(0, gj - r); b <= Math.min(G - 1, gj + r); b++) {
         if (Math.max(Math.abs(a - gi), Math.abs(b - gj)) !== r) continue;
         for (const tr of cell[b * G + a]) {
@@ -206,7 +206,9 @@ export function transfer(from, x, v, to) {
           const x1 = S[B] - S[A], y1 = S[B + 1] - S[A + 1], x2 = S[C] - S[A], y2 = S[C + 1] - S[A + 1], d = x1 * y2 - x2 * y1;
           if (Math.abs(d) < 1e-12) continue;
           const px = s - S[A], py = t - S[A + 1], u = (px * y2 - x2 * py) / d, w = (x1 * py - px * y1) / d, m = Math.min(u, w, 1 - u - w);
-          if (m > best) { best = m; bt = tr; bw = [1 - u - w, u, w]; }
+          if (same && m < 0) { // just off the edge: the nearest point of the cloth, never a guess beyond it
+            for (const [p, q, k] of [[A, B, 0], [B, C, 1], [C, A, 2]]) { const ex = S[q] - S[p], ey = S[q + 1] - S[p + 1], f = clamp(((s - S[p]) * ex + (t - S[p + 1]) * ey) / (ex * ex + ey * ey || 1), 0, 1), D = -Math.hypot(s - S[p] - ex * f, t - S[p + 1] - ey * f); if (D > best) { best = D; bt = tr; bw = [0, 0, 0]; bw[k] = 1 - f; bw[(k + 1) % 3] = f; } }
+          } else if (m > best) { best = m; bt = tr; bw = [1 - u - w, u, w]; }
         }
       }
     if (bt < 0) return null;

@@ -198,16 +198,18 @@ export class Cloth {
 
   /** Whatever a belt or sash runs over is pressed flat against the body, however full it was cut. */
   cinch(b1) {
-    const { cin, near, body } = this, N = body.meta.bodyVerts; this.lid = new Float32Array(N); this.girt = new Uint8Array(this.n); this.core = new Float32Array(N).fill(-.1); const belt = this.garments.find(g => g.mesh.holdKind === 'belt');
+    const { cin, near, body } = this, N = body.meta.bodyVerts; this.lid = new Float32Array(N); this.girt = new Uint8Array(this.n); this.core = new Float32Array(N).fill(-.1); this.brim = this.core.slice(); this.sunk = new Float32Array(this.n); const belt = this.garments.find(g => g.mesh.holdKind === 'belt');
     if (belt) for (const g of this.garments) if (g.layer < belt.layer) for (let i = 0; i < g.mesh.n; i++) if (!(this.home[g.at + i] & 6)) this.girt[g.at + i] = 1;
     const tuck = this.garments.find(g => g.mesh.tucked);
     for (const g of this.garments) {
       const wb = tuck && g !== tuck && g.mesh.panels.findIndex(p => p.name === 'Band'); if (g.mesh.holdKind !== 'belt' && !(wb >= 0)) continue; let lo = 9, hi = -9, off = 0, c = 0; const over = new Set(g.mesh.hold.filter(i => g.mesh.holdKind === 'belt' || g.mesh.part.some((p, k) => p === i && g.mesh.panelOf[k] === wb)));
       for (const i of over) { lo = Math.min(lo, g.mesh.x[i * 3 + 1]); hi = Math.max(hi, g.mesh.x[i * 3 + 1]); }
-      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c; if (g.mesh.holdKind === 'belt') for (let v = 0; v < N; v++) if (this.limb[v] === 1) this.core[v] = Math.max(-.1, Math.min(b1[v * 3 + 1] - lo, hi - b1[v * 3 + 1])); const y0 = lo, y1 = hi, e = g.mesh.holdKind === 'belt' ? clamp((.064 - hi + lo) / 2, 0, .016) : 0; lo -= e; hi += e || .009; // a narrow belt still has to catch two rows of cloth
+      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c;
+      for (let v = 0; v < N; v++) if (this.limb[v] === 1) { const y = b1[v * 3 + 1], d = g.mesh.holdKind === 'belt' ? this.core[v] = Math.max(-.1, Math.min(y - lo, hi - y)) : hi - y; this.brim[v] = Math.max(this.brim[v], d); } // how far inside the edge of a belt, or below the top of a waistband
+      const y0 = lo, y1 = hi, e = g.mesh.holdKind === 'belt' ? clamp((.064 - hi + lo) / 2, 0, .016) : 0; lo -= e; hi += e || .009; // a narrow belt still has to catch two rows of cloth
       for (let v = 0; v < N; v++) if (this.limb[v] === 1 && b1[v * 3 + 1] > lo - .012 && b1[v * 3 + 1] < hi + .012) this.lid[v] = off - g.fabric.thick / 2 - .0012;
       for (const o of this.garments) if (wb >= 0 ? o === tuck : o.layer < g.layer) for (let i = 0; i < o.mesh.n; i++) {
-        const y = o.mesh.x[i * 3 + 1], p = o.at + i; if (y < lo + .004 || y > hi - .002 || this.home[p] & 6) continue; cin[p] = !e || y > y0 && y < y1 ? 2 : 1;
+        const y = o.mesh.x[i * 3 + 1], p = o.at + i; if (y < lo + .004 || y > hi - .002 || this.home[p] & 6) continue; cin[p] = !e || y > y0 && y < y1 ? 2 : 1; this.sunk[p] = y > y0 && y < y1 || !e && y < y1 ? 1 : 0;
         let d = 9; for (let v = 0; v < N; v++) { if (!this.lid[v]) continue; const q = (b1[v * 3] - o.mesh.x[i * 3]) ** 2 + (b1[v * 3 + 1] - y) ** 2 + (b1[v * 3 + 2] - o.mesh.x[i * 3 + 2]) ** 2; if (q < d) { d = q; near[p] = v; } }
       }
     }
@@ -258,7 +260,7 @@ export class Cloth {
   collide() {
     const { n, x, near, hasC, cp, b0, b1, bn, body, bodyGrid: G } = this;
     if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
-    const { off, home, limb, cin, girt, core, lid, clip, snug, lift } = this;
+    const { off, home, limb, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
     const c = G.c, { start, items } = G, size = G.size;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
@@ -286,7 +288,7 @@ export class Cloth {
       const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
       cp[o] = r.x; cp[o + 1] = r.y; cp[o + 2] = r.z; cp[o + 3] = nx * l; cp[o + 4] = ny * l; cp[o + 5] = nz * l;
       cp[o + 6] = b1[a * 3] * u + b1[b * 3] * v + b1[cc * 3] * w - r.x; cp[o + 7] = b1[a * 3 + 1] * u + b1[b * 3 + 1] * v + b1[cc * 3 + 1] * w - r.y; cp[o + 8] = b1[a * 3 + 2] * u + b1[b * 3 + 2] * v + b1[cc * 3 + 2] * w - r.z;
-      hasC[i] = 1; this.cpad[i] = this.pad[a] + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - r.x) * nx * l + (Y - r.y) * ny * l + (Z - r.z) * nz * l < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
+      hasC[i] = 1; this.cpad[i] = this.pad[a] + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - r.x) * nx * l + (Y - r.y) * ny * l + (Z - r.z) * nz * l < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; sunk[i] = held ? smooth(-.002, .005, brim[a] * u + brim[b] * v + brim[cc] * w) : 0; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
     }
   }
 
@@ -507,7 +509,7 @@ export class Cloth {
     if (!this.n) return;
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
-    const h = dt / sub, ih2 = 1 / (h * h), ib2 = ih2 / 2, ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1.0, squash = 20;
+    const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1.0, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = (this.reach || .0055) / h; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
@@ -524,10 +526,10 @@ export class Cloth {
         const q = H[k], o = q.p * 3, A = q.a * 3, B = q.b * 3, C = q.c * 3; p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
         for (let j = 0; j < 3; j++) { const s0 = b0[A + j] * q.u + b0[B + j] * q.v + b0[C + j] * q.w, s1 = b1[A + j] * q.u + b1[B + j] * q.v + b1[C + j] * q.w; x[o + j] = s0 + (s1 - s0) * f1 + (bn[A + j] * q.u + bn[B + j] * q.v + bn[C + j] * q.w) * q.off; }
       }
-      // bending first, stretch last so lengths win; bending is soft enough to solve every other substep
-      if (s & 1) for (let k = 0; k < nb; k++) {
+      // bending first, stretch last so lengths win
+      for (let k = 0; k < nb; k++) {
         const q = k * 4, a = bI[q] * 3, b = bI[q + 1] * 3, c = bI[q + 2] * 3, d = bI[q + 3] * 3, k0 = bK[q], k1 = bK[q + 1], k2 = bK[q + 2], k3 = bK[q + 3];
-        const w0 = w[bI[q]] * k0, w1 = w[bI[q + 1]] * k1, w2 = w[bI[q + 2]] * k2, w3 = w[bI[q + 3]] * k3, t = 1 / (w0 * k0 + w1 * k1 + w2 * k2 + w3 * k3 + bC[k] * ib2 + 1e-9);
+        const w0 = w[bI[q]] * k0, w1 = w[bI[q + 1]] * k1, w2 = w[bI[q + 2]] * k2, w3 = w[bI[q + 3]] * k3, t = 1 / (w0 * k0 + w1 * k1 + w2 * k2 + w3 * k3 + bC[k] * ih2 + 1e-9);
         const ex = (x[a] * k0 + x[b] * k1 + x[c] * k2 + x[d] * k3) * t, ey = (x[a + 1] * k0 + x[b + 1] * k1 + x[c + 1] * k2 + x[d + 1] * k3) * t, ez = (x[a + 2] * k0 + x[b + 2] * k1 + x[c + 2] * k2 + x[d + 2] * k3) * t;
         x[a] -= ex * w0; x[a + 1] -= ey * w0; x[a + 2] -= ez * w0; x[b] -= ex * w1; x[b + 1] -= ey * w1; x[b + 2] -= ez * w1;
         x[c] -= ex * w2; x[c + 1] -= ey * w2; x[c + 2] -= ez * w2; x[d] -= ex * w3; x[d + 1] -= ey * w3; x[d + 2] -= ez * w3;
@@ -612,8 +614,8 @@ export class Cloth {
 
   /** Which way, and how far of the full depth, each particle is drawn in under a belt or waistband: always towards the skin, however it is folded. */
   tucked() {
-    const { n, cin, girt, hasC, cp, nrm } = this, s = this._sunk?.length === n * 3 ? this._sunk : this._sunk = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const f = cin[i] ? (cin[i] > 1 ? 1 : .3) : girt[i] > 1 ? (girt[i] - 1) / 7 : 0, o = i * 3, q = i * 9 + 3; if (!f) { s[o] = s[o + 1] = s[o + 2] = 0; continue; } for (let c = 0; c < 3; c++) s[o + c] = -f * (hasC[i] ? cp[q + c] : nrm[o + c]); }
+    const { n, cin, girt, sunk, hasC, cp, nrm } = this, s = this._sunk?.length === n * 3 ? this._sunk : this._sunk = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const f = cin[i] ? sunk[i] : girt[i] > 1 ? (girt[i] - 1) / 7 : 0, o = i * 3, q = i * 9 + 3; if (!f) { s[o] = s[o + 1] = s[o + 2] = 0; continue; } for (let c = 0; c < 3; c++) s[o + c] = -f * (hasC[i] ? cp[q + c] : nrm[o + c]); }
     return s;
   }
 

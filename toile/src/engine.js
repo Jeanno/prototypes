@@ -9,6 +9,7 @@ import { FABRICS } from './fabrics.js';
 import { Shoe } from './shoes.js';
 import { smooth, lerp, clamp } from './math.js';
 
+const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 6500, fine: 12500 };
 const BIND = { q: {}, offset: [0, 0, 0], curlL: .15, curlR: .15 };
 
@@ -29,7 +30,7 @@ export class Engine {
   /** First call: everything at once, already in the wanted pose. */
   configure({ shape, items, tuck, quality, pose, motion, wind, detail, shoes }) {
     this.detail = detail; this.shoeType = shoes; this.setShape(shape); if (wind) this.setWind(wind.w, wind.gust);
-    this.pose = clonePose(BIND); this.want = this.ground(clonePose(pose)); this.motion = motion ? MOTIONS[motion] : null; this.mt = 0;
+    this.pose = clonePose(BIND); this.want = this.ground(this.hands(clonePose(pose))); this.motion = motion ? MOTIONS[motion] : null; this.mt = 0;
     this.dress(items, tuck, quality);
   }
 
@@ -81,7 +82,7 @@ export class Engine {
     const C = this.cloth, old = this.list, x = C.x, v = C.v, h = this.h;
     if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
     else { this.list = this.live.list; this.surfaces = this.live.surfaces; this.h = this.live.h; }
-    old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
+    old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh, true); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
     this.refined = this.refining = false; this.reload(); this.refining = fine; this.fineT = 0;
   }
 
@@ -112,9 +113,29 @@ export class Engine {
       for (let i = 0; i < b.meta.bodyVerts; i++) { const y = tmp[i * 3 + 1], w = F[i] ? side(i) : 'body'; if (y < low[w]) low[w] = y; }
       if (this.shoes) for (const [j, s] of this.shoes.entries()) low['LR'[j]] = s.lowest(M);
       const floor = P.plant.length > 1 ? Math.max(low.L, low.R) : Math.min(low.body, low[P.plant === 'L' ? 'R' : 'L']); let off = 0;
-      for (const s of P.plant) { const d = floor - low[s]; off = Math.max(off, Math.abs(d)); if (Math.abs(d) > 4e-4) this.rig.lift(P, s, d); }
+      for (const s of P.plant) { const d = floor - low[s]; off = Math.max(off, Math.abs(d)); if (Math.abs(d) > 4e-4) this.rig.shift(P, 'leg', s, [0, d, 0]); }
       if (off < 4e-4) break;
     }
+  }
+  /** Hands rest on the body instead of sinking into it, with room for cloth in between, whatever the figure's build. */
+  hands(P) {
+    const b = this.body, N = b.meta.bodyVerts, tmp = this._tp ||= new Float32Array(b.n * 3), tn = this._tn ||= new Float32Array(b.n * 3);
+    const L = this.palms ||= (() => { const L = { L: [], R: [], trunk: [] }; for (let i = 0; i < N; i++) { const n = b.meta.bones[b.a.skinIndex[i * 4]]; if (/^(finger|wrist)/.test(n)) { if (i % 3 === 0) L[n.slice(-1)].push(i); } else if (/leg|root|spine|pelvis/.test(n)) L.trunk.push(i); } return L; })();
+    for (let r = 0; r < 24; r++) {
+      let any = 0; b.skin(this.rig.solve(P), tmp, tn);
+      for (const s of ['L', 'R']) {
+        const H = L[s], c = [0, 0, 0]; for (const i of H) for (let k = 0; k < 3; k++) c[k] += tmp[i * 3 + k] / H.length;
+        const near = L.trunk.filter(i => (tmp[i * 3] - c[0]) ** 2 + (tmp[i * 3 + 1] - c[1]) ** 2 + (tmp[i * 3 + 2] - c[2]) ** 2 < .04); if (!near.length) continue;
+        let worst = 0; const D = [0, 0, 0];
+        for (const i of H) {
+          const x = tmp[i * 3], y = tmp[i * 3 + 1], z = tmp[i * 3 + 2]; let q = .01, j = -1; for (const v of near) { const o = v * 3, d = (x - tmp[o]) ** 2 + (y - tmp[o + 1]) ** 2 + (z - tmp[o + 2]) ** 2; if (d < q) { q = d; j = o; } } if (j < 0) continue;
+          const h = CLEAR - (x - tmp[j]) * tn[j] - (y - tmp[j + 1]) * tn[j + 1] - (z - tmp[j + 2]) * tn[j + 2]; if (h <= 0) continue; worst = Math.max(worst, h); for (let k = 0; k < 3; k++) D[k] += tn[j + k] * h;
+        }
+        if (worst < .001) continue; any = 1; const l = Math.hypot(...D) || 1, m = Math.min(worst * .8, .03) / l; this.rig.shift(P, 'arm', s, D.map(d => d * m));
+      }
+      if (!any) break;
+    }
+    return P;
   }
   ground(P) { // the doll stands on its lowest point
     const b = this.body, tmp = this._tp ||= new Float32Array(b.n * 3), tn = this._tn ||= new Float32Array(b.n * 3), y0 = P.offset[1];
@@ -128,7 +149,7 @@ export class Engine {
 
   /** live: the pose is being dragged, so follow it instead of easing into it. */
   setPose(P, live) {
-    this.motion = null; P = clonePose(P); this.ground(P);
+    this.motion = null; P = clonePose(P); this.ground(this.hands(P));
     this.want = P; if (this.phase === 'dress') return; if (live) { this.target = P; this.chase = true; this.wake(); } else this.go(P);
   }
   go(P, time) {

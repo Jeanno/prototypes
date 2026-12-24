@@ -117,14 +117,15 @@ export class Rig {
     return { q, offset: p.offset?.slice() || [0, 0, 0], curlL: p.curlL ?? p.curl ?? .3, curlR: p.curlR ?? p.curl ?? .3, free: !!p.free, stool: p.stool || 0, plant: p.plant || '', flex: true };
   }
 
-  /** Moves one ankle up by d metres by bending or straightening that leg; the foot keeps its angle. */
-  lift(P, s, d) {
+  /** Moves one ankle or wrist by d, in metres, by bending or straightening that limb; the foot or hand keeps its angle. */
+  shift(P, limb, s, d) {
     const M = this.solve(P), Q = this.q, { bi, meta } = this.body, at = n => { const i = bi[n + '.' + s] * 12; return [M[i + 3], M[i + 7], M[i + 11]]; };
-    const H = at('upperleg01'), K = at('lowerleg01'), A = at('foot'), a = len(sub(K, H)), b = len(sub(A, K)), to = add(A, [0, d, 0]), u = norm(sub(to, H)), D = clamp(len(sub(to, H)), Math.abs(a - b) + .01, (a + b) * .9995);
-    const hip = Q[meta.parents[bi['upperleg01.' + s]]], out = orth(add(sub(K, H), qrot(hip, [0, 0, .002])), u), x = (a * a - b * b + D * D) / (2 * D), knee = add(H, add(mul(u, x), mul(out, Math.sqrt(Math.max(0, a * a - x * x))))), end = add(H, mul(u, D));
+    const [j0, j1, j2, k0, k1, k2, back] = limb === 'leg' ? ['upperleg01', 'lowerleg01', 'foot', 'thigh', 'shin', 'foot', .002] : ['upperarm01', 'lowerarm01', 'wrist', 'arm', 'fore', 'hand', -.002];
+    const H = at(j0), K = at(j1), A = at(j2), a = len(sub(K, H)), b = len(sub(A, K)), to = add(A, d), u = norm(sub(to, H)), D = clamp(len(sub(to, H)), Math.abs(a - b) + .01, (a + b) * .9995);
+    const hip = Q[meta.parents[bi[j0 + '.' + s]]], out = orth(add(sub(K, H), qrot(hip, [0, 0, back])), u), x = (a * a - b * b + D * D) / (2 * D), knee = add(H, add(mul(u, x), mul(out, Math.sqrt(Math.max(0, a * a - x * x))))), end = add(H, mul(u, D));
     const arc = (p, q) => { p = norm(p); q = norm(q); return qnorm([...cross(p, q), 1 + dot(p, q)]); };
-    const r1 = arc(sub(K, H), sub(knee, H)), r2 = arc(qrot(r1, sub(A, K)), sub(end, knee)), thigh = qmul(hip, P.q['thigh' + s]), shin = qmul(thigh, P.q['shin' + s]), foot = qmul(shin, P.q['foot' + s]), T = qmul(r1, thigh), S = qmul(r2, qmul(r1, shin));
-    P.q['thigh' + s] = qmul(qinv(hip), T); P.q['shin' + s] = qmul(qinv(T), S); P.q['foot' + s] = qmul(qinv(S), foot);
+    const r1 = arc(sub(K, H), sub(knee, H)), r2 = arc(qrot(r1, sub(A, K)), sub(end, knee)), up = qmul(hip, P.q[k0 + s]), low = qmul(up, P.q[k1 + s]), tip = qmul(low, P.q[k2 + s]), T = qmul(r1, up), S = qmul(r2, qmul(r1, low));
+    P.q[k0 + s] = qmul(qinv(hip), T); P.q[k1 + s] = qmul(qinv(T), S); P.q[k2 + s] = qmul(qinv(S), tip);
   }
 
   /** Toes stay flat on the floor while the heel comes up. */

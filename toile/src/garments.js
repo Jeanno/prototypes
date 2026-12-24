@@ -426,7 +426,7 @@ function trousers(D, F, o) {
       const out = seg(xo, y0, yc).concat(seg(top, yc, yw).slice(1)), inn = seg(xi, yc, y0);
       inn[0] = [-ex, yc];
       D.panel(bk + s, [['hem', M([[xi(y0), y0], [xo(y0), y0]])], ['side', M(out)], ['waist', M([[ww, yw], [0, yw]])], ['centre', M(crotch.slice().reverse())], ['in', M(inn)]], place,
-        (x, y) => [y > yc ? x * sg / top(y) : (x * sg - xi(y)) / wid(y) * 2 - 1, y > yc ? 1 + (y - yc) / (yw - yc) : (y - y0) / (yc - y0)], { label: `${bk} ${s === 'L' ? 'left' : 'right'}` });
+        (x, y) => [y > yc ? (x *= sg, x < 0 ? (x + ex) / wT * 2 - 1 : lerp(ex / wT * 2 - 1, 1, x / top(y))) : (x * sg - xi(y)) / wid(y) * 2 - 1, y > yc ? 1 + (y - yc) / (yw - yc) : (y - y0) / (yc - y0)], { label: `${bk} ${s === 'L' ? 'left' : 'right'}` });
     }
     D.sew(bk + 'L.centre', bk + 'R.centre');
   }
