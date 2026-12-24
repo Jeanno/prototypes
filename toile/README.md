@@ -20,7 +20,7 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/playback.js` | Blends simulated frames at each screen refresh, so motion is even |
 | `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes. `ITEMS` in `looks.js` lists the views: one per kind of item, and the full outfit |
 | `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
-| `tools/thumbs.html` | Renders the picker thumbnails in `data/thumbs.webp` |
+| `tools/thumbs.html`, `thumbs.mjs` | Redraws the picker thumbnails in `data/thumbs.webp`: each garment as the page first shows it, in its own colours. Run it when a garment, its colours or the list in `src/thumbs.js` changes |
 | `tools/check/` | Solver and page checks; how to run them is in [HANDOFF.md](HANDOFF.md) |
 
 The doll is built from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh and targets (CC0). Drawing uses [three.js](https://threejs.org) (MIT).

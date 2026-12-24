@@ -35,13 +35,16 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
 
+**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
 4. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
-5. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
+5. The detailed cut can settle differently from the moving one: the hanfu's front catches on the left hand, and the scarf slides round. Seen in Chrome on the live page, in the default pose. The thumbnails use the moving cut for this reason.
+6. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
 
