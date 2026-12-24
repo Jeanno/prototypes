@@ -6,7 +6,7 @@ const down = [[.24, -1, -.04], [.16, -1, .2]], stand = [[.1, -1, .02], [.04, -1,
 export const POSES = {
   rest: { name: 'Relaxed', arm: down, leg: stand, hand: [6, 0, 0], foot: [0, 8, 0], curl: .3 },
   contrapposto: { name: 'Contrapposto', pelvis: [2, -8, 7], waist: [0, 4, -9], chest: [-2, 6, -6], neck: [4, 8, 4], head: [2, 10, 5],
-    armL: [[.3, -1, -.1], [.1, -1, .28]], armR: [[.42, -1, -.12], [-.05, -1, .42]],
+    armL: [[.42, -1, -.06], [.24, -1, .26]], armR: [[.42, -1, -.12], [-.05, -1, .42]],
     legL: [[.02, -1, .02], [.02, -1, -.03]], legR: [[.26, -1, .3], [.1, -1, -.2]], footL: [0, 10, 0], footR: [6, 26, 0], curl: .35 },
   hips: { name: 'Hands on hips', pelvis: [0, 6, -5], waist: [0, 0, 5], chest: [-3, -4, 3], head: [-2, -10, 0],
     arm: [[.95, -.95, -.35], [-1.02, -.55, .62]], hand: [-32, 40, 0], curl: .2,

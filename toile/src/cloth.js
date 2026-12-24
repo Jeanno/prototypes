@@ -46,7 +46,7 @@ export class Cloth {
     F('x', n * 3); F('p', n * 3); F('v', n * 3); F('w', n); F('area', n); F('acc', n * 3);
     this.nrm = new Float32Array(n * 3); this.gid = new Uint8Array(n); this.layer = new Uint8Array(n); this.th = new Float64Array(n); this.mu = new Float64Array(n); this.rad = new Float64Array(n);
     this.tri = new Uint32Array(nt); let to = 0;
-    const eI = [], eL = [], eC = [], eQ = [], bI = [], bK = [], bC = [];
+    const eI = [], eL = [], eC = [], eQ = [], bI = [], bK = [], bC = [], bR = [];
     list.forEach((g, gi) => {
       const { mesh: m, fabric: f } = g, o = g.at, uv = m.uv, T = m.rtri, P = m.part;
       this.x.set(g.x || m.x, o * 3); if (g.v) this.v.set(g.v, o * 3);
@@ -89,8 +89,8 @@ export class Cloth {
         // orient the second triangle's edge like the first
         const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]];
         const c1 = cot(a, b, c), c2 = cot(e0, e1, d), c3 = cot(b, a, c), c4 = cot(e1, e0, d);
-        const stiff = (pn.stiff || 1) * (seam ? 1.6 : 1) * (m.dH[a] < .02 && m.dH[b] < .02 ? 1.8 : 1);
-        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff));
+        const stiff = (pn.stiff || 1) * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
+        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); const cr = m.creases; bR.push(cr && !seam && f.crease ? f.crease * ((c3 + c4) * cr[a] + (c1 + c2) * cr[b] - (c1 + c3) * cr[c] - (c2 + c4) * cr[d]) : 0); bC.push((A0 + A1) / (3 * bend * .4 * stiff));
       }
     });
     // pressed fold lines behave like thin rods, tied across each face so it stays flat; the cloth between them is free to give
@@ -103,7 +103,7 @@ export class Cloth {
       }
     }
     this.eI = Uint32Array.from(eI); this.eL = Float64Array.from(eL); this.eC = Float64Array.from(eC); this.eQ = Float64Array.from(eQ);
-    this.bI = Uint32Array.from(bI); this.bK = Float64Array.from(bK); this.bC = Float64Array.from(bC);
+    this.bI = Uint32Array.from(bI); this.bK = Float64Array.from(bK); this.bC = Float64Array.from(bC); this.bR = Float64Array.from(bR);
     // vertex -> triangles
     const c = this.vtS = new Uint32Array(n + 1); for (const v of this.tri) c[v + 1]++;
     for (let i = 0; i < n; i++) c[i + 1] += c[i];
@@ -298,7 +298,7 @@ export class Cloth {
 
   /** Self-contact pairs within a garment and ordered contacts between layers. */
   pairUp() {
-    const { n, x, gid, layer, lap, rad, nrm, gap, home, near, off, cin, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this, shut = i => near[i] >= 0 && off[near[i]] === 1; G.build(x, n, this.idle);
+    const { n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this, shut = i => near[i] >= 0 && off[near[i]] === 1; G.build(x, n, this.idle);
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle; let np = 0, nl = 0; const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     for (let i = 0; i < n; i++) {
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c), g = gid[i], r = rad[i] + .009; if (idle && idle[i]) continue;
@@ -312,8 +312,9 @@ export class Cloth {
           if (own && !over) {
             if (j <= i || cin[i] && cin[j] || !(w[i] || w[j]) || np >= maxP) continue;
             // a sleeve and the side of the bodice, or two trouser legs: the skin under each says which way is apart, even once they have crossed
-            if ((home[i] ^ home[j]) & 30 && !(home[i] & home[j] & 30) && q < 4e-4) {
-              const s = this.under(i) * 3, t = this.under(j) * 3; let a = bn[t] - bn[s], b = bn[t + 1] - bn[s + 1], c = bn[t + 2] - bn[s + 2]; const l = Math.sqrt(a * a + b * b + c * c);
+            const cut = (home[i] ^ home[j]) & 30 && !(home[i] & home[j] & 30); // and one cloth folded into the crease between belly and thigh, by the skin each side lies on
+            if (q < 4e-4 && (cut || hasC[i] && hasC[j] && limb[near[i]] !== limb[near[j]])) {
+              const s = (cut ? this.under(i) : near[i]) * 3, t = (cut ? this.under(j) : near[j]) * 3; let a = bn[t] - bn[s], b = bn[t + 1] - bn[s + 1], c = bn[t + 2] - bn[s + 2]; const l = Math.sqrt(a * a + b * b + c * c);
               if (l > 1.1) {
                 a /= l; b /= l; c /= l; const h = -(dx * a + dy * b + dz * c), m = gap.get(i * 65536 + j) ?? rad[i];
                 if (q - h * h < .8 * m * m && h < m + .006) { pairN[np * 3] = a; pairN[np * 3 + 1] = b; pairN[np * 3 + 2] = c; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = m; } if (h < m) continue;
@@ -413,7 +414,7 @@ export class Cloth {
 
   step(dt, sub) {
     if (!this.n) return;
-    const { n, x, p, v, w, eI, eL, eC, eQ, bI, bK, bC, hasC, clip, cp, cpad, th, mu, acc } = this;
+    const { n, x, p, v, w, eI, eL, eC, eQ, bI, bK, bC, bR, nrm, hasC, clip, cp, cpad, th, mu, acc } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); if (this.frames % 3 === 0) this.crossings(); this.air();
     const h = dt / sub, ih2 = 1 / (h * h), ib2 = ih2 / 2, ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1.0, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = (this.reach || .0055) / h; // slower than the contact search can see in one frame
@@ -436,7 +437,7 @@ export class Cloth {
       if (s & 1) for (let k = 0; k < nb; k++) {
         const q = k * 4, a = bI[q] * 3, b = bI[q + 1] * 3, c = bI[q + 2] * 3, d = bI[q + 3] * 3, k0 = bK[q], k1 = bK[q + 1], k2 = bK[q + 2], k3 = bK[q + 3];
         const w0 = w[bI[q]] * k0, w1 = w[bI[q + 1]] * k1, w2 = w[bI[q + 2]] * k2, w3 = w[bI[q + 3]] * k3, t = 1 / (w0 * k0 + w1 * k1 + w2 * k2 + w3 * k3 + bC[k] * ib2 + 1e-9);
-        const ex = (x[a] * k0 + x[b] * k1 + x[c] * k2 + x[d] * k3) * t, ey = (x[a + 1] * k0 + x[b + 1] * k1 + x[c + 1] * k2 + x[d + 1] * k3) * t, ez = (x[a + 2] * k0 + x[b + 2] * k1 + x[c + 2] * k2 + x[d + 2] * k3) * t;
+        const r = bR[k] * .5, ex = (x[a] * k0 + x[b] * k1 + x[c] * k2 + x[d] * k3 - r * (nrm[a] + nrm[b])) * t, ey = (x[a + 1] * k0 + x[b + 1] * k1 + x[c + 1] * k2 + x[d + 1] * k3 - r * (nrm[a + 1] + nrm[b + 1])) * t, ez = (x[a + 2] * k0 + x[b + 2] * k1 + x[c + 2] * k2 + x[d + 2] * k3 - r * (nrm[a + 2] + nrm[b + 2])) * t;
         x[a] -= ex * w0; x[a + 1] -= ey * w0; x[a + 2] -= ez * w0; x[b] -= ex * w1; x[b + 1] -= ey * w1; x[b + 2] -= ez * w1;
         x[c] -= ex * w2; x[c + 1] -= ey * w2; x[c + 2] -= ez * w2; x[d] -= ex * w3; x[d + 1] -= ey * w3; x[d + 2] -= ez * w3;
       }

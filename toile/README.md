@@ -7,6 +7,8 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | File | What |
 |---|---|
 | `src/garments.js`, `pattern.js` | Garments as flat sewing patterns, sewn into meshes round the body |
+| `src/draped.js` | Cloth worn flat: poncho, tabard, chiton, kaftan, scarf, apron |
+| `src/creases.js` | Worn-in creases, as a height field the cloth wants to bend to |
 | `src/cloth.js`, `engine.js` | Cloth solver (XPBD) and the wardrobe behind it; runs in `worker.js` |
 | `src/fabrics.js` | Fabric presets in SI units |
 | `src/shoes.js` | Running and walking shoes that bend and crease under the ball of the foot |

@@ -176,13 +176,15 @@ export class Engine {
       if (this.k >= 1) { this.pose = clonePose(this.target); this.target = null; }
       this.since = 0;
     } else if (this.motion) {
-      this.mt += DT * (this.pace || 1); this.place(this.pose = this.step(this.mt)); this.since = 0;
+      // limbs in full swing cross more than a cloth's thickness in a frame, so contacts are looked up more often
+      const parts = 1;
+      for (let i = 1; i <= parts; i++) { this.mt += DT * (this.pace || 1) / parts; this.place(this.pose = this.step(this.mt)); if (i < parts) C.step(DT / parts, Math.ceil(10 / parts) + 1); } this.since = 0;
     }
     this.since++;
     if (this.refining) { C.damping = 7; C.step(DT, 26); if (++this.fineT > 70) this.refined = true; return true; }
     const calm = !this.motion && !Math.hypot(...C.wind) && this.phase === 'live' && !this.target;
     if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
-    C.step(DT, this.quality === 'fine' ? 12 : 10);
+    const bit = this.motion && !this.target && this.phase === 'live' ? 1 : 1; bit > 1 ? C.step(DT / bit, Math.ceil(10 / bit) + 1) : C.step(DT, this.quality === 'fine' ? 12 : 10);
     if (this.quiet > 25 && this.detail && !this.refined && this.list.length && calm) { this.remesh(true); return true; }
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
     return true;

@@ -6,10 +6,10 @@ import { POSES, MOTIONS } from './poses.js';
 import { PRINTS } from './view.js';
 import { GRIPS } from './posing.js';
 import { LENSES, VIEWS } from './stage.js';
+import { THUMBS } from './thumbs.js';
 import { SLOTS, KINDS, inSlot, OUTFITS, DYES, dyed, lookOf, shoeKey } from './looks.js';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
-const THUMBS = [...Object.keys(GARMENTS), ...Object.keys(SHOES).map(shoeKey), ...Object.keys(POSES).map(k => 'pose:' + k), ...Object.keys(MOTIONS).map(k => 'move:' + k)];
 const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : GARMENTS[k].name;
@@ -17,7 +17,7 @@ const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section
 
 function tile(key, label, on, pick, id) {
   const i = THUMBS.indexOf(key), rows = Math.ceil(THUMBS.length / 8);
-  return h('button.tile', { type: 'button', id, 'aria-pressed': String(on), onclick: pick }, h('i', { style: `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }), h('span', {}, label));
+  return h('button.tile', { type: 'button', id, 'aria-pressed': String(on), onclick: pick }, i < 0 ? h('i.plain', {}, icon('clothes')) : h('i', { style: `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }), h('span', {}, label));
 }
 
 /** Each function returns the contents of one tab. app: state plus the ways to change it. */
