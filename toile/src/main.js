@@ -1,20 +1,21 @@
 import { Body } from './body.js';
-import { Rig, clonePose } from './pose.js';
+import { Rig, ANCHOR, clonePose } from './pose.js';
 import { POSES, MOTIONS } from './poses.js';
 import { GARMENTS } from './garments.js';
 import { FABRICS } from './fabrics.js';
 import { SHOES } from './shoes.js';
+import { HATS } from './hats.js';
 import { View, PRINTS } from './view.js';
 import { Stage, LENSES, VIEWS } from './stage.js';
 import { Posing, GRIPS } from './posing.js';
 import { panels, pieces, TABS, WEAVES } from './panels.js';
-import { fresh, lookOf, shoeKey, shuffle } from './looks.js';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, inView, wearing } from './looks.js';
 import { h, icon, chips } from './ui.js';
 import { clamp } from './math.js';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
 const START = {
-  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
+  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, hat: null, shoes: 'walk' }, view: 'dress', solo: Object.fromEntries(ITEMS.filter(v => v.slot).map(v => [v.key, v.first])), tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
@@ -32,8 +33,8 @@ function sift(to, from, rules) {
   for (const n in from) { if (!has(rules, n)) continue; const r = rules[n], x = from[n]; if (r instanceof RegExp ? r.test(x) : Number.isFinite(r[0]) ? Number.isFinite(x) : r.includes(x)) to[n] = Number.isFinite(r[0]) ? clamp(r[2] ? Math.round(x) : x, r[0], r[1]) : x; } return to;
 }
 function remake(k, m) {
-  const o = fresh(k); sift(o.skin, m?.skin, RULES.skin); if (!has(GARMENTS, k)) return o; if (has(FABRICS, m?.fabric)) o.fabric = m.fabric;
-  sift(o.params, m?.params, Object.fromEntries(GARMENTS[k].params.map(p => [p.key, [p.min, p.max]]))); sift(o.mat, m?.mat, RULES.mat); sift(o.look, m?.look, RULES.look); return o;
+  const o = fresh(k); sift(o.skin, m?.skin, RULES.skin); const G = k.startsWith('hat-') ? HATS[k.slice(4)] : GARMENTS[k]; if (!G) return o; if (has(FABRICS, m?.fabric)) o.fabric = m.fabric;
+  sift(o.params, m?.params, Object.fromEntries(G.params.map(p => [p.key, [p.min, p.max]]))); sift(o.mat, m?.mat, RULES.mat); sift(o.look, m?.look, RULES.look); return o;
 }
 const standing = p => typeof p === 'string' ? has(POSES, p) : !!p?.q && nums(p.offset, 3) && nums([p.curlL, p.curlR], 2) && Object.values(p.q).every(q => nums(q, 4));
 /** Fills gaps in a stored state, and drops anything this version does not know. */
@@ -42,8 +43,9 @@ function mend(s) {
   if (s?.wear?.top === 'shirt' && s.wear.bottom === 'pleats' && !s.wear.over && !s.wear.waist && !s.wear.neck && ['shirt', 'pleats'].every(k => !s.make?.[k] || same({ ...fresh(k), ...s.make[k] }, fresh(k)))) s.wear = START.wear;
   if (s?.light?.az === -.7 && s.light.el === .85 && s.light.key === 1 && s.light.fill === .5) s.light = START.light;
   const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) sift(o[k], s?.[k], RULES[k]);
-  if (typeof s?.wear === 'object' && s.wear) for (const k in o.wear) { const w = s.wear[k]; o.wear[k] = (k === 'shoes' ? has(SHOES, w) : has(GARMENTS, w) && GARMENTS[w].slot === k) ? w : null; }
-  for (const k in s?.make) if (has(GARMENTS, k) || (k.startsWith('shoe-') && has(SHOES, k.slice(5)))) o.make[k] = remake(k, s.make[k]);
+  if (typeof s?.wear === 'object' && s.wear) for (const k in o.wear) { const w = s.wear[k]; o.wear[k] = (k === 'shoes' ? has(SHOES, w) : k === 'hat' ? has(HATS, w) : has(GARMENTS, w) && GARMENTS[w].slot === k) ? w : null; }
+  if (ITEMS.some(v => v.key === s?.view)) o.view = s.view; for (const v of ITEMS) if (v.slot && inView(v).includes(s?.solo?.[v.key])) o.solo[v.key] = s.solo[v.key];
+  for (const k in s?.make) if (has(GARMENTS, k) || (k.startsWith('hat-') && has(HATS, k.slice(4))) || (k.startsWith('shoe-') && has(SHOES, k.slice(5)))) o.make[k] = remake(k, s.make[k]);
   if (standing(s?.pose)) o.pose = s.pose; if (has(MOTIONS, s?.motion)) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (has(PAPER, s?.ground)) o.ground = s.ground;
   for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; return sift(o, s, { pace: [.2, 1.6] });
 }
@@ -54,18 +56,22 @@ let body, rig, view, stage, posing, post, sent = null, tab = 'clothes', last = n
 const app = {
   S: null, sel: null, joint: null, kind: null,
   make: k => app.S.make[k] ||= fresh(k),
-  worn: () => ['top', 'bottom', 'over', 'waist', 'neck'].map(s => app.S.wear[s]).filter(Boolean).concat(app.S.wear.shoes ? [shoeKey(app.S.wear.shoes)] : []),
+  worn: () => { const W = wearing(app.S); return ['top', 'bottom', 'over', 'waist', 'neck', 'hat', 'shoes'].filter(s => W[s]).map(s => keyIn(s, W[s])); },
   /** A slider is moving: show it, but leave the panel and the undo list alone. */
   edit(f) { f(); sync(); },
   commit() { const now = JSON.stringify(app.S); if (now !== past.at(-1)) { past.push(now); if (past.length > 120) past.shift(); future = []; } keep(); app.draw(); },
   change(f) { f(); sync(); app.commit(); },
   draw() { drawPanel(); }, tab(t) { tab = t; keep(); app.draw(); $('body').scrollTop = 0; },
   wear(slot, k) {
+    const v = itemOf(app.S); if (v.slot) { app.S.solo[v.key] = k; app.sel = keyIn(slot, k); app.change(() => {}); return; }
     const W = app.S.wear; W[slot] = k; if (slot === 'top' && GARMENTS[k]?.dress) W.bottom = null; if (slot === 'bottom' && k && GARMENTS[W.top]?.dress) W.top = 'tee';
-    app.sel = k ? (slot === 'shoes' ? shoeKey(k) : k) : app.sel; app.change(() => {});
+    app.sel = k ? keyIn(slot, k) : app.sel; app.change(() => {});
   },
+  /** Opens the view of one kind of item, or of the whole outfit. Not a step to undo: it changes what is looked at, not what was made. */
+  open(k) { if (k === app.S.view) return; app.S.view = k; const l = app.worn(); app.sel = l[0] || null; app.joint = null; sync(); past[past.length - 1] = JSON.stringify(app.S); aim(); keep(); app.draw(); $('body').scrollTop = 0; },
+  toOutfit() { const v = itemOf(app.S), k = app.S.solo[v.key]; app.S.view = 'outfit'; app.wear(v.slot, k); aim(); },
   outfit(o) {
-    const S = app.S; S.wear = { top: null, bottom: null, over: null, waist: null, neck: null, shoes: null, ...o.wear }; S.tuck = !!o.tuck; const list = app.worn(); for (const k of list) { const e = o.make?.[k], f = fresh(k); S.make[k] = { ...f, ...e, skin: { ...f.skin, ...e?.skin } }; }
+    const S = app.S; S.wear = { top: null, bottom: null, over: null, waist: null, neck: null, hat: null, shoes: null, ...o.wear }; S.tuck = !!o.tuck; const list = app.worn(); for (const k of list) { const e = o.make?.[k], f = fresh(k); S.make[k] = { ...f, ...e, skin: { ...f.skin, ...e?.skin } }; }
     app.sel = list[0]; app.change(() => {});
   },
   shuffle: () => app.outfit(shuffle()),
@@ -92,36 +98,45 @@ const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clon
 const queue = {}; function send(kind, f) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + 90 - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
 const drop = kind => clearTimeout(queue[kind]?.id);
 
-const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => s.wear[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
+const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => wearing(s)[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
 const gale = w => { const a = w.from * Math.PI / 180; return { w: [Math.sin(a) * w.w, 0, -Math.cos(a) * w.w], gust: w.gust }; };
 function thaw() { if (frozen) { frozen = false; post({ t: 'freeze', on: false }); bar(); } }
 
 /** Compares the state with what was last sent, and sends the difference. */
 function sync() {
-  const s = app.S, o = sent, list = items(s), now = { ...copy(s), list: copy(list), skins: copy(app.worn().map(k => [k, app.make(k).skin, app.make(k).look, app.make(k).fabric])) };
+  const s = app.S, o = sent, W = wearing(s), list = items(s), now = { ...copy(s), wear: { ...W }, list: copy(list), skins: copy(app.worn().map(k => [k, app.make(k).skin, app.make(k).look, app.make(k).fabric])) };
   if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
-  if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: s.wear.shoes }); view.shoes(s.wear.shoes, s.wear.shoes && app.make(shoeKey(s.wear.shoes)).skin); }
+  if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: W.shoes }); shoe(); }
   else {
     if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) })); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
     if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
-    if (s.wear.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: s.wear.shoes }); shoe(); }
+    if (W.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: W.shoes }); shoe(); } else if (W.hat !== o.wear.hat || !same(hatOf(W), o.hat)) hat();
     if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });
     if (!same(s.wind, o.wind)) { thaw(); post({ t: 'wind', ...gale(s.wind) }); }
-    if (!same(now.skins, o.skins)) { paint(); const k = s.wear.shoes && shoeKey(s.wear.shoes); if (k && s.wear.shoes === o.wear.shoes) view.dye(app.make(k).skin); }
+    if (!same(now.skins, o.skins)) { paint(); const k = W.shoes && shoeKey(W.shoes); if (k && W.shoes === o.wear.shoes) view.dye(app.make(k).skin); }
   }
   if (!same(s.style, o?.style)) view.look('style', s.style); if (!same(s.light, o?.light)) view.look('light', s.light);
   if (s.lens !== o?.lens) { stage.cam.lens = s.lens; stage.apply(); } if (s.ground !== o?.ground) ground(); if (s.guides !== o?.guides) stage.moved = true;
-  sent = now;
+  now.hat = copy(hatOf(W)); sent = now;
 }
 function reshape(shape) { body.shape(shape); rig ? rig.refresh() : rig = new Rig(body); posing ||= new Posing(rig); unit = 0; stage.moved = true; }
-function shoe() { const t = app.S.wear.shoes; view.shoes(t, t && app.make(shoeKey(t)).skin); }
-function paint() { view.G.forEach((g, i) => { const m = app.make(g.type); view.dressUp(i, { ...m.skin, look: lookOf(m) }); }); }
+const hatOf = W => W.hat ? app.make(hatKey(W.hat)).params : null;
+/** Shoes and hats are built on the doll as it is now, so both are made again when it changes shape. */
+function shoe() { const t = wearing(app.S).shoes; view.shoes(t, t && app.make(shoeKey(t)).skin); hat(); }
+function hat() { const W = wearing(app.S); view.hat(W.hat, hatOf(W)); paint(); }
+/** Turns the camera to what the open view shows; again: only keeps up with a doll that has changed its pose. */
+function aim(again) {
+  const v = itemOf(app.S), H = body.height, J = last?.joints, at = k => J?.[k] || body.joint(ANCHOR[k]); if (!v.slot) { stage.frame({ x: 0, y: .82, z: 0, span: 2.3 }); return; }
+  const [k, up, span] = v.frame, p = k === 'foot' ? at('footL').map((x, i) => (x + at('footR')[i]) / 2) : at(k); stage.frame({ x: p[0], y: p[1] + up * H, z: p[2], span: span * H }, again ? {} : v.key === 'shoes' ? { az: .9, el: .3 } : v.key === 'hat' ? { el: .12 } : {});
+}
+function paint() { view.G.forEach((g, i) => { const m = app.make(g.type); view.dressUp(i, { ...m.skin, look: lookOf(m) }); }); const t = wearing(app.S).hat; if (t) { const m = app.make(hatKey(t)); view.dyeHat({ ...m.skin, look: lookOf(m) }); } }
 function ground() { const [a, b] = PAPER[app.S.ground]; view.paper(a, b); document.documentElement.dataset.ground = app.S.ground; }
 let unit = 0; function headUnit() { if (unit) return unit; let lo = 9, hi = 0; const H = body.bi.head, { skinIndex: I, skinWeight: W } = body.a; for (let i = 0; i < body.meta.bodyVerts; i++) { const y = body.rest[i * 3 + 1]; if (y > hi) hi = y; if (I[i * 4] === H && W[i * 4] > 235 && y < lo) lo = y; } return unit = hi - lo; }
 
 // ---- page
 function drawPanel() {
   const at = document.activeElement?.id, box = $('body'), y = box.scrollTop, rows = () => [...box.querySelectorAll('.tiles,.chips')].map(e => [e.firstChild?.id, e]), side = new Map(rows().map(([k, e]) => [k, e.scrollLeft]));
+  for (const b of $('views').children) { const on = b.id === 'view-' + app.S.view; if (on && b.getAttribute('aria-current') !== 'page') b.scrollIntoView({ block: 'nearest', inline: 'center' }); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
   for (const b of $('tabs').children) { const on = b.id === 'tab-' + tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; } $('body').setAttribute('aria-labelledby', 'tab-' + tab);
   const was = box.dataset.tab === tab; box.dataset.tab = tab; box.replaceChildren(...panels[tab](app).flat(3).filter(Boolean)); if (was) { box.scrollTop = y; for (const [k, e] of rows()) e.scrollLeft = side.get(k) || 0; }
   for (const e of box.querySelectorAll('.kinds,.worn')) { const c = e.querySelector('[aria-pressed=true]'); if (c && (c.offsetLeft < e.scrollLeft || c.offsetLeft + c.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = c.offsetLeft - 40; }
@@ -129,7 +144,7 @@ function drawPanel() {
 }
 function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
 function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
-function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); keep(); app.draw(); }
+function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; const was = app.S.view; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); if (app.S.view !== was) { app.sel = app.worn()[0] || null; aim(); } keep(); app.draw(); }
 function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
 
 const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion || app.S.wind.w ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
@@ -148,7 +163,7 @@ let level = 1, slow = 0, tick = 0, moved = 0;
 function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
 function loop(t) {
   requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
-  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); last = m; $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
+  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); const was = last?.busy; last = m; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
   if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
   const hold = !last?.idle || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
@@ -198,9 +213,9 @@ async function start(hot) {
       if (what === 'down') { app.next = null; posing.begin(app.current()); } else if (what === 'move') app.live(posing.move(k, p)); else if (what === 'tap') app.pick(k); else { if (app.next) { app.settle(app.next); app.next = null; app.joint = null; app.commit(); } }
     },
   });
-  sift(stage.cam, old?.cam, RULES.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab;
+  sift(stage.cam, old?.cam, RULES.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab; if (!old?.cam || !old.S?.view && !old.view) { aim(); stage.land(); }
   post = await solver(); post({ t: 'init', meta, buf: buf.slice(0) }); fit(1); stage.apply(); sync(); past = [JSON.stringify(app.S)]; app.sel ||= app.worn()[0] || null;
-  if (app.S.wear.bottom && app.sel === app.S.wear.top) app.sel = app.S.wear.bottom; setMode('look'); app.draw(); $('load').hidden = true; requestAnimationFrame(loop);
+  { const W = wearing(app.S); if (W.bottom && app.sel === W.top) app.sel = W.bottom; } setMode('look'); app.draw(); $('load').hidden = true; requestAnimationFrame(loop);
   window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, get view() { return view; }, get last() { return last; } };
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
@@ -209,6 +224,7 @@ async function solver() {
   try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
+$('views').append(...ITEMS.map(v => h('button', { type: 'button', id: 'view-' + v.key, onclick: () => app.open(v.key) }, v.name)));
 $('tabs').append(...TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', id: 'tab-' + k, 'aria-controls': 'body', onclick: () => { if ($('app').classList.contains('low')) lower(false); app.tab(k); } }, icon(k), h('span', {}, l))));
 $('tabs').onkeydown = e => { const n = TABS.length, i = TABS.findIndex(t => t[0] === tab), to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const b = $('tab-' + TABS[to][0]); b.click(); b.focus(); };
 $('modes').append(...[['look', 'turn', 'Turn'], ['pull', 'pull', 'Pull cloth'], ['pose', 'pose', 'Pose']].map(([k, i, l]) => h('button', { type: 'button', id: 'mode-' + k, onclick: () => setMode(k) }, icon(i), h('span', {}, l))));

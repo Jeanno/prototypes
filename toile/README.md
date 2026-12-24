@@ -14,9 +14,10 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/flesh.js` | The body as cloth feels it: skin pressed on skin at bent joints is bridged |
 | `src/fabrics.js` | Fabric presets in SI units |
 | `src/shoes.js` | Running and walking shoes that bend and crease under the ball of the foot |
+| `src/hats.js` | Hats shaped round the head and carried by it; drawn as cloth, not simulated |
 | `src/pose.js`, `poses.js`, `posing.js` | Rig, poses, walk and run cycles, dragging joints |
 | `src/view.js`, `shaders.js`, `surface.js` | Drawing: soft light, ink lines, prints, weaves |
-| `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes |
+| `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes. `ITEMS` in `looks.js` lists the views: one per kind of item, and the full outfit |
 | `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
 | `tools/thumbs.html` | Renders the picker thumbnails in `data/thumbs.webp` |
 | `tools/check/` | Solver and page checks; how to run them is in [HANDOFF.md](HANDOFF.md) |

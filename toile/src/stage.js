@@ -7,20 +7,23 @@ export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .
 /** Camera, pointer input and the handles that float over the drawing. */
 export class Stage {
   constructor(el, view, on) {
-    this.el = el; this.view = view; this.on = on; this.mode = 'look'; this.cam = { az: .5, el: .06, span: 2.3, x: 0, y: .82, z: 0, lens: 85 }; this.dots = new Map(); this.ptr = new Map();
+    this.el = el; this.view = view; this.on = on; this.mode = 'look'; this.cam = { az: .5, el: .06, span: 2.3, x: 0, y: .82, z: 0, lens: 85 }; this.home = { x: 0, y: .82, z: 0, span: 2.3 }; this.dots = new Map(); this.ptr = new Map();
     this.layer = el.querySelector('#dots'); const c = this.canvas = view.canvas;
     c.addEventListener('pointerdown', e => this.down(e)); c.addEventListener('pointermove', e => this.move(e)); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, e => this.up(e));
     c.addEventListener('contextmenu', e => e.preventDefault()); c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .008 : .0016))); }, { passive: false });
     this.apply();
   }
 
-  zoom(k) { this.cam.span = clamp(this.cam.span * k, .18, 5); this.fly = null; this.apply(); this.on.camera(); }
+  zoom(k) { this.follow = false; this.cam.span = clamp(this.cam.span * k, .18, 5); this.fly = null; this.apply(); this.on.camera(); }
   apply() {
     const { az, el, span, x, y, z, lens } = this.cam, k = this.view.cam, f = 2 * Math.atan(12 / lens); // span: metres of doll seen from top to bottom, whatever the lens
     const wide = Math.min(1, (k.aspect || 1) / .52), d = span / wide / 2 / Math.tan(f / 2); k.fov = f * 180 / Math.PI; k.near = Math.max(.05, d - 3); k.far = d + 4; k.updateProjectionMatrix();
     k.position.set(x + Math.sin(az) * Math.cos(el) * d, Math.max(.02, y + Math.sin(el) * d), z + Math.cos(az) * Math.cos(el) * d); k.lookAt(x, y, z); k.updateMatrixWorld(); this.view.touch(true); this.moved = true;
   }
-  look(name) { const [, az, el] = VIEWS[name], c = this.cam, a = az + Math.round((c.az - az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, az: a, el, span: Math.max(c.span, 2.3), x: 0, y: .82, z: 0 } }; }
+  look(name) { const [, az, el] = VIEWS[name], c = this.cam, a = az + Math.round((c.az - az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, ...this.home, az: a, el, span: Math.max(c.span, this.home.span) } }; }
+  /** Flies to a new subject: {x, y, z, span}. The viewing angle stays unless turn gives one. */
+  frame(home, turn = {}) { this.home = home; this.follow = true; const c = this.cam; if (turn.az !== undefined) turn.az += Math.round((c.az - turn.az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, ...home, ...turn } }; }
+  land() { if (this.fly) { Object.assign(this.cam, this.fly.to); this.fly = null; this.apply(); } }
   /** Advances a camera move. True while one is running. */
   tick() { const f = this.fly; if (!f) return false; f.t = Math.min(1, f.t + (matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .055)); const k = 1 - (1 - f.t) ** 3; for (const n of ['az', 'el', 'span', 'x', 'y', 'z']) this.cam[n] = lerp(f.from[n], f.to[n], k); this.apply(); if (f.t >= 1) { this.fly = null; this.on.camera(); } return true; }
 
@@ -29,6 +32,7 @@ export class Stage {
   drag(e, p) { const [x, y] = this.at(e), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x, y), this.view.cam); const n = this.view.cam.getWorldDirection(new THREE.Vector3()), t = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(...p)), new THREE.Vector3()); return t ? t.toArray() : p; }
 
   down(e) {
+    if (this.mode === 'look' || e.button > 0 || e.shiftKey) this.follow = false; // the camera is the user's from here on
     this.canvas.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, [e.clientX, e.clientY]); this.fly = null;
     if (this.ptr.size === 1 && e.button === 0 && this.mode === 'pull') { const h = this.view.pick(...this.at(e)); if (h && h.i >= 0) { this.pulling = { id: this.on.grab(h.i, h.p.toArray()), p: h.p.toArray(), pid: e.pointerId }; return; } }
     if (this.ptr.size > 1 && this.pulling) { this.on.drop(this.pulling.id); this.pulling = null; }

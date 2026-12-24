@@ -1,11 +1,34 @@
 import { FABRICS } from './fabrics.js';
 import { GARMENTS } from './garments.js';
 import { SHOES } from './shoes.js';
+import { HATS } from './hats.js';
 
-export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['shoes', 'Shoes']];
-export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
-/** Shoes are stored beside garments under these keys. */
-export const shoeKey = k => 'shoe-' + k;
+export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
+export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
+/** Shoes and hats are stored beside garments under these keys. */
+export const shoeKey = k => 'shoe-' + k, hatKey = k => 'hat-' + k, keyIn = (slot, k) => slot === 'shoes' ? shoeKey(k) : slot === 'hat' ? hatKey(k) : k;
+export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : k.startsWith('hat-') ? HATS[k.slice(4)].name : GARMENTS[k].name;
+
+const NONE = { top: null, bottom: null, over: null, waist: null, neck: null, hat: null, shoes: null }, SKIRTS = new Set('circle pencil pleats gathered tiers points hilow'.split(' ')), all = () => true;
+/**
+ * The views: one kind of item each, alone on the doll, and the whole outfit last. first: what the view opens with.
+ * frame: the joint the camera looks at, how far above it, and how much it takes in, as shares of the doll's height.
+ */
+export const ITEMS = [
+  { key: 'dress', name: 'Dress', slot: 'top', has: k => !!GARMENTS[k].dress, first: 'dress', frame: ['pelvis', -.045, 1.14] },
+  { key: 'top', name: 'Top', slot: 'top', has: k => !GARMENTS[k].dress, first: 'shirt', frame: ['neck', -.17, .68] },
+  { key: 'skirt', name: 'Skirt', slot: 'bottom', has: k => SKIRTS.has(k), first: 'circle', frame: ['pelvis', -.18, .84] },
+  { key: 'trousers', name: 'Trousers', slot: 'bottom', has: k => !SKIRTS.has(k), first: 'jeans', frame: ['pelvis', -.24, .86] },
+  { key: 'coat', name: 'Coat', slot: 'over', has: all, first: 'coat', frame: ['pelvis', -.045, 1.14] },
+  { key: 'belt', name: 'Belt', slot: 'waist', has: all, first: 'belt', frame: ['pelvis', 0, .56] },
+  { key: 'scarf', name: 'Scarf', slot: 'neck', has: all, first: 'scarf', frame: ['neck', -.2, .86] },
+  { key: 'hat', name: 'Hat', slot: 'hat', has: all, first: 'fedora', frame: ['head', .045, .34] },
+  { key: 'shoes', name: 'Shoes', slot: 'shoes', has: all, first: 'walk', frame: ['foot', .01, .36] },
+  { key: 'outfit', name: 'Full outfit' },
+];
+export const itemOf = S => ITEMS.find(v => v.key === S.view), inView = v => inSlot(v.slot).filter(v.has);
+/** What the doll has on in the view that is open. */
+export const wearing = S => { const v = itemOf(S); return v.slot ? { ...NONE, [v.slot]: S.solo[v.key] } : S.wear; };
 
 const base = { c1: '#8c93a0', c2: '#eef0f4', c3: '#b5404c', trim: '#8c93a0', thread: '#c8ccd6', print: 0, scale: .09, shift: 0, stitch: 1 };
 const dye = (c1, o = {}) => ({ ...base, c1, trim: c1, ...o });
@@ -25,7 +48,8 @@ const SKINS = {
   apron: dye('#d9c7a5', { c2: '#8c5a35', trim: '#c9b48d', thread: '#a88f66' }), scarf: dye('#b63a35', { c2: '#f0dfc0', c3: '#2b3a63', print: 5, thread: '#dc8f86' }),
   belt: dye('#6d452c', { thread: '#c79b6a' }), sash: dye('#d8a53f', { c2: '#8a4a2b', thread: '#f0cf85' }),
 };
-export const fresh = type => type.startsWith('shoe-') ? { skin: { ...SHOES[type.slice(5)].skin } } : { params: {}, fabric: GARMENTS[type].fabric, mat: {}, look: {}, skin: { ...SKINS[type] } };
+const HAT_SKINS = { sun: dye('#dcc28e', { trim: '#3a2f2a', thread: '#b99a62', stitch: 0 }), fedora: dye('#5f4a3c', { trim: '#2a2422', thread: '#8a6f5c', stitch: 0 }), bucket: dye('#7d8a5c', { thread: '#b3bd95' }), cap: dye('#2b3a63', { thread: '#8d9ab5' }), beanie: dye('#c4583a', { thread: '#e09a84', stitch: 0 }) };
+export const fresh = type => type.startsWith('hat-') ? { params: {}, fabric: HATS[type.slice(4)].fabric, mat: {}, look: {}, skin: { ...HAT_SKINS[type.slice(4)] } } : type.startsWith('shoe-') ? { skin: { ...SHOES[type.slice(5)].skin } } : { params: {}, fabric: GARMENTS[type].fabric, mat: {}, look: {}, skin: { ...SKINS[type] } };
 export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 
 const plain = (c, thread) => ({ c1: c, trim: c, thread, print: 0 });
@@ -88,7 +112,7 @@ export const dyed = d => ({ c1: d[1], c2: d[2], c3: d[3], trim: d[4], thread: d[
 
 const CLOTHS = { top: ['cotton', 'linen', 'jersey', 'silk', 'wool'], bottom: ['cotton', 'linen', 'wool', 'denim'], over: ['melton', 'wool', 'tweed'], waist: ['leather', 'satin'], neck: ['wool', 'silk', 'linen'] };
 export function shuffle(rnd = Math.random) {
-  const one = a => a[Math.floor(rnd() * a.length)], full = rnd() < .3, wear = { top: one(inSlot('top').filter(k => !!GARMENTS[k].dress === full)), bottom: full ? null : one(inSlot('bottom')), over: rnd() < .35 ? one(inSlot('over')) : null, waist: rnd() < .25 ? one(inSlot('waist')) : null, neck: rnd() < .15 ? 'scarf' : null, shoes: rnd() < .75 ? one(inSlot('shoes')) : null }, make = {};
+  const one = a => a[Math.floor(rnd() * a.length)], full = rnd() < .3, wear = { top: one(inSlot('top').filter(k => !!GARMENTS[k].dress === full)), bottom: full ? null : one(inSlot('bottom')), over: rnd() < .35 ? one(inSlot('over')) : null, waist: rnd() < .25 ? one(inSlot('waist')) : null, neck: rnd() < .15 ? 'scarf' : null, hat: rnd() < .2 ? one(inSlot('hat')) : null, shoes: rnd() < .75 ? one(inSlot('shoes')) : null }, make = {};
   for (const slot of ['top', 'bottom', 'over', 'waist', 'neck']) { const k = wear[slot]; if (!k) continue; const m = make[k] = fresh(k); Object.assign(m.skin, dyed(one(DYES))); if (rnd() < .5 && slot !== 'waist' && !['leggings', 'puffer', 'qipao', 'mermaid'].includes(k)) m.fabric = one(CLOTHS[slot]); if (slot !== 'waist' && slot !== 'over' && rnd() < .4) { m.skin.print = 1 + Math.floor(rnd() * 8); m.skin.shift = 0; } }
   return { wear, make, tuck: !full && rnd() < .5 };
 }
