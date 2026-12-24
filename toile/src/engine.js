@@ -48,7 +48,7 @@ export class Engine {
   stuff(it) { return { ...FABRICS[it.fabric || GARMENTS[it.type].fabric], ...it.mat }; }
 
   cutAll() {
-    this.fineCut = this.fineSurf = this.live = null; this.refining = this.refined = false;
+    this.fineCut = this.fineSurf = this.live = null; this.refining = this.refined = this.hidden = false;
     const low = this.tuck && this.items.find(it => GARMENTS[it.type].slot === 'bottom'), belt = low && waistline(low.type, low.params || {}, this.fit), over = low && belt - (low.params?.band ?? GARMENTS[low.type].def.band ?? 0) / 200;
     const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' && !G.block ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt, it.type === 'belt' && over) }; });
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
@@ -80,10 +80,12 @@ export class Engine {
   /** Swaps the live mesh for one several times finer, or back, without losing the drape. */
   remesh(fine) {
     const C = this.cloth, old = this.list, x = C.x, v = C.v, h = this.h;
-    if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
+    if (fine) { this.live = { list: old, surfaces: this.surfaces, h, x: x.slice(), version: this.version }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
     else { this.list = this.live.list; this.surfaces = this.live.surfaces; this.h = this.live.h; }
-    old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh, true); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
-    this.refined = this.refining = false; this.reload(); this.refining = fine; this.fineT = 0;
+    const back = this.hidden && this.live.version; // nobody saw the fine cloth, so the cloth on screen goes on from where it was
+    if (back) this.list.forEach(g => { g.x = this.live.x.slice(g.at * 3, (g.at + g.mesh.n) * 3); g.v = new Float64Array(g.mesh.n * 3); });
+    else old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh, true); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
+    this.refined = this.refining = false; this.reload(); if (back) this.version = back; this.hidden = fine; this.refining = fine; this.fineT = 0;
   }
 
   /** Reshapes the doll in place, then lets the clothes be re-cut round it. */
@@ -171,7 +173,7 @@ export class Engine {
   setWind(w, gust) { this.cloth.wind = w; this.cloth.gust = gust ?? .5; this.wake(); }
   wake() { if (this.refining) return this.remesh(false); this.quiet = 0; this.cloth.damping = this.drag(); this.since = 0; }
 
-  get idle() { return this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
+  get idle() { return this.refined || this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
 
   jointPositions() {
     const M = this.lastM, o = {}; if (!M) return o; const { bi } = this.body;
@@ -217,9 +219,9 @@ export class Engine {
       for (let i = 1; i <= parts; i++) { this.mt += DT * (this.pace || 1) / parts; this.place(this.pose = this.step(this.mt)); if (i < parts) C.step(DT / parts, Math.ceil(10 / parts) + 1); } this.since = 0;
     }
     this.since++;
-    if (this.refining) { C.damping = 7; C.step(DT, 26); if (++this.fineT > 70) this.refined = true; return true; }
+    if (this.refining) { C.damping = 7; C.cool = 1 - smooth(50, 85, this.fineT); C.step(DT, 26); if (++this.fineT > 85) { this.refined = true; this.hidden = false; } return true; }
     const calm = !this.motion && !Math.hypot(...C.wind) && this.phase === 'live' && !this.target;
-    if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
+    C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
     const bit = this.motion && !this.target && this.phase === 'live' ? 1 : 1; bit > 1 ? C.step(DT / bit, Math.ceil(10 / bit) + 1) : C.step(DT, this.quality === 'fine' ? 12 : 10);
     if (this.quiet > 25 && this.detail && !this.refined && this.list.length && calm) { this.remesh(true); return true; }
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
@@ -229,9 +231,9 @@ export class Engine {
   render() {
     let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
-    const st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
+    const C = this.cloth, r = C.ease(.15), st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
     const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null;
-    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at));
+    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r)); C.drawn = C.frames;
     return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

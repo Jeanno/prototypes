@@ -32,7 +32,7 @@ export class View {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quadCam = new THREE.Camera(); this.quadScene = new THREE.Scene().add(this.quad); this.quad.frustumCulled = false;
     this.compose = this.pass(COMPOSE, { tCol: null, tGeo: null, tDoll: null, tDollGeo: null, uGhost: .35, px: new THREE.Vector2(), uInk: 1, uWide: 1, uFull: 0, bg0: rgb('#dfe5ee'), bg1: rgb('#fbfcfd'), inkCol: rgb('#14161f'), uClear: 0 }); this.compose.uniforms.uRange = U.uRange;
     this.compose.transparent = true; this.compose.blending = THREE.CustomBlending; this.compose.blendSrc = this.compose.blendSrcAlpha = THREE.ConstantAlphaFactor; this.compose.blendDst = this.compose.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
-    this.show = this.pass(SHOW, { tAcc: null });
+    this.show = this.pass(SHOW, { tAcc: null, tWas: null, uFade: 0 });
 
     const g = this.bodyGeo = new THREE.BufferGeometry(), n = body.n, tex = new Float32Array(n * 2), part = new Float32Array(n);
     for (let i = 0; i < n; i++) { tex[i * 2 + 1] = i >= body.meta.bodyVerts ? 1 : 0; tex[i * 2] = /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) && body.rest[i * 3 + 1] < .06 ? 1 : 0; part[i] = body.region[i] === 1 || /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) || body.region[i] === 5 ? -1 : 0; }
@@ -126,7 +126,11 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   paper(edge, middle) { this.compose.uniforms.bg0.value.set(edge); this.compose.uniforms.bg1.value.set(middle); this.touch(true); }
   look(k, v) { Object.assign(this[k], v); this.touch(); }
   /** The picture is out of date; a camera move leaves the shadows valid. */
-  touch(camera) { this.acc = 0; if (!camera) this.stale = true; }
+  /** Keeps the picture on screen and lets the next one fade in over it. */
+  dissolve(ms) { if (!this.accRT || this.acc < 1) return; this.wasRT?.dispose(); this.wasRT = this.accRT; this.accRT = this.accRT.clone(); this.fadeAt = performance.now(); this.fadeMs = ms; }
+  fading() { if (!this.wasRT) return 0; const t = (performance.now() - this.fadeAt) / this.fadeMs; if (t < 1) return 1 - t * t * (3 - 2 * t); this.wasRT.dispose(); this.wasRT = null; return 0; }
+  present() { const { r, show } = this, U = show.uniforms, f = U.uFade.value = this.fading(); U.tWas.value = f ? this.wasRT.texture : null; U.tAcc.value = this.accRT.texture; this.quad.material = show; r.setRenderTarget(null); r.clear(); r.render(this.quadScene, this.quadCam); }
+  touch(camera) { if (camera && this.wasRT) this.fadeAt = -1e9; this.acc = 0; if (!camera) this.stale = true; }
 
   size(w, h, dpr) {
     if (this.w === w && this.h === h && this.dpr === dpr) return; this.w = w; this.h = h; this.dpr = dpr; const W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); this.W = W; this.H = H; this.r.setSize(W, H, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.targets(W, H);
@@ -161,7 +165,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
    * draw only what changed; single jittered light samples between cloth frames would show as flicker.
    */
   render(hold) {
-    if (!this.rt) return false; if (this.acc >= (hold ? 1 : this.limit)) return false;
+    if (!this.rt) return false; if (this.acc >= (hold ? 1 : this.limit)) { if (this.wasRT) this.present(); return false; }
     const r = this.r, i = this.acc, c = this.cam, S = this.style, C = this.compose.uniforms, still = i > 0;
     if (still || this.stale || this.jig) { this.shadows(i, still); this.jig = still; this.stale = false; }
     this.U.uMode.value = S.mode; this.U.uLift.value = lerp(.62, .12, smooth(.6, 1, S.ghost)); this.U.uTones.value = S.tones; this.U.uSeed.value = i * 7.13;
@@ -178,7 +182,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
     // later samples weigh more, so the coarse estimate fades into the settled picture without a jump
     this.compose.blendAlpha = still ? 2 * i / (i * i + i + 60) : 1; this.compose.blendColor = new THREE.Color(1, 1, 1);
     this.quad.material = this.compose; r.setRenderTarget(this.accRT); r.render(this.quadScene, this.quadCam);
-    this.quad.material = this.show; this.show.uniforms.tAcc.value = this.accRT.texture; r.setRenderTarget(null); r.clear(); r.render(this.quadScene, this.quadCam);
+    this.present();
     for (const q of this.old.splice(0)) for (const m of q.mats) m.dispose(); // kept until now so their programs are reused
     this.acc++; return this.acc < this.limit;
   }
@@ -192,7 +196,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
 
   /** Renders at another size to a canvas; clear drops the backdrop. */
   async still(w, h, passes = 64, clear = false) {
-    const old = [this.w, this.h, this.dpr], lim = this.limit; this.limit = 1e9; this.size(w, h, 1); this.compose.uniforms.uClear.value = clear ? 1 : 0; this.catcher = !clear;
+    this.fadeAt = -1e9; const old = [this.w, this.h, this.dpr], lim = this.limit; this.limit = 1e9; this.size(w, h, 1); this.compose.uniforms.uClear.value = clear ? 1 : 0; this.catcher = !clear;
     for (let i = 0; i < passes; i++) { this.render(); if (i % 8 === 7) await new Promise(f => setTimeout(f)); }
     const out = document.createElement('canvas'); out.width = w; out.height = h; this.quad.material = this.show; this.r.setRenderTarget(null); this.r.render(this.quadScene, this.quadCam); out.getContext('2d').drawImage(this.canvas, 0, 0);
     this.compose.uniforms.uClear.value = 0; this.catcher = true; this.limit = lim; this.size(...old); return out;

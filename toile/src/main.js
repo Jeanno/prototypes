@@ -148,12 +148,13 @@ let level = 1, slow = 0, tick = 0, moved = 0;
 function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
 function loop(t) {
   requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
-  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); last = m; $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
+  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); last = m; $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
   if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
   const hold = !last?.idle || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
-  if (m.t === 'layout') { laid = m; return; } if (m.t === 'rest') { const q = app.fresh?.m || last; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
+  if (m.t === 'layout') { laid = m; return; } if (m.t === 'detail') { const q = app.fresh?.m || last; if (q) { q.idle = true; q.detail = 1; $('status').textContent = status(q); } return; }
+  if (m.t === 'rest') { const q = app.fresh?.m || last; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
   if (app.fresh) { post({ t: 'back', f: app.fresh.m.f }, [app.fresh.m.f.buffer]); if (app.fresh.lay && !laid) laid = app.fresh.lay; }
   const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } app.fresh = { m, lay };
 }

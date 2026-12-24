@@ -245,6 +245,6 @@ void main() {
 }`;
 
 export const SHOW = /* glsl */`
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D tAcc; uniform float uSeed;
-void main() { vec4 c = texture(tAcc, vQ); vec3 s = max(c.rgb, 0.); if (c.a > 0. && c.a < 1.) s /= c.a; s = mix(1.055 * pow(s, vec3(1. / 2.4)) - .055, s * 12.92, step(s, vec3(.0031308)));
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D tAcc, tWas; uniform float uSeed, uFade;
+void main() { vec4 c = texture(tAcc, vQ); if (uFade > 0.) c = mix(c, texture(tWas, vQ), uFade); vec3 s = max(c.rgb, 0.); if (c.a > 0. && c.a < 1.) s /= c.a; s = mix(1.055 * pow(s, vec3(1. / 2.4)) - .055, s * 12.92, step(s, vec3(.0031308)));
   o = vec4(s + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., c.a); if (c.a < 1.) o.rgb *= c.a; }`;

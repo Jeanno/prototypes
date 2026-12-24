@@ -106,7 +106,7 @@ export class Cloth {
     this.edges(); this.cpad = new Float32Array(n); this.cp = new Float64Array(n * 9);
     this.pairs = new Int32Array(n * 24); this.pairR = new Float32Array(n * 12); this.pairN = new Float32Array(n * 36); this.size = Math.max(...list.map(g => g.h)); this.grid.c = Math.max(.02, ...list.map(g => g.h * .75 + .009)); this.breeze.load(this); this.nPairs = 0; this.cand = new Int32Array(n * 24); this.close = new Uint32Array(n * 24); this.cnt = new Uint32Array(n + 1); this.was = new Float64Array(n * 3); this.zone = new Int32Array(n);
     this.lay = new Int32Array(n * 16); this.layF = new Float64Array(n * 28); this.nLay = 0; this.face = new Int32Array(n * 2).fill(-1); this.faceS = new Int8Array(n * 2); this.knot = new Uint8Array(n);
-    this.holds = null; this.w0 = this.idle = null; this.still = 0; this.frames = 0;
+    this.holds = null; this.w0 = this.idle = null; this.still = 0; this.frames = 0; this._sd = this._so = this._sunk = null; this.drawn = -1;
     const short = new Float32Array(n).fill(9); for (let k = 0; k < eL.length; k++) { const a = eI[k * 2], b = eI[k * 2 + 1]; short[a] = Math.min(short[a], eL[k]); short[b] = Math.min(short[b], eL[k]); }
     for (let i = 0; i < n; i++) this.rad[i] = Math.min(this.rad[i], short[i] * 1.05); // pleats are narrow at the waist
     this.gap = new Map();
@@ -264,14 +264,16 @@ export class Cloth {
     const c = G.c, { start, items } = G, size = G.size;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
-      hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i];
+      const had = hasC[i]; hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i];
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c);
       let best = c * c * 1.2, bv = near[i];
-      if (bv >= 0 && (i + this.frames) % 4) {
+      if (bv >= 0) {
         best = (b0[bv * 3] - X) ** 2 + (b0[bv * 3 + 1] - Y) ** 2 + (b0[bv * 3 + 2] - Z) ** 2; let from = -1;
         while (from !== bv) { from = bv; for (let e = vtStart[from], z = vtStart[from + 1]; e < z; e++) for (let k = 0, t = vt[e] * 3; k < 3; k++) { const v = tris[t + k]; if (off[v] && !(hm & limb[v])) continue; const d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < best) { best = d; bv = v; } } }
-        if (best > .006 || off[bv] && !(hm & limb[bv])) bv = -1;
-      } else { bv = -1; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
+        if (best > .006 || off[bv] && !(hm & limb[bv])) { bv = -1; best = c * c * 1.2; }
+      }
+      if (bv < 0 || (i + this.frames) % 4 === 0) { // another part of the body takes over only when it is clearly nearer, or cloth in a crease would be thrown between the two
+        if (bv >= 0 && had && (X - cp[i * 9] - cp[i * 9 + 6]) * cp[i * 9 + 3] + (Y - cp[i * 9 + 1] - cp[i * 9 + 7]) * cp[i * 9 + 4] + (Z - cp[i * 9 + 2] - cp[i * 9 + 8]) * cp[i * 9 + 5] < .009) best *= .5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
         const k = G.key(ix + a, iy + b, iz + d);
         for (let e = start[k], z = start[k + 1]; e < z; e++) { const v = items[e]; if (off[v] && !(hm & limb[v])) continue; const dx = b0[v * 3] - X, dy = b0[v * 3 + 1] - Y, dz = b0[v * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q < best) { best = q; bv = v; } }
       } }
@@ -286,9 +288,13 @@ export class Cloth {
       const r = this.closest(X, Y, Z, bv, b0), o = i * 9, { a, b, c: cc, u, v, w } = r;
       let nx = bn[a * 3] * u + bn[b * 3] * v + bn[cc * 3] * w, ny = bn[a * 3 + 1] * u + bn[b * 3 + 1] * v + bn[cc * 3 + 1] * w, nz = bn[a * 3 + 2] * u + bn[b * 3 + 2] * v + bn[cc * 3 + 2] * w;
       const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
-      cp[o] = r.x; cp[o + 1] = r.y; cp[o + 2] = r.z; cp[o + 3] = nx * l; cp[o + 4] = ny * l; cp[o + 5] = nz * l;
+      nx *= l; ny *= l; nz *= l; let px = r.x, py = r.y, pz = r.z;
+      if (had && nx * cp[o + 3] + ny * cp[o + 4] + nz * cp[o + 5] > -.2) { // the skin under a point turns gradually, or cloth near a knee or an elbow would be thrown back and forth
+        const A = .4, m = 1 - A; px = px * A + (cp[o] + cp[o + 6]) * m; py = py * A + (cp[o + 1] + cp[o + 7]) * m; pz = pz * A + (cp[o + 2] + cp[o + 8]) * m; nx = nx * A + cp[o + 3] * m; ny = ny * A + cp[o + 4] * m; nz = nz * A + cp[o + 5] * m; const g = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= g; ny *= g; nz *= g;
+      }
+      cp[o] = px; cp[o + 1] = py; cp[o + 2] = pz; cp[o + 3] = nx; cp[o + 4] = ny; cp[o + 5] = nz;
       cp[o + 6] = b1[a * 3] * u + b1[b * 3] * v + b1[cc * 3] * w - r.x; cp[o + 7] = b1[a * 3 + 1] * u + b1[b * 3 + 1] * v + b1[cc * 3 + 1] * w - r.y; cp[o + 8] = b1[a * 3 + 2] * u + b1[b * 3 + 2] * v + b1[cc * 3 + 2] * w - r.z;
-      hasC[i] = 1; this.cpad[i] = this.pad[a] + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - r.x) * nx * l + (Y - r.y) * ny * l + (Z - r.z) * nz * l < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; sunk[i] = held ? smooth(-.002, .005, brim[a] * u + brim[b] * v + brim[cc] * w) : 0; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
+      hasC[i] = 1; this.cpad[i] = this.pad[a] * u + this.pad[b] * v + this.pad[cc] * w + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - px) * nx + (Y - py) * ny + (Z - pz) * nz < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; sunk[i] = held ? smooth(-.002, .005, brim[a] * u + brim[b] * v + brim[cc] * w) : 0; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
     }
   }
 
@@ -392,7 +398,7 @@ export class Cloth {
   edges() {
     const { tri, n } = this, M = new Map(), E = [];
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + (k + 1) % 3], c = tri[t + (k + 2) % 3], q = a < b ? a * n + b : b * n + a, i = M.get(q); if (i === undefined) { M.set(q, E.length); E.push(a, b, c, c); } else E[i + 3] = c; }
-    this.mE = Uint32Array.from(E); this.xI = new Uint32Array(5 * 4096); this.xF = new Float64Array(8 * 4096); this.nX = 0; this.hitI = new Uint32Array(2 * 4096); this.hitF = new Float64Array(3 * 4096); this.old = new Uint32Array(4096); this.nHit = 0;
+    this.mE = Uint32Array.from(E); this.xI = new Uint32Array(5 * 4096); this.xF = new Float64Array(8 * 4096); this.nX = 0; this.hitI = new Uint32Array(2 * 4096); this.hitF = new Float64Array(3 * 4096); this.nHit = 0;
     const S = new Uint32Array(n + 1); for (let i = 0; i < E.length; i += 4) { S[E[i] + 1]++; S[E[i + 1] + 1]++; } for (let i = 0; i < n; i++) S[i + 1] += S[i];
     const N = new Uint32Array(S[n]), at = S.slice(); for (let i = 0; i < E.length; i += 4) { N[at[E[i]]++] = E[i + 1]; N[at[E[i + 1]]++] = E[i]; } this.ringS = S; this.ring = N;
   }
@@ -460,15 +466,16 @@ export class Cloth {
    * the pieces about to cross travel together for this frame (impact zones, Provot 1997, Bridson 2002).
    */
   guard() {
-    const { n, x, v, w, was, zone, mE, tri, hitI, old } = this, M = this.nHit; for (let k = 0; k < M; k++) old[k] = mE[hitI[k * 2]];
+    const { n, x, v, w, was, zone, mE, tri, hitI } = this, M = this.nHit, old = this._kn?.length === n ? this._kn.fill(0) : this._kn = new Uint8Array(n); for (let k = 0; k < M; k++) { const e = hitI[k * 2], t = hitI[k * 2 + 1]; old[mE[e]] = old[mE[e + 1]] = old[tri[t]] = old[tri[t + 1]] = old[tri[t + 2]] = 1; }
     let N = this.scan(); if (!N) return;
     const root = i => { while (zone[i] !== i) i = zone[i] = zone[zone[i]]; return i; }; for (let i = 0; i < n; i++) zone[i] = i;
     const S = this._zs?.length === n * 7 ? this._zs : this._zs = new Float64Array(n * 7), up = this._zu?.length === n ? this._zu.fill(0) : this._zu = new Int32Array(n), moved = this._mv?.length === n ? this._mv : this._mv = new Uint8Array(n);
+    const fresh = (e, t) => !(old[mE[e]] || old[mE[e + 1]] || old[tri[t]] || old[tri[t + 1]] || old[tri[t + 2]]);
     for (let r = 0; r < 5 && N && this.part(N, moved); r++) N = this.scan(moved);
     for (let r = 0; r < 6 && N; r++) {
-      for (let k = 0; k < N; k++) { const e = hitI[k * 2], t = hitI[k * 2 + 1], a = root(mE[e]); zone[root(mE[e + 1])] = a; for (let c = 0; c < 3; c++) zone[root(tri[t + c])] = a; }
-      // a knot that was there before may slide and shrink, not grow
-      S.fill(0); up.fill(0); for (let k = 0; k < N; k++) up[root(mE[hitI[k * 2]])]++; for (let k = 0; k < M; k++) up[root(old[k])]--;
+      for (let k = 0; k < N; k++) { const e = hitI[k * 2], t = hitI[k * 2 + 1], a = root(mE[e]); if (!fresh(e, t)) continue; zone[root(mE[e + 1])] = a; for (let c = 0; c < 3; c++) zone[root(tri[t + c])] = a; }
+      // a knot that was there before is left to work itself free: only cloth that has just been crossed is put back
+      S.fill(0); up.fill(0); for (let k = 0; k < N; k++) { const e = hitI[k * 2], t = hitI[k * 2 + 1]; if (fresh(e, t)) up[root(mE[e])]++; }
       let any = false;
       for (let i = 0; i < n; i++) { const q = root(i), z = q * 7, o = i * 3; if (up[q] <= 0) continue; any = true; S[z] += 1; for (let c = 0; c < 3; c++) { S[z + 1 + c] += x[o + c] - was[o + c]; S[z + 4 + c] += v[o + c]; } }
       if (!any) break; moved.fill(0);
@@ -509,7 +516,7 @@ export class Cloth {
     if (!this.n) return;
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
-    const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1.0, squash = 20;
+    const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = (this.reach || .0055) / h; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
@@ -543,7 +550,7 @@ export class Cloth {
         const e = l - eL[k], al = (e < 0 ? eC[k] * squash * eQ[k] : eC[k]) * ih2, m = -e / (l * (W + al));
         x[a] += dx * m * wi; x[a + 1] += dy * m * wi; x[a + 2] += dz * m * wi; x[b] -= dx * m * wj; x[b + 1] -= dy * m * wj; x[b + 2] -= dz * m * wj;
       }
-      if (s & 1) for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n; i++) {
         const j = tS[i]; if (j < 0 || !w[i]) continue; const a = i * 3, b = j * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], q = dx * dx + dy * dy + dz * dz, L = tL[i] * slack;
         if (q > L * L) { const l = Math.sqrt(q), m = .6 * (l - L) / l; x[a] += dx * m; x[a + 1] += dy * m; x[a + 2] += dz * m; }
       }
@@ -597,7 +604,13 @@ export class Cloth {
         if (x[o + 1] < T) { const d = T - x[o + 1]; x[o + 1] = T; const tx = x[o] - p[o], tz = x[o + 2] - p[o + 2], L = Math.hypot(tx, tz); if (L > 1e-9) { const k = Math.min(1, .5 * d / L); x[o] -= tx * k; x[o + 2] -= tz * k; } }
       }
       const ih = 1 / h; for (let i = 0; i < n; i++) { const o = i * 3; v[o] = (x[o] - p[o]) * ih; v[o + 1] = (x[o + 1] - p[o + 1]) * ih; v[o + 2] = (x[o + 2] - p[o + 2]) * ih; }
+      const kd = 1 - Math.exp(-30 * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
+      for (let k = 0; k < ne; k++) {
+        const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, wi = w[i], wj = w[j], W = wi + wj; if (!W) continue; const m = kd / W, dx = (v[b] - v[a]) * m, dy = (v[b + 1] - v[a + 1]) * m, dz = (v[b + 2] - v[a + 2]) * m;
+        v[a] += dx * wi; v[a + 1] += dy * wi; v[a + 2] += dz * wi; v[b] -= dx * wj; v[b + 1] -= dy * wj; v[b + 2] -= dz * wj;
+      }
     }
+    this.steady();
     this.guard(); this.crossings();
     if (this.moving) { this.b0.set(this.b1); this.moving = false; this.bodyDirty = true; }
     let e = 0; for (let i = 0; i < n * 3; i++) e += v[i] * v[i];
@@ -614,16 +627,29 @@ export class Cloth {
 
   /** Which way, and how far of the full depth, each particle is drawn in under a belt or waistband: always towards the skin, however it is folded. */
   tucked() {
-    const { n, cin, girt, sunk, hasC, cp, nrm } = this, s = this._sunk?.length === n * 3 ? this._sunk : this._sunk = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const f = cin[i] ? sunk[i] : girt[i] > 1 ? (girt[i] - 1) / 7 : 0, o = i * 3, q = i * 9 + 3; if (!f) { s[o] = s[o + 1] = s[o + 2] = 0; continue; } for (let c = 0; c < 3; c++) s[o + c] = -f * (hasC[i] ? cp[q + c] : nrm[o + c]); }
+    const { n, cin, girt, sunk, hasC, cp, nrm } = this, s = this._sunk ||= new Float32Array(n * 3), r = this.ease(.25); // eased, so an edge of cloth never flickers in and out of a waistband
+    for (let i = 0; i < n; i++) { const f = cin[i] ? sunk[i] : girt[i] > 1 ? (girt[i] - 1) / 7 : 0, o = i * 3, q = i * 9 + 3; if (!f && Math.abs(s[o]) + Math.abs(s[o + 1]) + Math.abs(s[o + 2]) < .01) { s[o] = s[o + 1] = s[o + 2] = 0; continue; } for (let c = 0; c < 3; c++) s[o + c] -= (s[o + c] + f * (hasC[i] ? cp[q + c] : nrm[o + c])) * r; }
     return s;
   }
+
+  /** Share of the way a drawn value moves towards its new one: all of it the first time, none when nothing has moved since. */
+  ease(t) { return this.drawn < 0 ? 1 : this.drawn === this.frames ? 0 : t; }
 
   /** How far each particle is hidden under another garment, 0 to 1, easing in and out. */
   covered() {
     const { n, lay, nLay, layer } = this, c = this._cov?.length === n ? this._cov : this._cov = new Float32Array(n), hit = this._hit?.length === n ? this._hit.fill(0) : this._hit = new Uint8Array(n);
     for (let k = 0; k < nLay; k++) { const i = lay[k * 4], a = lay[k * 4 + 1]; if (layer[i] < layer[a]) hit[i] = 1; else if (layer[a] < layer[i]) hit[a] = hit[lay[k * 4 + 2]] = hit[lay[k * 4 + 3]] = 1; }
-    const t = this.frames < 2 ? 1 : .12; for (let i = 0; i < n; i++) c[i] += (hit[i] - c[i]) * t; return c;
+    const t = this.ease(.12); for (let i = 0; i < n; i++) c[i] += (hit[i] - c[i]) * t; return c;
+  }
+
+  /** Cloth never swings back and forth from one frame to the next: a point that turns round every frame is caught between two contacts, so it takes ever smaller steps until it settles. */
+  steady() {
+    const { n, x, v, w, was, hasC, cp, cool = 1 } = this, D = this._sd ||= new Float64Array(n * 3), O = this._so ||= new Float32Array(n).fill(1);
+    for (let i = 0; i < n; i++) {
+      if (!w[i]) continue; const o = i * 3, q = i * 9, h = hasC[i], bx = h ? cp[q + 6] : 0, by = h ? cp[q + 7] : 0, bz = h ? cp[q + 8] : 0, a = x[o] - was[o] - bx, b = x[o + 1] - was[o + 1] - by, c = x[o + 2] - was[o + 2] - bz;
+      const t = a * D[o] + b * D[o + 1] + c * D[o + 2], f = Math.min(cool, O[i] = t < 0 ? Math.max(.03, O[i] * .6) : Math.min(1, O[i] * 1.12)); D[o] = a; D[o + 1] = b; D[o + 2] = c;
+      if (f < 1) { const g = 1 - f; x[o] -= a * g; x[o + 1] -= b * g; x[o + 2] -= c * g; v[o] *= f; v[o + 1] *= f; v[o + 2] *= f; }
+    }
   }
 
   /** Per-particle tension for the strain view. */

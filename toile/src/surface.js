@@ -84,7 +84,7 @@ export class Surface {
   }
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
-  update(x, o, strain, cover, sunk, pos, nrm, str, at) {
+  update(x, o, strain, cover, sunk, pos, nrm, str, at, ease = .15) {
     const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, index, group, NG, crease } = this, wear = crease ? this.wear : null;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
@@ -112,8 +112,8 @@ export class Surface {
     if (this.puff || wear) {
       const { puff, PN } = this, PA = this.PA ||= new Float32Array(n + ne); PN.fill(0); PA.fill(0); let D = puff;
       if (wear) {
-        const first = !this.D, A = this.D ||= new Float32Array(n + ne); this.R ||= new Float32Array(n + ne); D = this.R;
-        for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * (first ? 1 : .15); D[i] = wear[i] * crease * A[i] + (puff ? puff[i] : 0); }
+        const r = this.D ? ease : 1, A = this.D ||= new Float32Array(n + ne); this.R ||= new Float32Array(n + ne); D = this.R;
+        for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * r; D[i] = wear[i] * crease * A[i] + (puff ? puff[i] : 0); }
       }
       if (deep) { const B = D; D = this.R ||= new Float32Array(n + ne); for (let i = 0; i < n + ne; i++) D[i] = deep[i] ? 0 : B[i]; }
       for (let t = 0; t < tri.length; t += 3) {

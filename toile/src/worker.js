@@ -15,21 +15,23 @@ export function host(post) {
     post(info, [f.buffer]); sent++;
   }
 
-  function layout() {
+  function layout(fade) {
     const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, rim: s.rim, trim: Uint8Array.from(s.panel, p => q.mesh.panels[p].trim ? 1 : 0), marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
-    post({ t: 'layout', v: E.version, g, n: E.cloth.n, h: E.h });
+    post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 
-  let shown = -1;
+  let shown = -1, quiet = false, fine = false;
   function loop() {
     timer = 0; if (!playing) return;
     // the page returns each buffer once drawn: never run more than two frames ahead
     if (sent > 1) { timer = setTimeout(loop, 4); return; }
     const t = performance.now(), live = E.tick();
-    if (shown !== E.version) { shown = E.version; layout(); send(); }
+    // the detailed mesh settles out of sight; the page dissolves into it once it is still
+    if (E.hidden) { if (!quiet) { quiet = true; post({ t: 'detail' }); } }
+    else if (quiet = false, shown !== E.version) { const fade = E.refined ? 450 : fine && E.phase !== 'dress' ? 180 : 0; shown = E.version; fine = !!E.refined; layout(fade); send(); }
     else if (live || E.dirty) { E.dirty = false; send(); }
     const d = performance.now() - t; if (live) cost = cost ? cost * .9 + d * .1 : d;
-    if (!live) { playing = false; send(); post({ t: 'rest' }); return; }
+    if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
     timer = setTimeout(loop, Math.max(0, 16 - d));
   }
   function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
