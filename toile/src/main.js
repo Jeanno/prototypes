@@ -25,7 +25,7 @@ const DYE = /^#[0-9a-f]{6}$/i, RULES = {
   shape: { sex: [0, 1], weight: [-1, 1], muscle: [-1, 1], legs: [.85, 1.3], head: [.75, 1.35] }, wind: { w: [0, 9], from: [0, 360], gust: [0, 1] },
   style: { mode: [0, 4, 1], ink: [0, 1], width: [.5, 3], tones: [2, 7, 1], ghost: [0, 1] }, light: { az: [-99, 99], el: [.1, 1.5], soft: [0, 1], key: [0, 1.6], fill: [0, 1.2], warm: [-.6, 1] },
   mat: { density: [.02, 1], bend: [3e-7, 6e-4], stretch: [40, 4000], shear: [8, 1100], thick: [3e-4, .008], mu: [.01, 1], crease: [0, 2] }, look: { rough: [0, 1], gloss: [0, 1], sheen: [0, 1.6], alpha: [.1, 1], depth: [0, 1], weave: WEAVES.map(w => w[0]) },
-  skin: { c1: DYE, c2: DYE, c3: DYE, c4: DYE, lace: DYE, lining: DYE, trim: DYE, thread: DYE, print: [0, PRINTS.length - 1, 1], scale: [.01, .4], shift: [0, 1], stitch: [0, 2, 1] }, cam: { az: [-999, 999], el: [-.6, 1.45], span: [.18, 5], x: [-1.5, 2.4], y: [-1.5, 2.4], z: [-1.5, 2.4] },
+  skin: { c1: DYE, c2: DYE, c3: DYE, c4: DYE, lace: DYE, lining: DYE, trim: DYE, thread: DYE, print: [0, PRINTS.length - 1, 1], scale: [.01, .4], shift: [0, 1], stitch: [0, 2, 1], hems: [0, 2, 1], hem: DYE }, cam: { az: [-999, 999], el: [-.6, 1.45], span: [.18, 5], x: [-1.5, 2.4], y: [-1.5, 2.4], z: [-1.5, 2.4] },
 };
 const has = Object.hasOwn, nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 /** Copies the values that pass their rule from one object to another. */
@@ -40,7 +40,7 @@ const standing = p => typeof p === 'string' ? has(POSES, p) : !!p?.q && nums(p.o
 /** Fills gaps in a stored state, and drops anything this version does not know. */
 function mend(s) {
   // someone who never changed the first version's outfit or light gets today's
-  if (s?.wear?.top === 'shirt' && s.wear.bottom === 'pleats' && !s.wear.over && !s.wear.waist && !s.wear.neck && ['shirt', 'pleats'].every(k => !s.make?.[k] || same({ ...fresh(k), ...s.make[k] }, fresh(k)))) s.wear = START.wear;
+  if (s?.wear?.top === 'shirt' && s.wear.bottom === 'pleats' && !s.wear.over && !s.wear.waist && !s.wear.neck && ['shirt', 'pleats'].every(k => !s.make?.[k] || same(remake(k, s.make[k]), fresh(k)))) s.wear = START.wear;
   if (s?.light?.az === -.7 && s.light.el === .85 && s.light.key === 1 && s.light.fill === .5) s.light = START.light;
   const o = copy(START); for (const k of ['shape', 'wind', 'style', 'light']) sift(o[k], s?.[k], RULES[k]);
   if (typeof s?.wear === 'object' && s.wear) for (const k in o.wear) { const w = s.wear[k]; o.wear[k] = (k === 'shoes' ? has(SHOES, w) : k === 'hat' ? has(HATS, w) : has(GARMENTS, w) && GARMENTS[w].slot === k) ? w : null; }

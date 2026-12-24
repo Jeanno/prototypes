@@ -16,7 +16,7 @@ export function host(post) {
   }
 
   function layout(fade) {
-    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, rim: s.rim, trim: Uint8Array.from(s.panel, p => q.mesh.panels[p].trim ? 1 : 0), marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
+    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, rim: s.rim, trim: Uint8Array.from(s.panel, p => q.mesh.panels[p].trim ? 1 : 0), marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
     post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 

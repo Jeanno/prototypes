@@ -98,7 +98,7 @@ export class Draft {
     for (let k = 0; k < 4; k++) for (const s of this.seams) s.a.n = s.b.n = Math.max(s.a.n, s.b.n);
     for (const s of this.seams) s.a.kind = s.b.kind = s.kind;
 
-    const uv = [], tex = [], st = [], start = [], tri = [], dS = [], dH = [], panelOf = [];
+    const uv = [], tex = [], st = [], start = [], tri = [], dS = [], dH = [], dL = [], panelOf = [];
     this.panels.forEach((p, pi) => {
       const base = uv.length, poly = [], kinds = [];
       for (const e of p.edges) {
@@ -106,7 +106,7 @@ export class Draft {
         const r = resample(e.pts, e.n);
         for (let i = 0; i < e.n; i++) { poly.push(r[i]); kinds.push(e.kind); }
       }
-      const N = poly.length, h = Math.min(this.h, p.fine || 9);
+      const N = poly.length, low = p.edges.flatMap(e => Array(e.n).fill(e.name === 'hem' && e.kind === 'hem')), h = Math.min(this.h, p.fine || 9);
       p.edges.forEach((e, i) => { e.ids = Array.from({ length: e.n + 1 }, (_, k) => base + (e.first - base + k) % N); });
       const pts = poly.slice();
       if (p.grid) for (const q of p.grid(h)) pts.push(q);
@@ -138,13 +138,14 @@ export class Draft {
       }
       for (const [a, b, c] of T) sign >= 0 ? tri.push(base + a, base + b, base + c) : tri.push(base + a, base + c, base + b);
       pts.forEach((q, i) => {
-        let s = .05, m = .05;
+        let s = .05, m = .05, l = .12;
         for (let j = 0; j < N; j++) {
           if (kinds[j] === 'join') continue;
           const d = segDist(q, poly[j], poly[(j + 1) % N]);
           if (kinds[j] === 'hem') m = Math.min(m, d); else s = Math.min(s, d);
+          if (low[j]) l = Math.min(l, d);
         }
-        uv.push(q); tex.push(p.tex ? p.tex(q[0], q[1]) : q); st.push(p.st(q[0], q[1])); start.push(at[i]); dS.push(s); dH.push(m); panelOf.push(pi);
+        uv.push(q); tex.push(p.tex ? p.tex(q[0], q[1]) : q); st.push(p.st(q[0], q[1])); start.push(at[i]); dS.push(s); dH.push(m); dL.push(l); panelOf.push(pi);
       });
       p.outline = poly; p.count = uv.length - base; p.base = base;
     });
@@ -167,7 +168,7 @@ export class Draft {
     for (const p of this.panels) for (const e of p.edges) edgeIds[p.name + '.' + e.name] = e.ids.map(i => part[i]);
     return {
       n, x, part, uv: Float32Array.from(uv.flat()), tex: Float32Array.from(tex.flat()), st: Float32Array.from(st.flat()), marks: this.marks.map(m => ({ ...m, panel: this.panels.findIndex(p => p.name === m.panel) })), panelOf: Uint8Array.from(panelOf),
-      rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH),
+      rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH), dL: Float32Array.from(dL), // to the nearest seam, the nearest edge and the bottom hem
       edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, base: p.base, count: p.count, outline: p.outline, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
     };
   }

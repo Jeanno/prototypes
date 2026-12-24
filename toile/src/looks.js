@@ -9,7 +9,7 @@ export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === '
 export const shoeKey = k => 'shoe-' + k, hatKey = k => 'hat-' + k, keyIn = (slot, k) => slot === 'shoes' ? shoeKey(k) : slot === 'hat' ? hatKey(k) : k;
 export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : k.startsWith('hat-') ? HATS[k.slice(4)].name : GARMENTS[k].name;
 
-const NONE = { top: null, bottom: null, over: null, waist: null, neck: null, hat: null, shoes: null }, SKIRTS = new Set('circle pencil pleats gathered tiers points hilow'.split(' ')), all = () => true;
+const NONE = { top: null, bottom: null, over: null, waist: null, neck: null, hat: null, shoes: null }, SKIRTS = new Set('circle pencil pleats boxpleats invpleats accordion gathered tiers points hilow'.split(' ')), all = () => true;
 /**
  * The views: one kind of item each, alone on the doll, and the whole outfit last. first: what the view opens with.
  * frame: the joint the camera looks at, how far above it, and how much it takes in, as shares of the doll's height.
@@ -27,16 +27,18 @@ export const ITEMS = [
   { key: 'outfit', name: 'Full outfit' },
 ];
 export const itemOf = S => ITEMS.find(v => v.key === S.view), inView = v => inSlot(v.slot).filter(v.has);
+export const isSkirt = k => SKIRTS.has(k);
 /** What the doll has on in the view that is open. */
 export const wearing = S => { const v = itemOf(S); return v.slot ? { ...NONE, [v.slot]: S.solo[v.key] } : S.wear; };
 
-const base = { c1: '#8c93a0', c2: '#eef0f4', c3: '#b5404c', trim: '#8c93a0', thread: '#c8ccd6', print: 0, scale: .09, shift: 0, stitch: 1 };
+const base = { c1: '#8c93a0', c2: '#eef0f4', c3: '#b5404c', trim: '#8c93a0', thread: '#c8ccd6', print: 0, scale: .09, shift: 0, stitch: 1, hems: 0, hem: '#f4f3ee' };
 const dye = (c1, o = {}) => ({ ...base, c1, trim: c1, ...o });
 const SKINS = {
   tee: dye('#f3f1ea', { print: 2, c2: '#2b3a63', thread: '#d2cec2' }), tank: dye('#c8473f', { thread: '#e08a80' }), shirt: dye('#f5f6f8', { c2: '#9fb2d6', thread: '#cdd2de' }), sweater: dye('#d3a045', { c2: '#8a5a24', thread: '#e6c98f' }), hoodie: dye('#7e8794', { thread: '#aab1bb' }),
   slip: dye('#8b2f45', { thread: '#b06a7a' }), dress: dye('#c43c33', { c2: '#f4e6d8', thread: '#e08e84' }), robe: dye('#3f5f86', { c2: '#e9e4d6', thread: '#8ca6c4' }),
   trousers: dye('#c0ab8a', { c2: '#8b7552', thread: '#a08c6b' }), jeans: dye('#3f5c88', { thread: '#d99a4a', stitch: 2 }), wide: dye('#dcd3c0', { c2: '#a5977b', thread: '#bdb196' }), shorts: dye('#2e3c56', { thread: '#6d7a94' }),
   circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#2b3a63', { c2: '#8d9ab5', print: 5, shift: .36, trim: '#2b3658', thread: '#b9c2d6' }),
+  boxpleats: dye('#7a2f36', { c2: '#d9b9a6', thread: '#b27a7c' }), invpleats: dye('#5a6270', { c2: '#a9b1bf', thread: '#8c94a3' }), accordion: dye('#c7a9b8', { c2: '#f5ebf0', thread: '#e0cbd6' }),
   coat: dye('#b48e60', { c2: '#7b5c37', thread: '#8d6d45' }), jacket: dye('#3b2b27', { thread: '#6b534c' }), cape: dye('#5d2140', { thread: '#8f4d6e' }), cloak: dye('#37484f', { c2: '#71858c', thread: '#667a82' }),
   blouse: dye('#f4efe4', { c2: '#b9a37c', thread: '#d6cbb4' }), gi: dye('#f1efe8', { c2: '#9aa3b5', thread: '#cfcabc' }), empire: dye('#eef0ec', { c2: '#a9bcc9', thread: '#cdd2cb' }), gown: dye('#8f1f33', { c2: '#e7c98d', thread: '#b8586a' }),
   tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#e9c06a' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
@@ -55,8 +57,8 @@ export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 const plain = (c, thread) => ({ c1: c, trim: c, thread, print: 0 });
 /** Ways to browse: what each kind of clothing is good for drawing, and the pieces in it. */
 export const KINDS = [
-  ['daily', 'Everyday', 'tee tank shirt sweater hoodie dress trousers jeans bell wide shorts circle pleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt blazer waistcoat trousers pencil trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
-  ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao kurta sash'],
+  ['daily', 'Everyday', 'tee tank shirt sweater hoodie dress trousers jeans bell wide shorts circle pleats boxpleats invpleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt blazer waistcoat trousers pencil boxpleats invpleats trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
+  ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow accordion cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao kurta sash'],
   ['past', 'Historical', 'chiton empire blouse tabard waistcoat cape tiers'], ['hoods', 'Hoods and scarves', 'hoodie scarf poncho cloak'], ['sport', 'Sport and stretch', 'tee tank leggings joggers shorts gi hoodie puffer'],
   ['work', 'Workwear', 'labcoat apron shirt trousers jeans jacket tee'], ['outer', 'Outerwear', 'coat trench puffer jacket poncho cape cloak cardigan scarf'], ['lounge', 'Sleep and lounge', 'gownrobe slip robe wide kaftan joggers cardigan'], ['fantasy', 'Fantasy', 'tatters cloak tabard robe hanfu cape harem hilow sash belt'],
 ].map(([key, name, list]) => ({ key, name, has: new Set(list.split(' ')) }));

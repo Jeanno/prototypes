@@ -8,7 +8,7 @@ import { GRIPS } from './posing.js';
 import { LENSES, VIEWS } from './stage.js';
 import { THUMBS } from './thumbs.js';
 import { HATS } from './hats.js';
-import { SLOTS, KINDS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf } from './looks.js';
+import { SLOTS, KINDS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf, isSkirt } from './looks.js';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
@@ -61,10 +61,11 @@ export const panels = {
         h('h3', {}, 'Weave'), chips('weave', WEAVES, L.weave, k => app.change(() => { m.look.weave = k; if (!L.depth) m.look.depth = .5; })), T('l-depth', 'Weave strength', L.depth, 0, 1, pct, look('depth'), false)),
       sec('Colour and pattern',
         h('div.dyes', {}, DYES.map((d, i) => h('button.dye', { type: 'button', id: 'dye-' + i, title: d[0], 'aria-label': d[0], style: `background:linear-gradient(135deg,${d[1]} 62%,${d[2]} 62%)`, onclick: () => app.change(() => Object.assign(m.skin, dyed(d))) }))),
-        sw([['c1', 'Main'], ['c2', 'Second'], ['c3', 'Line'], ['trim', 'Trim'], ['thread', 'Thread']]),
+        sw([['c1', 'Main'], ['c2', 'Second'], ['c3', 'Line'], ['trim', 'Trim'], ['thread', 'Thread'], ...(isSkirt(sel) && m.skin.hems > 0 ? [['hem', 'Hem']] : [])]),
         chips('print', PRINTS.map((p, i) => [i, p]), m.skin.print, k => app.change(() => { m.skin.print = k; })),
         m.skin.print > 0 && T('s-scale', 'Pattern repeat', m.skin.scale * 100, 2, 30, x => x.toFixed(1) + ' cm', x => skin('scale', x / 100)),
         m.skin.print > 0 && T('s-shift', 'Pattern position', m.skin.shift, 0, 1, pct, x => skin('shift', x), false),
+        isSkirt(sel) && [h('h3', {}, 'Hem stripes'), chips('hems', [[0, 'None'], [2, 'Two stripes']], m.skin.hems, k => app.change(() => { m.skin.hems = k; }))],
         h('h3', {}, 'Stitching'), chips('stitch', [[0, 'Hidden'], [1, 'Fine'], [2, 'Bold']], m.skin.stitch, k => app.change(() => { m.skin.stitch = k; }))),
       reset(app, () => { m.mat = {}; m.look = {}; }, `Reset to ${F.name.toLowerCase()}`, !changed),
     ];
