@@ -1,4 +1,4 @@
-import { smooth } from './math.js?v=aaa662b8d8';
+import { smooth } from './math.js?v=f9a7df725d';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 
 /**
@@ -54,7 +54,7 @@ export class Surface {
       for (const v of [A, ab, ca, ab, B, bc, ca, bc, C, ab, bc, ca]) { R[o] = v; T[o++] = src[v]; }
       for (const [i, j, I, J, M] of [[a, b, A, B, ab], [b, c, B, C, bc], [c, a, C, A, ca]]) if (opp[E.get(key(part[i], part[j])) * 2 + 1] < 0) rim.push(I, M, M, J);
     }
-    this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.NG = new Float32Array(groups.size * 3);
+    this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.turn = R.map(v => grp[v] * 3); this.NG = new Float32Array(groups.size * 3);
     this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.hem = Float32Array.from(hem); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
     this.edge = new Float32Array(src.length * 2); for (let i = 0; i < src.length; i++) { this.edge[i * 2] = dS[i]; this.edge[i * 2 + 1] = dH[i]; }
     // quilted channels stand away from the cloth between their stitching lines
@@ -85,7 +85,7 @@ export class Surface {
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
   update(x, o, strain, cover, sunk, pos, nrm, str, at, ease = .15) {
-    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, index, group, NG, crease } = this, wear = crease ? this.wear : null;
+    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, turn, group, NG, crease } = this, wear = crease ? this.wear : null;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
       if (r === 2) { P[q] = x[a]; P[q + 1] = x[a + 1]; P[q + 2] = x[a + 2]; }
@@ -99,8 +99,8 @@ export class Surface {
     }
     for (let e = 0; e < ne; e++) {
       const a = (o + ends[e * 2]) * 3, b = (o + ends[e * 2 + 1]) * 3, q = (n + e) * 3;
-      if (hard[e]) for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .5;
-      else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .375 + (x[c + k] + x[f + k]) * .125; }
+      if (hard[e]) { P[q] = (x[a] + x[b]) * .5; P[q + 1] = (x[a + 1] + x[b + 1]) * .5; P[q + 2] = (x[a + 2] + x[b + 2]) * .5; }
+      else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; P[q] = (x[a] + x[b]) * .375 + (x[c] + x[f]) * .125; P[q + 1] = (x[a + 1] + x[b + 1]) * .375 + (x[c + 1] + x[f + 1]) * .125; P[q + 2] = (x[a + 2] + x[b + 2]) * .375 + (x[c + 2] + x[f + 2]) * .125; }
       X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2; V[n + e] = Math.max(V[ends[e * 2]], V[ends[e * 2 + 1]]);
     }
     // what runs down inside a waistband or under a belt is drawn well below it
@@ -118,10 +118,10 @@ export class Surface {
       if (deep) { const B = D; D = this.R ||= new Float32Array(n + ne); for (let i = 0; i < n + ne; i++) D[i] = deep[i] ? 0 : B[i]; }
       for (let t = 0; t < tri.length; t += 3) {
         const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, A = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        for (const q of [a, b, c]) { PN[q] += nx; PN[q + 1] += ny; PN[q + 2] += nz; PA[q / 3] += A; }
+        PN[a] += nx; PN[a + 1] += ny; PN[a + 2] += nz; PN[b] += nx; PN[b + 1] += ny; PN[b + 2] += nz; PN[c] += nx; PN[c + 1] += ny; PN[c + 2] += nz; PA[tri[t]] += A; PA[tri[t + 1]] += A; PA[tri[t + 2]] += A;
       }
       // no crease is drawn where the cloth itself folds sharply, nor on the two sides that lie close together there
-      for (let i = 0; i < n + ne; i++) { const q = i * 3, L = Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1; PN[q] /= L; PN[q + 1] /= L; PN[q + 2] /= L; PA[i] = smooth(.86, .985, L / (PA[i] || 1)); }
+      for (let i = 0; i < n + ne; i++) { const q = i * 3, L = Math.sqrt(PN[q] * PN[q] + PN[q + 1] * PN[q + 1] + PN[q + 2] * PN[q + 2]) || 1; PN[q] /= L; PN[q + 1] /= L; PN[q + 2] /= L; PA[i] = smooth(.86, .985, L / (PA[i] || 1)); }
       for (let r = 0; r < 2; r++) for (let k = 0; k < tri.length; k += 3) { const t = r ? tri.length - 3 - k : k, a = tri[t], b = tri[t + 1], c = tri[t + 2], m = Math.min(PA[a], PA[b], PA[c]) + NEAR; if (PA[a] > m) PA[a] = m; if (PA[b] > m) PA[b] = m; if (PA[c] > m) PA[c] = m; }
       for (let i = 0; i < n + ne; i++) { const q = i * 3, l = D[i] * PA[i]; P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
     }
@@ -129,11 +129,11 @@ export class Surface {
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az;
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      for (let k = 0; k < 3; k++) { const g = group[index[t + k]] * 3; NG[g] += nx; NG[g + 1] += ny; NG[g + 2] += nz; }
+      const d = turn[t], e = turn[t + 1], f = turn[t + 2]; NG[d] += nx; NG[d + 1] += ny; NG[d + 2] += nz; NG[e] += nx; NG[e + 1] += ny; NG[e + 2] += nz; NG[f] += nx; NG[f + 1] += ny; NG[f + 2] += nz;
     }
     for (let i = 0; i < count; i++) {
-      const r = (at + i) * 3, s = src[i] * 3, g = group[i] * 3, l = 1 / (Math.sqrt(NG[g] ** 2 + NG[g + 1] ** 2 + NG[g + 2] ** 2) || 1);
-      pos[r] = P[s]; pos[r + 1] = P[s + 1]; pos[r + 2] = P[s + 2]; nrm[r] = NG[g] * l; nrm[r + 1] = NG[g + 1] * l; nrm[r + 2] = NG[g + 2] * l; str[at + i] = X[src[i]];
+      const r = (at + i) * 3, s = src[i] * 3, g = group[i] * 3, X0 = NG[g], Y0 = NG[g + 1], Z0 = NG[g + 2], l = 1 / (Math.sqrt(X0 * X0 + Y0 * Y0 + Z0 * Z0) || 1);
+      pos[r] = P[s]; pos[r + 1] = P[s + 1]; pos[r + 2] = P[s + 2]; nrm[r] = X0 * l; nrm[r + 1] = Y0 * l; nrm[r + 2] = Z0 * l; str[at + i] = X[src[i]];
     }
   }
 }

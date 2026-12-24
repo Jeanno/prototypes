@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=aaa662b8d8';
-import { normals } from './body.js?v=aaa662b8d8';
-import { Flesh, Grid } from './flesh.js?v=aaa662b8d8';
-import { Wind } from './wind.js?v=aaa662b8d8';
+import { smooth, clamp } from './math.js?v=f9a7df725d';
+import { normals } from './body.js?v=f9a7df725d';
+import { Flesh, Grid, Pairs } from './flesh.js?v=f9a7df725d';
+import { Wind } from './wind.js?v=f9a7df725d';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -109,15 +109,15 @@ export class Cloth {
     this.holds = null; this.w0 = this.idle = null; this.still = 0; this.frames = 0; this._sd = this._so = this._sunk = null; this.drawn = -1;
     const short = new Float32Array(n).fill(9); for (let k = 0; k < eL.length; k++) { const a = eI[k * 2], b = eI[k * 2 + 1]; short[a] = Math.min(short[a], eL[k]); short[b] = Math.min(short[b], eL[k]); }
     for (let i = 0; i < n; i++) this.rad[i] = Math.min(this.rad[i], short[i] * 1.05); // pleats are narrow at the waist
-    this.gap = new Map();
+    this.gap = new Pairs(); this.byS = new Uint32Array(n + 1); this.by = new Uint32Array(1 << 16);
     for (const g of list) {
       const X = g.mesh.x, N = g.mesh.n, r = g.h * .75, G = this.grid; G.build(X, N); const c = G.c, { start, items } = G;
       for (let i = 0; i < N; i++) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
         const k = G.key(Math.floor(X[i * 3] / c) + a, Math.floor(X[i * 3 + 1] / c) + b, Math.floor(X[i * 3 + 2] / c) + d);
-        for (let e = start[k], z = start[k + 1]; e < z; e++) { const j = items[e]; if (j <= i) continue; const q = Math.hypot(X[i * 3] - X[j * 3], X[i * 3 + 1] - X[j * 3 + 1], X[i * 3 + 2] - X[j * 3 + 2]); if (q < r) this.gap.set((g.at + i) * 65536 + g.at + j, q * .85); }
+        for (let e = start[k], z = start[k + 1]; e < z; e++) { const j = items[e]; if (j <= i) continue; const q = Math.hypot(X[i * 3] - X[j * 3], X[i * 3 + 1] - X[j * 3 + 1], X[i * 3 + 2] - X[j * 3 + 2]); if (q < r) this.gap.set(g.at + i, g.at + j, q * .85); }
       }
     }
-    for (let k = 0; k < eL.length; k++) { const a = Math.min(eI[k * 2], eI[k * 2 + 1]), b = Math.max(eI[k * 2], eI[k * 2 + 1]), q = a * 65536 + b, l = eL[k] * .9; if (l < this.rad[a]) this.gap.set(q, Math.min(this.gap.get(q) ?? l, l)); }
+    for (let k = 0; k < eL.length; k++) { const a = Math.min(eI[k * 2], eI[k * 2 + 1]), b = Math.max(eI[k * 2], eI[k * 2 + 1]), l = eL[k] * .9; if (l < this.rad[a]) { const q = this.gap.get(a, b); this.gap.set(a, b, q < 0 ? l : Math.min(q, l)); } }
     this.tether();
     // handles survive a re-cut: take hold again at the same spot
     if (this.regrab) { this.grabs.clear(); for (const [id, g] of this.regrab) { let b = 1e9, c = -1; for (let i = 0; i < n; i++) { const d = (this.x[i * 3] - g.at[0]) ** 2 + (this.x[i * 3 + 1] - g.at[1]) ** 2 + (this.x[i * 3 + 2] - g.at[2]) ** 2; if (d < b) { b = d; c = i; } } if (b < .01) { this.grab(id, c, .035); Object.assign(this.grabs.get(id), { to: g.to, local: g.local }); } } this.regrab = null; }
@@ -239,29 +239,41 @@ export class Cloth {
   }
 
   /** Skin pressed against other skin (armpit, groin, bent knee) leaves no room for cloth: only cloth that belongs to that limb still feels it. */
+  thin() {
+    // fingers and toes are a third of all skin points: one in each few millimetres answers for its neighbours in squeeze()
+    const { body } = this, stand = Uint32Array.from({ length: body.n }, (_, i) => i), digits = [], kin = new Map(), R = body.rest, Q = body.restNrm;
+    for (let i = 0; i < body.meta.bodyVerts; i++) {
+      const b = body.meta.bones[body.a.skinIndex[i * 4]]; if (!/^(finger|toes)/.test(b)) continue; const L = kin.get(b) || kin.set(b, []).get(b), o = i * 3;
+      const s = L.find(j => (R[o] - R[j * 3]) ** 2 + (R[o + 1] - R[j * 3 + 1]) ** 2 + (R[o + 2] - R[j * 3 + 2]) ** 2 < 6.4e-5 && Q[o] * Q[j * 3] + Q[o + 1] * Q[j * 3 + 1] + Q[o + 2] * Q[j * 3 + 2] > .6);
+      if (s === undefined) L.push(i); else { stand[i] = s; digits.push(i); }
+    }
+    return { stand, digits };
+  }
   squeeze(part = 1) {
-    const { b1, bn, body, bodyGrid: G } = this, N = body.meta.bodyVerts, { start, items, c } = G, { off, limb } = this, reg = body.region, S = this._sq = (this._sq || 0) + 1;
+    const { b1, bn, body, bodyGrid: G } = this, N = body.meta.bodyVerts, { start, items, c } = G, { off, limb } = this, { stand, digits } = this.pads ||= this.thin(), reg = body.region, S = this._sq = (this._sq || 0) + 1, six = G.pack(b1, bn);
     for (let i = S % part; i < N; i += part) {
-      if (reg[i] === 5) continue;
+      if (reg[i] === 5 || stand[i] !== i) continue;
       const X = b1[i * 3], Y = b1[i * 3 + 1], Z = b1[i * 3 + 2], a = bn[i * 3], b = bn[i * 3 + 1], d = bn[i * 3 + 2]; let hit = 0;
       const qx = X + a * .012, qy = Y + b * .012, qz = Z + d * .012, ix = Math.floor(qx / c - .5), iy = Math.floor(qy / c - .5), iz = Math.floor(qz / c - .5);
       for (let k = 0; k < 8 && !(hit & 1); k++) { // 1 against an arm, 2 against itself, 3 thigh against belly
         const h = G.key(ix + (k & 1), iy + (k >> 1 & 1), iz + (k >> 2));
+        if (start[h] === start[h + 1] || !G.faces(start[h], X, Y, Z, .0009, a, b, d, -.35)) continue;
         for (let e = start[h], z = start[h + 1]; e < z; e++) {
-          const j = items[e] * 3; if (a * bn[j] + b * bn[j + 1] + d * bn[j + 2] > -.35) continue;
-          const dx = X - b1[j], dy = Y - b1[j + 1], dz = Z - b1[j + 2]; if (dx * dx + dy * dy + dz * dz > .0009) continue;
-          if (dx * bn[j] + dy * bn[j + 1] + dz * bn[j + 2] < .014 && dx * a + dy * b + dz * d < .004) { const l = limb[items[e]]; hit = l === limb[i] ? 2 : (l | limb[i]) & 6 ? 1 : 3; if (hit & 1) break; }
+          const j = e * 6; if (a * six[j + 3] + b * six[j + 4] + d * six[j + 5] > -.35) continue;
+          const dx = X - six[j], dy = Y - six[j + 1], dz = Z - six[j + 2]; if (dx * dx + dy * dy + dz * dz > .0009) continue;
+          if (dx * six[j + 3] + dy * six[j + 4] + dz * six[j + 5] < .014 && dx * a + dy * b + dz * d < .004) { const l = limb[items[e]]; hit = l === limb[i] ? 2 : (l | limb[i]) & 6 ? 1 : 3; if (hit & 1) break; }
         }
       }
       off[i] = hit;
     }
+    for (let e = 0; e < digits.length; e++) off[digits[e]] = off[stand[digits[e]]];
   }
 
   collide() {
     const { n, x, near, hasC, cp, b0, b1, bn, body, bodyGrid: G } = this;
-    if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
+    if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.cells = G.bounds(G.sort(b0), 3, this.cells); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
     const { off, home, limb, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
-    const c = G.c, { start, items } = G, size = G.size;
+    const c = G.c, { start, items, at } = G, B = this.cells, { start: rS, ring: rV } = this.flesh;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
       const had = hasC[i]; hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i];
@@ -269,13 +281,14 @@ export class Cloth {
       let best = c * c * 1.2, bv = near[i];
       if (bv >= 0) {
         best = (b0[bv * 3] - X) ** 2 + (b0[bv * 3 + 1] - Y) ** 2 + (b0[bv * 3 + 2] - Z) ** 2; let from = -1;
-        while (from !== bv) { from = bv; for (let e = vtStart[from], z = vtStart[from + 1]; e < z; e++) for (let k = 0, t = vt[e] * 3; k < 3; k++) { const v = tris[t + k]; if (off[v] && !(hm & limb[v])) continue; const d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < best) { best = d; bv = v; } } }
+        while (from !== bv) { from = bv; for (let e = rS[from], z = rS[from + 1]; e < z; e++) { const v = rV[e]; if (off[v] && !(hm & limb[v])) continue; const d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < best) { best = d; bv = v; } } }
         if (best > .006 || off[bv] && !(hm & limb[bv])) { bv = -1; best = c * c * 1.2; }
       }
       if (bv < 0 || (i + this.frames) % 4 === 0) { // another part of the body takes over only when it is clearly nearer, or cloth in a crease would be thrown between the two
         if (bv >= 0 && had && (X - cp[i * 9] - cp[i * 9 + 6]) * cp[i * 9 + 3] + (Y - cp[i * 9 + 1] - cp[i * 9 + 7]) * cp[i * 9 + 4] + (Z - cp[i * 9 + 2] - cp[i * 9 + 8]) * cp[i * 9 + 5] < .009) best *= .5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
         const k = G.key(ix + a, iy + b, iz + d);
-        for (let e = start[k], z = start[k + 1]; e < z; e++) { const v = items[e]; if (off[v] && !(hm & limb[v])) continue; const dx = b0[v * 3] - X, dy = b0[v * 3 + 1] - Y, dz = b0[v * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q < best) { best = q; bv = v; } }
+        const s = start[k], y = start[k + 1]; if (s === y) continue; const o = s * 6, gx = X < B[o] ? B[o] - X : X > B[o + 3] ? X - B[o + 3] : 0, gy = Y < B[o + 1] ? B[o + 1] - Y : Y > B[o + 4] ? Y - B[o + 4] : 0, gz = Z < B[o + 2] ? B[o + 2] - Z : Z > B[o + 5] ? Z - B[o + 5] : 0; if (gx * gx + gy * gy + gz * gz >= best) continue;
+        for (let e = s; e < y; e++) { const dx = at[e * 3] - X, dy = at[e * 3 + 1] - Y, dz = at[e * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q >= best) continue; const v = items[e]; if (off[v] && !(hm & limb[v])) continue; best = q; bv = v; }
       } }
       if (bv < 0) {
         // deep inside or far away: walk from the last known vertex
@@ -309,13 +322,13 @@ export class Cloth {
 
   /** Self-contact pairs within a garment and ordered contacts between layers. */
   pairUp() {
-    const { n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x);
+    const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x);
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle, { ringS, ring, face, knot } = this, M = this._mr?.length === n ? this._mr.fill(-1) : this._mr = new Int32Array(n).fill(-1); let np = 0, nl = 0, nc = 0; const { cand, cnt } = this, maxC = cand.length - 2; cnt.fill(0); const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     const H = this.size, reach = (H + .0025) ** 2, tight = (H * .9) ** 2, far = Math.min(c, H * .75 + .0085), far2 = far * far;
     for (let i = 0; i < n; i++) {
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c), g = gid[i], r = rad[i] + .0085; if (idle && idle[i]) continue;
       let dn = far2, jn = -1, up = far2, ju = -1, df = this.fold2, jf = -1; const still = knot[i] > 30;
-      M[i] = i; for (let e = ringS[i]; e < ringS[i + 1]; e++) { const a = ring[e]; M[a] = i; for (let f = ringS[a]; f < ringS[a + 1]; f++) M[ring[f]] = i; }
+      M[i] = i; for (let e = twoS[i], z = twoS[i + 1]; e < z; e++) M[two[e]] = i;
       for (let s = i * 2; s < i * 2 + 2; s++) if (face[s] >= 0) this.follow(i, s, M, still);
       const lx = X - ix * c < far ? -1 : 0, hx = ix * c + c - X < far ? 1 : 0, ly = Y - iy * c < far ? -1 : 0, hy = iy * c + c - Y < far ? 1 : 0, lz = Z - iz * c < far ? -1 : 0, hz = iz * c + c - Z < far ? 1 : 0;
       for (let a = lx; a <= hx; a++) for (let b = ly; b <= hy; b++) for (let d = lz; d <= hz; d++) {
@@ -332,11 +345,11 @@ export class Cloth {
             if (q < 4e-4 && (cut || hasC[i] && hasC[j] && limb[near[i]] !== limb[near[j]])) {
               const s = (cut ? this.under(i) : near[i]) * 3, t = (cut ? this.under(j) : near[j]) * 3; let a = bn[t] - bn[s], b = bn[t + 1] - bn[s + 1], c = bn[t + 2] - bn[s + 2]; const l = Math.sqrt(a * a + b * b + c * c);
               if (l > 1.1) {
-                a /= l; b /= l; c /= l; const h = -(dx * a + dy * b + dz * c), m = gap.get(i * 65536 + j) ?? rad[i];
+                a /= l; b /= l; c /= l; const h = -(dx * a + dy * b + dz * c), g0 = gap.get(i, j), m = g0 < 0 ? rad[i] : g0;
                 if (q - h * h < .8 * m * m && h < m + .006) { pairN[np * 3] = a; pairN[np * 3 + 1] = b; pairN[np * 3 + 2] = c; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = m; } if (h < m) continue;
               }
             }
-            if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = Math.min(gap.get(i * 65536 + j) ?? 1, rad[i]); }
+            if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; const g0 = gap.get(i, j); pairR[np++] = g0 < 0 ? rad[i] : Math.min(g0, rad[i]); }
           }
           else if (!own && !(home[i] & home[j])) continue; else if (own ? over > 0 : layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
         }
@@ -365,6 +378,13 @@ export class Cloth {
     this.nPairs = np; this.nLay = nl;
     for (let i = 0; i < n; i++) cnt[i + 1] += cnt[i]; const A = this._ca?.length === n + 1 ? this._ca : this._ca = new Uint32Array(n + 1), L = this.close; A.set(cnt);
     for (let k = 0; k < nc; k += 2) { const i = cand[k], j = cand[k + 1]; L[A[i]++] = j; L[A[j]++] = i; }
+    // the triangles round those neighbours, each once: what scan() tests every edge at the point against
+    const { byS, vtS: vS, vt: vT } = this, nt = tri.length / 3, seen = this._bs?.length === nt ? this._bs.fill(-1) : this._bs = new Int32Array(nt).fill(-1); let by = this.by, m = 0;
+    for (let i = 0; i < n; i++) {
+      byS[i] = m; if (cnt[i] === cnt[i + 1]) continue; for (let e = vS[i]; e < vS[i + 1]; e++) seen[vT[e] / 3] = i;
+      for (let g = cnt[i], z = cnt[i + 1]; g < z; g++) { const j = L[g]; if (m + 64 > by.length) { const b = new Uint32Array(by.length * 2); b.set(by); this.by = by = b; } for (let f = vS[j], y = vS[j + 1]; f < y; f++) { const T = vT[f] / 3; if (seen[T] !== i) { seen[T] = i; by[m++] = T; } } }
+    }
+    byS[n] = m;
   }
 
   /**
@@ -390,7 +410,7 @@ export class Cloth {
   meet(i, j, s) { if (this.tang[i] || this.tang[j]) return; const f = this.facing(i, j); if (f.side > .003 || Math.abs(f.d) < 2e-4) return; this.face[s] = j; this.faceS[s] = f.d > 0 ? 1 : -1; }
   press(i, s, nl) {
     const { face, faceS, lay, layF, th, gap, tang, knot } = this, j = face[s], f = this.facing(i, j), k = faceS[s], d = f.d * k; if (d < -.012) { face[s] = -1; return nl; }
-    const T = Math.min((th[i] + th[f.a]) * .5 + .0012, gap.get(i < j ? i * 65536 + j : j * 65536 + i) ?? 1); if (f.side > .004 || d > T + .009 || (nl + 1) * 4 > lay.length) return nl;
+    const g0 = i < j ? gap.get(i, j) : gap.get(j, i), T = Math.min((th[i] + th[f.a]) * .5 + .0012, g0 < 0 ? 1 : g0); if (f.side > .004 || d > T + .009 || (nl + 1) * 4 > lay.length) return nl;
     const o = nl * 4, q = nl * 7; lay[o] = i; lay[o + 1] = f.a; lay[o + 2] = f.b; lay[o + 3] = f.c; layF[q] = f.x * k; layF[q + 1] = f.y * k; layF[q + 2] = f.z * k; layF[q + 3] = f.u; layF[q + 4] = f.v; layF[q + 5] = f.w; layF[q + 6] = T; return nl + 1;
   }
 
@@ -401,11 +421,13 @@ export class Cloth {
     this.mE = Uint32Array.from(E); this.xI = new Uint32Array(5 * 4096); this.xF = new Float64Array(8 * 4096); this.nX = 0; this.hitI = new Uint32Array(2 * 4096); this.hitF = new Float64Array(3 * 4096); this.nHit = 0;
     const S = new Uint32Array(n + 1); for (let i = 0; i < E.length; i += 4) { S[E[i] + 1]++; S[E[i + 1] + 1]++; } for (let i = 0; i < n; i++) S[i + 1] += S[i];
     const N = new Uint32Array(S[n]), at = S.slice(); for (let i = 0; i < E.length; i += 4) { N[at[E[i]]++] = E[i + 1]; N[at[E[i + 1]]++] = E[i]; } this.ringS = S; this.ring = N;
+    const T = [], seen = new Int32Array(n).fill(-1); this.twoS = new Uint32Array(n + 1); // neighbours, and neighbours of neighbours
+    for (let i = 0; i < n; i++) { seen[i] = i; const add = v => { if (seen[v] !== i) { seen[v] = i; T.push(v); } }; for (let e = S[i]; e < S[i + 1]; e++) { add(N[e]); for (let f = S[N[e]]; f < S[N[e] + 1]; f++) add(N[f]); } this.twoS[i + 1] = T.length; } this.two = Uint32Array.from(T);
   }
 
   /** Lists edges that pierce triangles: edge, triangle, where along the edge and in the triangle. */
   scan(moved) {
-    const { x, tri, vtS, vt, mE, cnt, close: L, near, off, hitI, hitF } = this, wedged = i => near[i] >= 0 && off[near[i]] === 1; // nothing can come free inside an armpit
+    const { x, tri, mE, cnt, close: L, near, off, hitI, hitF, byS, by } = this, wedged = i => near[i] >= 0 && off[near[i]] === 1; // nothing can come free inside an armpit
     const nt = tri.length / 3, seen = this._sn?.length === nt ? this._sn : this._sn = new Int32Array(nt), pl = this._pl?.length === nt * 4 ? this._pl : this._pl = new Float64Array(nt * 4); seen.fill(-1); let nx = 0; const hot = this._hot?.length === this.n ? this._hot : this._hot = new Uint8Array(this.n);
     if (moved) { // look again only where something was put back
       const { ringS, ring } = this, warm = i => { for (let g = cnt[i]; g < cnt[i + 1]; g++) hot[L[g]] = 1; }; hot.fill(0);
@@ -413,15 +435,15 @@ export class Cloth {
       for (let k = 0; k < this.nHit; k++) { const e = hitI[k * 2]; if (hot[mE[e]] || hot[mE[e + 1]]) continue; hitI[nx * 2] = e; hitI[nx * 2 + 1] = hitI[k * 2 + 1]; for (let c = 0; c < 3; c++) hitF[nx * 3 + c] = hitF[k * 3 + c]; nx++; }
     }
     for (let t = 0; t < nt; t++) {
-      const a = tri[t * 3], b = tri[t * 3 + 1], c = tri[t * 3 + 2]; if (cnt[a] === cnt[a + 1] && cnt[b] === cnt[b + 1] && cnt[c] === cnt[c + 1]) continue;
+      const a = tri[t * 3], b = tri[t * 3 + 1], c = tri[t * 3 + 2]; if (moved && !(moved[a] || moved[b] || moved[c]) || cnt[a] === cnt[a + 1] && cnt[b] === cnt[b + 1] && cnt[c] === cnt[c + 1]) continue;
       const A = a * 3, B = b * 3, C = c * 3, ax = x[A], ay = x[A + 1], az = x[A + 2], ux = x[B] - ax, uy = x[B + 1] - ay, uz = x[B + 2] - az, vx = x[C] - ax, vy = x[C + 1] - ay, vz = x[C + 2] - az, X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx, o = t * 4;
       pl[o] = X; pl[o + 1] = Y; pl[o + 2] = Z; pl[o + 3] = X * ax + Y * ay + Z * az;
     }
     for (let e = 0; e < mE.length; e += 4) {
       const p = mE[e], q = mE[e + 1]; if (moved && !hot[p] && !hot[q] || cnt[p] === cnt[p + 1] && cnt[q] === cnt[q + 1] || wedged(p) || wedged(q)) continue;
       const P = p * 3, Q = q * 3, px = x[P], py = x[P + 1], pz = x[P + 2], qx = x[Q], qy = x[Q + 1], qz = x[Q + 2], dx = qx - px, dy = qy - py, dz = qz - pz;
-      for (let side = 0; side < 2; side++) for (let g = cnt[side ? q : p], ge = cnt[(side ? q : p) + 1]; g < ge; g++) for (let f = vtS[L[g]], fe = vtS[L[g] + 1]; f < fe; f++) {
-        const t = vt[f], T = t / 3 | 0; if (seen[T] === e) continue; seen[T] = e; const o = T * 4, X = pl[o], Y = pl[o + 1], Z = pl[o + 2], W = pl[o + 3]; if ((X * px + Y * py + Z * pz > W) === (X * qx + Y * qy + Z * qz > W)) continue;
+      for (let side = 0; side < 2; side++) for (let f = byS[side ? q : p], fe = byS[(side ? q : p) + 1]; f < fe; f++) {
+        const T = by[f], o = T * 4, X = pl[o], Y = pl[o + 1], Z = pl[o + 2], W = pl[o + 3]; if ((X * px + Y * py + Z * pz > W) === (X * qx + Y * qy + Z * qz > W) || seen[T] === e) continue; seen[T] = e; const t = T * 3;
         const a = tri[t], b = tri[t + 1], c = tri[t + 2]; if (a === p || a === q || b === p || b === q || c === p || c === q) continue;
         const A = a * 3, B = b * 3, C = c * 3, ux = x[B] - x[A], uy = x[B + 1] - x[A + 1], uz = x[B + 2] - x[A + 2], vx = x[C] - x[A], vy = x[C + 1] - x[A + 1], vz = x[C + 2] - x[A + 2];
         const hx = dy * vz - dz * vy, hy = dz * vx - dx * vz, hz = dx * vy - dy * vx, det = ux * hx + uy * hy + uz * hz; if (det < 1e-14 && det > -1e-14) continue;
@@ -656,7 +678,7 @@ export class Cloth {
   strain(out = new Float32Array(this.n)) {
     const c = this._sc ||= new Float32Array(this.n); if (c.length !== this.n) return (this._sc = null, this.strain(out)); out.fill(0); c.fill(0);
     const { eI, eL, eC, x } = this;
-    for (let k = 0; k < eL.length; k++) { const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, s = (Math.hypot(x[a] - x[b], x[a + 1] - x[b + 1], x[a + 2] - x[b + 2]) / eL[k] - 1) / Math.sqrt(eC[k] * 100); out[i] += s; out[j] += s; c[i]++; c[j]++; }
+    for (let k = 0; k < eL.length; k++) { const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, s = (Math.sqrt((x[a] - x[b]) ** 2 + (x[a + 1] - x[b + 1]) ** 2 + (x[a + 2] - x[b + 2]) ** 2) / eL[k] - 1) / Math.sqrt(eC[k] * 100); out[i] += s; out[j] += s; c[i]++; c[j]++; }
     for (let i = 0; i < this.n; i++) out[i] /= c[i] || 1; return out;
   }
 }

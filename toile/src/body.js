@@ -1,4 +1,4 @@
-import { lerp, smooth, clamp } from './math.js?v=aaa662b8d8';
+import { lerp, smooth, clamp } from './math.js?v=f9a7df725d';
 
 const TYPES = { int16: Int16Array, uint16: Uint16Array, float32: Float32Array, uint8: Uint8Array, int8: Int8Array };
 
@@ -82,18 +82,16 @@ export class Body {
         T[q + 3] = M[q + 3] - M[q] * x - M[q + 1] * y - M[q + 2] * z;
       }
     }
-    const m = new Float64Array(12);
     for (let v = 0; v < n; v++) {
-      m.fill(0);
-      for (let k = 0; k < 4; k++) {
-        const w = sw[v * 4 + k]; if (!w) break;
-        const o = si[v * 4 + k] * 12, f = w / 255;
-        for (let c = 0; c < 12; c++) m[c] += T[o + c] * f;
+      let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, j = 0, p = 0, q = 0, r = 0;
+      for (let k = v * 4, z = k + 4; k < z; k++) {
+        const w = sw[k] / 255; if (!w) break; const o = si[k] * 12;
+        a += T[o] * w; b += T[o + 1] * w; c += T[o + 2] * w; d += T[o + 3] * w; e += T[o + 4] * w; f += T[o + 5] * w; g += T[o + 6] * w; h += T[o + 7] * w; j += T[o + 8] * w; p += T[o + 9] * w; q += T[o + 10] * w; r += T[o + 11] * w;
       }
       const i = v * 3, x = rest[i], y = rest[i + 1], z = rest[i + 2];
-      pos[i] = m[0] * x + m[1] * y + m[2] * z + m[3];
-      pos[i + 1] = m[4] * x + m[5] * y + m[6] * z + m[7];
-      pos[i + 2] = m[8] * x + m[9] * y + m[10] * z + m[11];
+      pos[i] = a * x + b * y + c * z + d;
+      pos[i + 1] = e * x + f * y + g * z + h;
+      pos[i + 2] = j * x + p * y + q * z + r;
     }
     normals(pos, this.tris, nrm);
   }

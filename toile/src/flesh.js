@@ -1,4 +1,4 @@
-import { normals } from './body.js?v=aaa662b8d8';
+import { normals } from './body.js?v=f9a7df725d';
 
 /** Hash grid over points. */
 export class Grid {
@@ -20,6 +20,34 @@ export class Grid {
     const { items, count } = this; if (!(this.at?.length >= count * 3)) this.at = new Float32Array(items.length * 3); const { at } = this;
     for (let e = 0; e < count; e++) { const o = e * 3, i = items[e] * 3; at[o] = x[i]; at[o + 1] = x[i + 1]; at[o + 2] = x[i + 2]; } return at;
   }
+  /** The same with a normal behind each point, and the bounds of both for each cell. */
+  pack(x, m) {
+    const { items, count } = this; if (!(this.six?.length >= count * 6)) this.six = new Float32Array(items.length * 6); const { six } = this;
+    for (let e = 0; e < count; e++) { const o = e * 6, i = items[e] * 3; six[o] = x[i]; six[o + 1] = x[i + 1]; six[o + 2] = x[i + 2]; six[o + 3] = m[i]; six[o + 4] = m[i + 1]; six[o + 5] = m[i + 2]; }
+    this.box = this.bounds(six, 6, this.box); return six;
+  }
+  /** Lowest and highest of each number in every cell, stored at the cell's first point: a search skips cells that cannot hold what it wants. */
+  bounds(A, s, B) {
+    const { items, keys, start, count } = this, w = s * 2; if (!(B?.length >= count * w)) B = new Float32Array(items.length * w);
+    for (let e = 0; e < count;) {
+      const o = e * w, z = start[keys[items[e]] + 1]; for (let c = 0; c < s; c++) B[o + c] = B[o + s + c] = A[e * s + c];
+      for (e++; e < z; e++) for (let c = 0; c < s; c++) { const q = A[e * s + c]; if (q < B[o + c]) B[o + c] = q; else if (q > B[o + s + c]) B[o + s + c] = q; }
+    } return B;
+  }
+  /** Whether a cell may hold a point within r (squared) of X Y Z whose normal turns against a b d by more than t. */
+  faces(e, X, Y, Z, r, a, b, d, t) {
+    const B = this.box, o = e * 12; if (a * B[a > 0 ? o + 3 : o + 9] + b * B[b > 0 ? o + 4 : o + 10] + d * B[d > 0 ? o + 5 : o + 11] > t) return false;
+    const x = X < B[o] ? B[o] - X : X > B[o + 6] ? X - B[o + 6] : 0, y = Y < B[o + 1] ? B[o + 1] - Y : Y > B[o + 7] ? Y - B[o + 7] : 0, z = Z < B[o + 2] ? B[o + 2] - Z : Z > B[o + 8] ? Z - B[o + 8] : 0; return x * x + y * y + z * z <= r;
+  }
+}
+
+/** Distances for pairs of points i < j < 65536; -1 for pairs it does not hold. A Map here cost a tenth of each frame. */
+export class Pairs {
+  constructor() { this.n = 0; this.size(1 << 12); }
+  size(n) { const { K, V } = this; this.mask = n - 1; this.K = new Uint32Array(n); this.V = new Float64Array(n); this.n = 0; if (K) for (let e = 0; e < K.length; e++) if (K[e]) this.put(K[e], V[e]); }
+  put(k, v) { const { K, mask } = this; let e = Math.imul(k, 2654435769) >>> 12 & mask; while (K[e] && K[e] !== k) e = e + 1 & mask; if (!K[e]) { K[e] = k; this.n++; } this.V[e] = v; if (this.n * 4 > mask) this.size((mask + 1) * 2); }
+  set(i, j, v) { this.put(i * 65536 + j, v); }
+  get(i, j) { const { K, mask } = this, k = (i << 16 | j) >>> 0; let e = Math.imul(k, 2654435769) >>> 12 & mask; while (K[e]) { if (K[e] === k) return this.V[e]; e = e + 1 & mask; } return -1; }
 }
 
 const SWEEPS = 36;
@@ -36,21 +64,23 @@ export class Flesh {
     const ring = []; this.start = new Uint32Array(N + 1); near.forEach((s, i) => { ring.push(...s); this.start[i + 1] = ring.length; }); this.ring = Uint32Array.from(ring);
     // 1 torso, 2 and 4 arms, 8 and 16 legs, 0 never fills
     this.limb = Uint8Array.from({ length: N }, (_, i) => { const b = name(i), r = b.endsWith('.R'); return near[i].size < 3 || /^(wrist|finger|foot|toes|head|jaw|eye|neck|clavicle|shoulder)/.test(b) ? 0 : /^(upperarm|lowerarm)/.test(b) ? r ? 4 : 2 : /leg/.test(b) ? r ? 16 : 8 : 1; });
+    this.stiff = this.limb.map(l => l ? 0 : 1);
     this.body = body; this.grid = new Grid(.03); this.pos = new Float32Array(body.pos.length); this.nrm = new Float32Array(body.pos.length); this.shut = new Uint8Array(N); this.list = new Uint32Array(N); this.filled = 0;
   }
 
   /** Marks skin pressed against other skin across a crease. */
   creases(p, n) {
-    const { N, limb, shut, grid: G, start, ring } = this; G.build(p, N); shut.fill(0); const { start: S, items, c } = G; let any = 0;
+    const { N, limb, shut, grid: G, start, ring } = this; G.build(p, N, this.stiff); const six = G.pack(p, n); shut.fill(0); const { start: S, items, c } = G; let any = 0;
     for (let i = 0; i < N; i++) {
       const l = limb[i]; if (!l) continue; const X = p[i * 3], Y = p[i * 3 + 1], Z = p[i * 3 + 2], a = n[i * 3], b = n[i * 3 + 1], d = n[i * 3 + 2];
       const ix = Math.floor(X / c - .5), iy = Math.floor(Y / c - .5), iz = Math.floor(Z / c - .5);
       for (let k = 0; k < 8 && !shut[i]; k++) {
         const h = G.key(ix + (k & 1), iy + (k >> 1 & 1), iz + (k >> 2));
+        if (S[h] === S[h + 1] || !G.faces(S[h], X, Y, Z, .0009, a, b, d, -.3)) continue;
         for (let e = S[h], z = S[h + 1]; e < z; e++) {
+          const o = e * 6; if (a * six[o + 3] + b * six[o + 4] + d * six[o + 5] > -.3) continue; const ex = X - six[o], ey = Y - six[o + 1], ez = Z - six[o + 2]; if (ex * ex + ey * ey + ez * ez > .0009) continue;
           const v = items[e], m = limb[v]; if (!m || m !== l && m !== 1 && l !== 1 || m !== l && (m | l) & 6) continue; // not between two legs, nor arm and side: cloth belongs there
-          const j = v * 3; if (a * n[j] + b * n[j + 1] + d * n[j + 2] > -.3) continue; const dx = X - p[j], dy = Y - p[j + 1], dz = Z - p[j + 2]; if (dx * dx + dy * dy + dz * dz > .0009) continue;
-          if (dx * n[j] + dy * n[j + 1] + dz * n[j + 2] < .009 && dx * a + dy * b + dz * d < .004) { shut[i] = 1; any++; break; }
+          if (ex * six[o + 3] + ey * six[o + 4] + ez * six[o + 5] < .009 && ex * a + ey * b + ez * d < .004) { shut[i] = 1; any++; break; }
         }
       }
     }
