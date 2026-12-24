@@ -1,13 +1,13 @@
-import { Body } from './body.js';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js';
-import { MOTIONS } from './poses.js';
-import { Fit, GARMENTS, cut, waistline } from './garments.js';
-import { transfer } from './pattern.js';
-import { Cloth } from './cloth.js';
-import { Surface } from './surface.js';
-import { FABRICS } from './fabrics.js';
-import { Shoe } from './shoes.js';
-import { smooth, lerp, clamp } from './math.js';
+import { Body } from './body.js?v=aaa662b8d8';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=aaa662b8d8';
+import { MOTIONS } from './poses.js?v=aaa662b8d8';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=aaa662b8d8';
+import { transfer } from './pattern.js?v=aaa662b8d8';
+import { Cloth } from './cloth.js?v=aaa662b8d8';
+import { Surface } from './surface.js?v=aaa662b8d8';
+import { FABRICS } from './fabrics.js?v=aaa662b8d8';
+import { Shoe } from './shoes.js?v=aaa662b8d8';
+import { smooth, lerp, clamp } from './math.js?v=aaa662b8d8';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 6500, fine: 12500 };

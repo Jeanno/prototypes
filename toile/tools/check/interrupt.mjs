@@ -7,4 +7,4 @@ const take=host((m)=>{if(m.t==='layout'){v=m.v;log.push('layout '+m.v+(m.fade?' 
  else if(m.t==='detail'){details++;log.push('hidden');if(details===1)setTimeout(()=>{log.push(kind);after=1;ACT[kind]()},900)}
  else if(m.t==='rest'){log.push('rest');if(details>1){done=true;end()}}});
 const end=()=>{console.log(kind.padEnd(7),done?'ok':'STUCK','frames',frames,'mismatched',mism,'first step after',jump.toFixed(1)+'mm |',log.join(', '));process.exit()};setTimeout(end,95000);
-take({t:'init',meta,buf:buf()});take({t:'set',shape:{},items:[{type:'circle'},{type:'tee'}],tuck:true,quality:'coarse',pose:P('contrapposto'),motion:null,wind:{w:[0,0,0],gust:.5},detail:true,shoes:'walk',pace:1});
+take({t:'init',meta,buf:buf()});take({t:'set',shape:{},items:[{type:'circle'},{type:'tee'}],tuck:true,quality:'draft',pose:P('contrapposto'),motion:null,wind:{w:[0,0,0],gust:.5},detail:true,shoes:'walk',pace:1});

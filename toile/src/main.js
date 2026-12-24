@@ -1,19 +1,19 @@
-import { Body } from './body.js';
-import { Rig, ANCHOR, clonePose } from './pose.js';
-import { POSES, MOTIONS } from './poses.js';
-import { GARMENTS } from './garments.js';
-import { FABRICS } from './fabrics.js';
-import { SHOES } from './shoes.js';
-import { HATS } from './hats.js';
-import { View, PRINTS } from './view.js';
-import { Stage, LENSES, VIEWS } from './stage.js';
-import { Posing, GRIPS } from './posing.js';
-import { panels, pieces, TABS, WEAVES } from './panels.js';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, inView, wearing } from './looks.js';
-import { h, icon, chips } from './ui.js';
-import { clamp } from './math.js';
+import { Body } from './body.js?v=aaa662b8d8';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=aaa662b8d8';
+import { POSES, MOTIONS } from './poses.js?v=aaa662b8d8';
+import { GARMENTS } from './garments.js?v=aaa662b8d8';
+import { FABRICS } from './fabrics.js?v=aaa662b8d8';
+import { SHOES } from './shoes.js?v=aaa662b8d8';
+import { HATS } from './hats.js?v=aaa662b8d8';
+import { View, PRINTS } from './view.js?v=aaa662b8d8';
+import { Stage, LENSES, VIEWS } from './stage.js?v=aaa662b8d8';
+import { Posing, GRIPS } from './posing.js?v=aaa662b8d8';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=aaa662b8d8';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, inView, wearing } from './looks.js?v=aaa662b8d8';
+import { h, icon, chips } from './ui.js?v=aaa662b8d8';
+import { clamp } from './math.js?v=aaa662b8d8';
 
-const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
+const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
   shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, hat: null, shoes: 'walk' }, view: 'dress', solo: Object.fromEntries(ITEMS.filter(v => v.slot).map(v => [v.key, v.first])), tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
@@ -203,7 +203,7 @@ async function bytes(url, on) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; on(n); } const o = new Uint8Array(n); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o.buffer;
 }
 async function start(hot) {
-  const old = hot?.S ? hot : load(), meta = await (await fetch('data/body.json')).json(), total = 1103292, buf = await bytes('data/body.bin', n => { $('load-bar').style.width = Math.min(100, n / total * 100) + '%'; $('load-text').textContent = `Fetching the doll, ${(n / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
+  const old = hot?.S ? hot : load(), meta = await (await fetch('data/body.json' + V)).json(), total = 1103292, buf = await bytes('data/body.bin' + V, n => { $('load-bar').style.width = Math.min(100, n / total * 100) + '%'; $('load-text').textContent = `Fetching the doll, ${(n / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $('load-text').textContent = 'Cutting the cloth'; await new Promise(f => setTimeout(f, 30));
   body = new Body(meta, buf); app.S = mend(hot?.S || old); body.shape(app.S.shape); view = new View($('view'), body);
   let id = 0; stage = new Stage($('stage'), view, {
@@ -220,8 +220,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=aaa662b8d8'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=aaa662b8d8', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('views').append(...ITEMS.map(v => h('button', { type: 'button', id: 'view-' + v.key, onclick: () => app.open(v.key) }, v.name)));
