@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=82f4ca5ae2';
-import { Shoe, SHOES } from './shoes.js?v=82f4ca5ae2';
-import { Hat } from './hats.js?v=82f4ca5ae2';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=82f4ca5ae2';
+import { smooth, lerp } from './math.js?v=64182aa2ca';
+import { Shoe, SHOES } from './shoes.js?v=64182aa2ca';
+import { Hat } from './hats.js?v=64182aa2ca';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=64182aa2ca';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };
@@ -21,12 +21,12 @@ export class View {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     r.autoClear = false; r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(24, 1, .1, 40);
-    this.G = []; this.old = []; this.acc = 0; this.deep = r.getContext().getExtension('EXT_float_blend') ? THREE.FloatType : THREE.HalfFloatType; this.limit = 96; this.jitter = true;
+    this.G = []; this.old = []; this.acc = 0; this.deep = r.getContext().getExtension('EXT_float_blend') ? THREE.FloatType : THREE.HalfFloatType; this.fine = r.getContext().getExtension('OES_texture_float_linear') || this.deep === THREE.HalfFloatType ? THREE.LinearFilter : THREE.NearestFilter; this.limit = 96; this.jitter = true;
     const depth = (w, h) => { const t = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), format: THREE.RedFormat }); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; };
-    this.keyRT = depth(2048, 2048); this.skyRT = depth(2048, 1024); this.lightCam = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 10);
+    this.keyRT = depth(2048, 2048); this.skyRT = depth(4096, 2048); this.lightCam = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 10);
     const U = this.U = {
       keyMap: { value: this.keyRT.depthTexture }, skyMap: { value: this.skyRT.depthTexture }, keyM: { value: new THREE.Matrix4() }, skyM: { value: Array.from({ length: SKY }, () => new THREE.Matrix4()) },
-      keyDir: { value: new V3(0, 1, 0) }, skyDir: { value: Array.from({ length: SKY }, () => new V3(0, 1, 0)) }, keyCol: { value: new V3() }, skyCol: { value: new V3() }, gndCol: { value: new V3() }, keyBlur: { value: .002 }, uFill: { value: .2 },
+      keyDir: { value: new V3(0, 1, 0) }, skyDir: { value: Array.from({ length: SKY }, () => new V3(0, 1, 0)) }, keyCol: { value: new V3() }, skyCol: { value: new V3() }, gndCol: { value: new V3() }, keyBlur: { value: .002 }, skyBlur: { value: .001 }, uFill: { value: .2 },
       uLift: { value: .5 }, uMode: { value: 0 }, uTones: { value: 4 }, uSeed: { value: 0 }, uRange: { value: new THREE.Vector2(4, 1) },
     };
     this.depthMat = push => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide, uniforms: { uPush: { value: push } }, colorWrite: false });
@@ -34,7 +34,7 @@ export class View {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quadCam = new THREE.Camera(); this.quadScene = new THREE.Scene().add(this.quad); this.quad.frustumCulled = false;
     this.compose = this.pass(COMPOSE, { tCol: null, tGeo: null, tDoll: null, tDollGeo: null, uGhost: .35, px: new THREE.Vector2(), uInk: 1, uWide: 1, uFull: 0, bg0: rgb('#dfe5ee'), bg1: rgb('#fbfcfd'), inkCol: rgb('#14161f'), uClear: 0 }); this.compose.uniforms.uRange = U.uRange;
     this.compose.transparent = true; this.compose.blending = THREE.CustomBlending; this.compose.blendSrc = this.compose.blendSrcAlpha = THREE.ConstantAlphaFactor; this.compose.blendDst = this.compose.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
-    this.show = this.pass(SHOW, { tAcc: null, tWas: null, uFade: 0 });
+    this.show = this.pass(SHOW, { tAcc: null, tWas: null, uFade: 0, uSoft: 0, px: new THREE.Vector2() });
 
     const g = this.bodyGeo = new THREE.BufferGeometry(), n = body.n, tex = new Float32Array(n * 2), part = new Float32Array(n);
     for (let i = 0; i < n; i++) { tex[i * 2 + 1] = i >= body.meta.bodyVerts ? 1 : 0; tex[i * 2] = /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) && body.rest[i * 3 + 1] < .06 ? 1 : 0; part[i] = body.region[i] === 1 || /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) || body.region[i] === 5 ? -1 : 0; }
@@ -143,7 +143,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   /** Keeps the picture on screen and lets the next one fade in over it. */
   dissolve(ms) { if (!this.accRT || this.acc < 1) return; this.wasRT?.dispose(); this.wasRT = this.accRT; this.accRT = this.accRT.clone(); this.fadeAt = performance.now(); this.fadeMs = ms; }
   fading() { if (!this.wasRT) return 0; const t = (performance.now() - this.fadeAt) / this.fadeMs; if (t < 1) return 1 - t * t * (3 - 2 * t); this.wasRT.dispose(); this.wasRT = null; return 0; }
-  present() { const { r, show } = this, U = show.uniforms, f = U.uFade.value = this.fading(); U.tWas.value = f ? this.wasRT.texture : null; U.tAcc.value = this.accRT.texture; this.quad.material = show; r.setRenderTarget(null); r.clear(); r.render(this.quadScene, this.quadCam); }
+  present() { const { r, show } = this, U = show.uniforms, f = U.uFade.value = this.fading(); U.tWas.value = f ? this.wasRT.texture : null; U.tAcc.value = this.accRT.texture; U.uSoft.value = this.acc < 6 ? 1 : 0; U.px.value.set(1 / this.W, 1 / this.H); this.quad.material = show; r.setRenderTarget(null); r.clear(); r.render(this.quadScene, this.quadCam); }
   touch(camera) { if (camera && this.wasRT) this.fadeAt = -1e9; this.acc = 0; if (!camera) this.stale = true; }
 
   size(w, h, dpr) {
@@ -152,7 +152,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   targets(W, H) {
     const mk = () => new THREE.WebGLRenderTarget(W, H, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     for (const t of [this.rt, this.dollRT, this.accRT]) t?.dispose(); this.rt = mk(); this.dollRT = mk();
-    this.accRT = new THREE.WebGLRenderTarget(W, H, { type: this.deep, depthBuffer: false }); this.touch();
+    this.accRT = new THREE.WebGLRenderTarget(W, H, { type: this.deep, depthBuffer: false, minFilter: this.fine, magFilter: this.fine }); this.touch();
   }
 
   aim(dir, M) {
@@ -165,12 +165,12 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   shadows(i, still) {
     const U = this.U, L = this.light, key = U.keyDir.value, k = Math.PI, s = this.scene; key.set(Math.cos(L.el) * Math.sin(L.az), Math.sin(L.el), Math.cos(L.el) * Math.cos(L.az));
     if (still) { const [a, b] = R2(i), r = Math.sqrt(a) * L.soft * .34, t = b * 2 * k, x = new V3(-key.z, 0, key.x).normalize(), y = new V3().crossVectors(key, x); key.addScaledVector(x, Math.cos(t) * r).addScaledVector(y, Math.sin(t) * r).normalize(); }
-    U.keyBlur.value = still ? .0012 : .0012 + L.soft * .008;
+    U.keyBlur.value = still ? .0012 : .0012 + L.soft * .008; U.skyBlur.value = still ? .0015 : .016;
     const warm = L.warm; U.keyCol.value.set(1 + warm * .25, 1, 1 - warm * .3).multiplyScalar(L.key * .82); const f = .32 + L.fill * .5; U.skyCol.value.set(1 - warm * .12, 1, 1 + warm * .18).multiplyScalar(f); U.gndCol.value.set(1.02, 1, .96).multiplyScalar(f * .7); U.uFill.value = .12 + L.fill * .3;
     const g = this.style.ghost; this.figure.visible = g > .97 || (still ? (i * .618034) % 1 < g : g > .6); // a fainter doll casts a fainter shadow
     s.overrideMaterial = this.shadowMat; this.floor.visible = false; this.aim(key, U.keyM.value); this.casters(this.keyRT, 0, 0, 2048);
     const [ja, je] = still ? R2(i) : [0, .5];
-    for (let n = 0; n < SKY; n++) { const y = .06 + .94 * ((n + je) / SKY), a = (n * .618034 + ja) * 2 * k, q = Math.sqrt(1 - y * y), d = U.skyDir.value[n].set(Math.cos(a) * q, y, Math.sin(a) * q); this.aim(d, U.skyM.value[n]); this.casters(this.skyRT, n % 4 * 512, (n >> 2) * 512, 512); }
+    for (let n = 0; n < SKY; n++) { const y = .06 + .94 * ((n + je) / SKY), a = (n * .618034 + ja) * 2 * k, q = Math.sqrt(1 - y * y), d = U.skyDir.value[n].set(Math.cos(a) * q, y, Math.sin(a) * q); this.aim(d, U.skyM.value[n]); this.casters(this.skyRT, n % 4 * 1024, (n >> 2) * 1024, 1024); }
     s.overrideMaterial = null; this.floor.visible = this.catcher !== false; this.figure.visible = true;
   }
 

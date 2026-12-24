@@ -23,20 +23,28 @@ export const DEPTH_FRAG = /* glsl */`precision highp float; out vec4 o; void mai
 
 const LIGHT = /* glsl */`
 #define SKY ${SKY}
-uniform highp sampler2DShadow keyMap, skyMap; uniform mat4 keyM, skyM[SKY]; uniform vec3 keyDir, skyDir[SKY], keyCol, skyCol, gndCol; uniform float keyBlur, uFill;
+#define KEY 16
+#define TAPS 10
+uniform highp sampler2DShadow keyMap, skyMap; uniform mat4 keyM, skyM[SKY]; uniform vec3 keyDir, skyDir[SKY], keyCol, skyCol, gndCol; uniform float keyBlur, skyBlur, uFill;
 uniform int uMode; uniform float uTones;
+/** Evenly spread noise: neighbouring pixels differ, so blurred shadows show no pattern. */
+float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
 float keyShadow(vec3 P, vec3 N) {
   vec3 q = (keyM * vec4(P + N * .0035 + keyDir * .002, 1.)).xyz; if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 1.;
-  float s = 0., a = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.283 * step(.0016, keyBlur);
-  for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.) * keyBlur, t = float(i) * 2.39996 + a; s += texture(keyMap, vec3(q.xy + vec2(cos(t), sin(t)) * r, q.z - .0006)); }
-  return s / 8.;
+  float s = 0., a = grain() * 6.283 * step(.0016, keyBlur);
+  for (int i = 0; i < KEY; i++) { float r = sqrt((float(i) + .5) / float(KEY)) * keyBlur, t = float(i) * 2.39996 + a; s += texture(keyMap, vec3(q.xy + vec2(cos(t), sin(t)) * r, q.z - .0006)); }
+  return s / float(KEY);
 }
 /** x: light from above, y: how open the spot is. */
 vec2 skyLight(vec3 P, vec3 N) {
-  float s = 0., o = 0., w = 0.;
+  float s = 0., o = 0., w = 0., a = grain() * 6.283;
   for (int i = 0; i < SKY; i++) {
     vec3 q = (skyM[i] * vec4(P + N * .005 + skyDir[i] * .003, 1.)).xyz; float c = dot(N, skyDir[i]), k = max(c, 0.), v = 1.;
-    if (all(greaterThan(q, vec3(0.))) && all(lessThan(q, vec3(1.)))) v = texture(skyMap, vec3((q.xy + vec2(float(i % 4), float(i / 4))) * vec2(.25, .5), q.z - .0012));
+    if (all(greaterThan(q, vec3(0.))) && all(lessThan(q, vec3(1.)))) {
+      v = 0.; vec2 cell = vec2(float(i % 4), float(i / 4)); // each light has its own tile, and the blur stays inside it
+      for (int j = 0; j < TAPS; j++) { float r = sqrt((float(j) + .5) / float(TAPS)) * skyBlur, t = float(j) * 2.39996 + a + float(i); v += texture(skyMap, vec3((clamp(q.xy + vec2(cos(t), sin(t)) * r, .001, .999) + cell) * vec2(.25, .5), q.z - .0012 - r * .35)); }
+      v /= float(TAPS);
+    }
     s += k * v; float h = max(c + .35, 0.); o += h * v; w += h;
   }
   return vec2(s * 2. / float(SKY), w > 0. ? o / w : 1.);
@@ -247,6 +255,14 @@ void main() {
 }`;
 
 export const SHOW = /* glsl */`
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D tAcc, tWas; uniform float uSeed, uFade;
-void main() { vec4 c = texture(tAcc, vQ); if (uFade > 0.) c = mix(c, texture(tWas, vQ), uFade); vec3 s = max(c.rgb, 0.); if (c.a > 0. && c.a < 1.) s /= c.a; s = mix(1.055 * pow(s, vec3(1. / 2.4)) - .055, s * 12.92, step(s, vec3(.0031308)));
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D tAcc, tWas; uniform float uSeed, uFade, uSoft; uniform vec2 px;
+/** Edge smoothing for a picture made of one sample: blends along an edge, leaves flat areas alone. */
+float tone(vec4 c) { return sqrt(max(dot(c.rgb, vec3(.299, .587, .114)), 0.)); }
+vec4 smoothed(vec2 q) {
+  vec4 M = texture(tAcc, q); float m = tone(M), a = tone(texture(tAcc, q + vec2(-1, -1) * px)), b = tone(texture(tAcc, q + vec2(1, -1) * px)), c = tone(texture(tAcc, q + vec2(-1, 1) * px)), d = tone(texture(tAcc, q + vec2(1, 1) * px));
+  float lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d))); if (hi - lo < max(.04, hi * .08)) return M;
+  vec2 g = vec2((c + d) - (a + b), (a + c) - (b + d)); g.x = -g.x; g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * .03, .008)), -8., 8.) * px;
+  vec4 A = .5 * (texture(tAcc, q - g / 6.) + texture(tAcc, q + g / 6.)), B = A * .5 + .25 * (texture(tAcc, q - g * .5) + texture(tAcc, q + g * .5)); float l = tone(B); return l < lo || l > hi ? A : B;
+}
+void main() { vec4 c = uSoft > 0. ? smoothed(vQ) : texture(tAcc, vQ); if (uFade > 0.) c = mix(c, texture(tWas, vQ), uFade); vec3 s = max(c.rgb, 0.); if (c.a > 0. && c.a < 1.) s /= c.a; s = mix(1.055 * pow(s, vec3(1. / 2.4)) - .055, s * 12.92, step(s, vec3(.0031308)));
   o = vec4(s + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., c.a); if (c.a < 1.) o.rgb *= c.a; }`;

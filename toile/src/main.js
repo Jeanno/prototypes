@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=82f4ca5ae2';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=82f4ca5ae2';
-import { POSES, MOTIONS } from './poses.js?v=82f4ca5ae2';
-import { GARMENTS } from './garments.js?v=82f4ca5ae2';
-import { FABRICS } from './fabrics.js?v=82f4ca5ae2';
-import { SHOES } from './shoes.js?v=82f4ca5ae2';
-import { HATS } from './hats.js?v=82f4ca5ae2';
-import { View, PRINTS } from './view.js?v=82f4ca5ae2';
-import { Playback } from './playback.js?v=82f4ca5ae2';
-import { Stage, LENSES, VIEWS } from './stage.js?v=82f4ca5ae2';
-import { Posing, GRIPS } from './posing.js?v=82f4ca5ae2';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=82f4ca5ae2';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=82f4ca5ae2';
-import { h, icon, chips } from './ui.js?v=82f4ca5ae2';
-import { clamp } from './math.js?v=82f4ca5ae2';
+import { Body } from './body.js?v=64182aa2ca';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=64182aa2ca';
+import { POSES, MOTIONS } from './poses.js?v=64182aa2ca';
+import { GARMENTS } from './garments.js?v=64182aa2ca';
+import { FABRICS } from './fabrics.js?v=64182aa2ca';
+import { SHOES } from './shoes.js?v=64182aa2ca';
+import { HATS } from './hats.js?v=64182aa2ca';
+import { View, PRINTS } from './view.js?v=64182aa2ca';
+import { Playback } from './playback.js?v=64182aa2ca';
+import { Stage, LENSES, VIEWS } from './stage.js?v=64182aa2ca';
+import { Posing, GRIPS } from './posing.js?v=64182aa2ca';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=64182aa2ca';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=64182aa2ca';
+import { h, icon, chips } from './ui.js?v=64182aa2ca';
+import { clamp } from './math.js?v=64182aa2ca';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -166,8 +166,14 @@ function guides() {
 
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
 const play = new Playback(m => post({ t: 'back', f: m.f }, [m.f.buffer]));
-let level = 1, slow = 0, tick = 0, moved = 0;
-function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+let level = 1, slow = 0, steady = 0, tried = 0, before = 1, stuck = false, tick = 0, moved = 0;
+function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(12e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+/** Lowers the sharpness of moving pictures when the screen falls behind, and takes it back if that did not help. */
+function pace(gap) {
+  if (!gap || gap > 400) return; slow = slow * .96 + Math.min(gap, 60) * .04; if (++steady < 60) return;
+  if (tried) { const helped = slow < tried * .92; if (!helped) { level = before; stuck = true; } tried = 0; steady = 0; return; }
+  if (slow > 22 && level > .56 && !stuck) { tried = slow; before = level; level = Math.max(.55, level * .8); steady = 0; }
+}
 function loop(t) {
   requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
   const m = play.next(gap);
@@ -175,7 +181,7 @@ function loop(t) {
     const { lay } = m; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m);
     const was = last?.busy, now = last !== play.b; last = play.b; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); if (now) $('status').textContent = status(last); stage.moved = true; live = true;
   }
-  if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
+  if (live) { moved = t; pace(m?.lay ? 0 : gap); }
   const hold = !last?.idle || play.due || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
@@ -231,8 +237,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=82f4ca5ae2'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=82f4ca5ae2', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=64182aa2ca'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=64182aa2ca', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');

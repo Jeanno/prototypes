@@ -1,5 +1,9 @@
-import { smooth } from './math.js?v=82f4ca5ae2';
+import { smooth } from './math.js?v=64182aa2ca';
+import { segDist } from './pattern.js?v=64182aa2ca';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
+
+/** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
+function away(p, q, hem) { const L = p.outline, K = p.kinds; let d = .05; for (let j = 0; j < L.length; j++) if (K[j] !== 'join' && (K[j] === 'hem') === hem) d = Math.min(d, segDist(q, L[j], L[(j + 1) % L.length])); return d; }
 
 /**
  * Render surface for one garment: a single Loop subdivision of the simulated
@@ -30,13 +34,21 @@ export class Surface {
       if (this.hard[e]) for (const [u, v] of [[a, b], [b, a]]) { if (cnt[u] < 2) bd[u * 2 + cnt[u]] = v; cnt[u]++; }
     }
     this.rule = Uint8Array.from(cnt, c => c < 2 ? 0 : c === 2 ? 1 : 2);
+    // a sewn seam is smoothed along its own line only: pulled about by the uneven mesh on either side it would zigzag
+    const first = new Map(), sew = this.sew = new Uint8Array(ne), sc = new Uint8Array(n), sb = new Int32Array(n * 2).fill(-1);
+    for (let t = 0; t < rtri.length; t += 3) for (let k = 0; k < 3; k++) {
+      const i = rtri[t + k], j = rtri[t + (k + 1) % 3], e = E.get(key(part[i], part[j])), p = m.panelOf[i], was = first.get(e); if (was === undefined) { first.set(e, i + j); continue; }
+      if (was === i + j || hard[e] || pleat[p]) continue; const d = away(m.panels[p], [(U[i * 2] + U[j * 2]) / 2, (U[i * 2 + 1] + U[j * 2 + 1]) / 2], false); if (d < 1e-4) sew[e] = 1;
+    }
+    for (let e = 0; e < ne; e++) if (sew[e]) for (const [u, v] of [[ends[e * 2], ends[e * 2 + 1]], [ends[e * 2 + 1], ends[e * 2]]]) { if (sc[u] < 2) sb[u * 2 + sc[u]] = v; sc[u]++; }
+    for (let i = 0; i < n; i++) if (!this.rule[i] && sc[i] === 2) { this.rule[i] = 1; bd[i * 2] = sb[i * 2]; bd[i * 2 + 1] = sb[i * 2 + 1]; }
 
     // pattern coordinates follow the same smoothing as the cloth, or straight stripes would ripple with the mesh
     const near = new Map(), over = new Map(), solo = new Int32Array(n).fill(-1), ck = (i, j) => i < j ? i * 131072 + j : j * 131072 + i, put = (M, k, v) => M.get(k)?.add(v) || M.set(k, new Set([v]));
     for (let t = 0; t < rtri.length; t += 3) for (let k = 0; k < 3; k++) { const i = rtri[t + k], j = rtri[t + (k + 1) % 3], o = rtri[t + (k + 2) % 3], p = part[i]; solo[p] = solo[p] === -1 || solo[p] === i ? i : -2; put(near, i, j); put(near, j, i); put(over, ck(i, j), o); }
     const flat = (A, i, j, c, w = 2) => {
       const a = A[i * w + c], b = A[j * w + c];
-      if (i === j) { const s = part[i]; if (this.rule[s] || solo[s] < 0) return a; const N = near.get(i), v = N.size, B = v === 3 ? .1875 : .375 / v; let q = 0; for (const x of N) q += A[x * w + c]; return a * (1 - v * B) + q * B; }
+      if (i === j) { const s = part[i]; if (solo[s] < 0 || this.rule[s]) return a; const N = near.get(i), v = N.size, B = v === 3 ? .1875 : .375 / v; let q = 0; for (const x of N) q += A[x * w + c]; return a * (1 - v * B) + q * B; }
       const O = over.get(ck(i, j)); if (O.size < 2 || this.hard[E.get(key(part[i], part[j]))]) return (a + b) / 2; const [x, y] = O; return (a + b) * .375 + (A[x * w + c] + A[y * w + c]) * .125;
     };
 
@@ -46,7 +58,9 @@ export class Surface {
       const s = i === j ? part[i] : n + E.get(key(part[i], part[j])), sharp = i === j ? soft[s] : hard[s - n], k = (i < j ? i * 131072 + j : j * 131072 + i) + (sharp ? '/' + f : '');
       let r = ids.get(k); if (r !== undefined) return r; ids.set(k, r = src.length); src.push(s);
       uv.push(flat(U, i, j, 0), flat(U, i, j, 1)); tex.push(flat(m.tex, i, j, 0), flat(m.tex, i, j, 1));
-      dS.push((m.dS[i] + m.dS[j]) / 2); dH.push((m.dH[i] + m.dH[j]) / 2); hem.push(flat(m.dL, i, j, 0, 1)); pn.push(m.panelOf[i]);
+      { // measured where the point ended up: averages would leave seams and borders ragged
+        const s0 = (m.dS[i] + m.dS[j]) / 2, h0 = (m.dH[i] + m.dH[j]) / 2, q = uv.slice(-2), P = m.panels[m.panelOf[i]]; dS.push(s0 < .05 ? away(P, q, false) : s0); dH.push(h0 < .05 ? away(P, q, true) : h0);
+      } hem.push(flat(m.dL, i, j, 0, 1)); pn.push(m.panelOf[i]);
       const gk = sharp ? s + '/' + f : s; let g = groups.get(gk); if (g === undefined) groups.set(gk, g = groups.size); grp.push(g); return r;
     };
     for (let t = 0, o = 0; t < nt; t += 3) {
@@ -85,7 +99,7 @@ export class Surface {
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
   update(x, o, strain, cover, sunk, pos, nrm, str, at, ease = .15) {
-    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, turn, group, NG, crease } = this, wear = crease ? this.wear : null;
+    const { n, ne, ends, opp, hard, sew, rs, ring, bd, rule, P, X, V, src, count, tri, turn, group, NG, crease } = this, wear = crease ? this.wear : null;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
       if (r === 2) { P[q] = x[a]; P[q + 1] = x[a + 1]; P[q + 2] = x[a + 2]; }
@@ -99,7 +113,7 @@ export class Surface {
     }
     for (let e = 0; e < ne; e++) {
       const a = (o + ends[e * 2]) * 3, b = (o + ends[e * 2 + 1]) * 3, q = (n + e) * 3;
-      if (hard[e]) { P[q] = (x[a] + x[b]) * .5; P[q + 1] = (x[a + 1] + x[b + 1]) * .5; P[q + 2] = (x[a + 2] + x[b + 2]) * .5; }
+      if (hard[e] || sew[e]) { P[q] = (x[a] + x[b]) * .5; P[q + 1] = (x[a + 1] + x[b + 1]) * .5; P[q + 2] = (x[a + 2] + x[b + 2]) * .5; }
       else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; P[q] = (x[a] + x[b]) * .375 + (x[c] + x[f]) * .125; P[q + 1] = (x[a + 1] + x[b + 1]) * .375 + (x[c + 1] + x[f + 1]) * .125; P[q + 2] = (x[a + 2] + x[b + 2]) * .375 + (x[c + 2] + x[f + 2]) * .125; }
       X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2; V[n + e] = Math.max(V[ends[e * 2]], V[ends[e * 2 + 1]]);
     }
