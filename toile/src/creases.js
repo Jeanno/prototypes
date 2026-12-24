@@ -1,16 +1,17 @@
 import { clamp, lerp, smooth } from './math.js';
 
 /**
- * Creases that wear has set into the cloth: a height field over the flat pattern, in metres,
- * for cloth that creases fully. The solver takes it as the shape the cloth wants to bend to,
- * so creases deepen, soften or pull out as the pose asks.
+ * Creases that wear has set into the cloth, finer than the simulated mesh can carry: a height
+ * field over the flat pattern, in metres, for cloth that creases fully. The surface raises them
+ * where the solver finds the cloth pushed together and lets them pull out where it is taut.
+ * U and PO are the pattern coordinates and panel of each point wanted.
  */
-export function creases(M, F, o) {
-  const { uv, x, part, panelOf, panels } = M, n = panelOf.length, H = new Float32Array(n), { m, body } = F, { up } = F;
+export function creases(M, F, o, U, PO) {
+  const { x, part, panels } = M, n = PO.length, H = new Float32Array(n), { m, body } = F, { up } = F, uv = U;
   let seed = 7; for (const c of M.type) seed = seed * 31 + c.charCodeAt(0) | 0;
   const rnd = () => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1013904223 | 0; return (seed >>> 8) / 16777216; }, jit = (a, k = .25) => a * (1 + (rnd() * 2 - 1) * k);
-  const byPanel = panels.map(() => []); panelOf.forEach((p, i) => byPanel[p].push(i));
-  const nearest = (L, q) => { let d = 1e9, b = L[0]; for (const i of L) { const p = part[i] * 3, e = (x[p] - q[0]) ** 2 + (x[p + 1] - q[1]) ** 2 + (x[p + 2] - q[2]) ** 2; if (e < d) { d = e; b = i; } } return [uv[b * 2], uv[b * 2 + 1]]; };
+  const byPanel = panels.map(() => []), own = panels.map(() => []); PO.forEach((p, i) => byPanel[p].push(i)); M.panelOf.forEach((p, i) => own[p].push(i));
+  const nearest = (L, q) => { L = own[PO[L[0]]]; let d = 1e9, b = L[0]; for (const i of L) { const p = part[i] * 3, e = (x[p] - q[0]) ** 2 + (x[p + 1] - q[1]) ** 2 + (x[p + 2] - q[2]) ** 2; if (e < d) { d = e; b = i; } } return [M.uv[b * 2], M.uv[b * 2 + 1]]; };
   /** One fold: a rounded ridge with a hollow either side, running from a point, widening and fading out. */
   const fold = (L, u0, v0, ang, len, amp, wide = .013, bend = 0) => {
     const c = Math.cos(ang), s = Math.sin(ang);
@@ -32,7 +33,7 @@ export function creases(M, F, o) {
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7 + (seed & 255)) * 43758.5453; return s - Math.floor(s); };
   const noise = (a, b) => { const i = Math.floor(a), j = Math.floor(b), u = smooth(0, 1, a - i), v = smooth(0, 1, b - j); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
   /** Faint, scattered folds with no cause in particular. */
-  const crumple = (L, amp, k = panelOf[L[0]] * 9) => { for (const i of L) { const u = uv[i * 2], v = uv[i * 2 + 1], r = 1 - Math.abs(2 * noise(u / .075 + v / .19 + k, v / .11 - u / .3) - 1), s = smooth(.38, .72, noise(u / .13 + k * 3, v / .16)); H[i] += amp * r * r * s; } };
+  const crumple = (L, amp, k = PO[L[0]] * 9) => { for (const i of L) { const u = uv[i * 2], v = uv[i * 2 + 1], r = 1 - Math.abs(2 * noise(u / .075 + v / .19 + k, v / .11 - u / .3) - 1), s = smooth(.38, .72, noise(u / .13 + k * 3, v / .16)); H[i] += amp * r * r * s; } };
 
   const knee = body.joint('lowerleg01.L'), D = Math.PI / 180;
   panels.forEach((P, k) => {
@@ -77,6 +78,7 @@ export function creases(M, F, o) {
       crumple(L, .0026 * loose);
     } else crumple(L, .002);
   });
+  for (let i = 0; i < n; i++) H[i] = 9e-3 * Math.tanh(H[i] * 1.9 / 9e-3); // crossing folds do not pile up without end
   return H;
 }
 const cm = v => v / 100;

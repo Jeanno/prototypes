@@ -44,7 +44,7 @@ export class View {
     this.extras = new THREE.Group(); this.scene.add(this.extras);
     const st = this.stool = new THREE.Group(), sm = this.plain('#c9b79d', { uRough: .6, uId: 14 });
     st.add(new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .035, 48).translate(0, -.0175, 0), sm)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .6, l = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 12), sm); l.userData.a = a; st.add(l); } st.visible = false; this.scene.add(st);
-    this.light = { az: -.7, el: .85, soft: .5, key: 1, fill: .5, warm: .15 }; this.style = { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 };
+    this.light = { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }; this.style = { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 };
     this.centre = new V3(0, .85, 0); this.radius = 1.25;
   }
 

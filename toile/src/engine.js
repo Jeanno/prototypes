@@ -54,7 +54,7 @@ export class Engine {
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
     this.h = clamp(.045 * Math.sqrt(n * .86 / BUDGET[this.quality]), .0125, .027);
-    this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh));
+    this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh, g.fabric.crease));
   }
 
   /** New sizes or fabrics on the same garments: keeps the current drape. */
@@ -78,7 +78,7 @@ export class Engine {
   /** Swaps the live mesh for one several times finer, or back, without losing the drape. */
   remesh(fine) {
     const C = this.cloth, old = this.list, x = C.x, v = C.v, h = this.h;
-    if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
+    if (fine) { this.live = { list: old, surfaces: this.surfaces, h }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh, g.fabric.crease)); }
     else { this.list = this.live.list; this.surfaces = this.live.surfaces; this.h = this.live.h; }
     old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
     this.refined = this.refining = false; this.reload(); this.refining = fine; this.fineT = 0;
@@ -194,7 +194,8 @@ export class Engine {
     let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
-    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, this.out.pos, this.out.nrm, this.out.str, s.at));
+    const cover = this.cloth.n ? this.cloth.covered() : null;
+    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, this.out.pos, this.out.nrm, this.out.str, s.at));
     return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

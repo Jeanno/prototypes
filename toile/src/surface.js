@@ -1,9 +1,11 @@
+const PULL = 9, PUSH = 22; // how fast creases flatten under tension and deepen where cloth is pushed together
+
 /**
  * Render surface for one garment: a single Loop subdivision of the simulated
  * mesh. Pressed creases stay sharp and panel coordinates stay apart at seams.
  */
 export class Surface {
-  constructor(m) {
+  constructor(m, crease = 0) {
     const { tri, rtri, part, n, uv: U } = m, E = new Map(), key = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
     let ne = 0; const ends = [], opp = [], hard = [];
     const pleat = m.panels.map(p => p.pleat), line = i => pleat[m.panelOf[i]] ? pleat[m.panelOf[i]].line(U[i * 2], U[i * 2 + 1]) : -1;
@@ -60,7 +62,11 @@ export class Surface {
         H[src[i]] = loft * Math.sqrt(a) * (.86 + .09 * Math.sin(x * 61 + row * 2.4) + .07 * Math.sin(x * 143 + row * 5.1 + 1)) * Math.min(1, .25 + Math.min(dS[i], dH[i]) / .016);
       }
     }
-    this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne);
+    if (m.creases && crease) {
+      const f = m.creases(this.uv, pn), W = this.wear = new Float32Array(n + ne), c = new Uint8Array(n + ne); this.PN ||= new Float32Array((n + ne) * 3);
+      for (let i = 0; i < src.length; i++) { W[src[i]] += f[i] * crease; c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
+    }
+    this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne); this.V = new Float32Array(n + ne);
     this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
   }
 
@@ -75,8 +81,8 @@ export class Surface {
   }
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
-  update(x, o, strain, pos, nrm, str, at) {
-    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, src, count, tri, index, group, NG } = this;
+  update(x, o, strain, cover, pos, nrm, str, at) {
+    const { n, ne, ends, opp, hard, rs, ring, bd, rule, P, X, V, src, count, tri, index, group, NG } = this;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
       if (r === 2) { P[q] = x[a]; P[q + 1] = x[a + 1]; P[q + 2] = x[a + 2]; }
@@ -86,21 +92,25 @@ export class Surface {
         for (let k = s; k < e; k++) { const j = (o + ring[k]) * 3; X0 += x[j]; Y0 += x[j + 1]; Z0 += x[j + 2]; }
         const w = 1 - v * B; P[q] = x[a] * w + X0 * B; P[q + 1] = x[a + 1] * w + Y0 * B; P[q + 2] = x[a + 2] * w + Z0 * B;
       }
-      X[i] = strain ? strain[o + i] : 0;
+      X[i] = strain ? strain[o + i] : 0; V[i] = cover ? cover[o + i] : 0;
     }
     for (let e = 0; e < ne; e++) {
       const a = (o + ends[e * 2]) * 3, b = (o + ends[e * 2 + 1]) * 3, q = (n + e) * 3;
       if (hard[e]) for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .5;
       else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; for (let k = 0; k < 3; k++) P[q + k] = (x[a + k] + x[b + k]) * .375 + (x[c + k] + x[f + k]) * .125; }
-      X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2;
+      X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2; V[n + e] = Math.max(V[ends[e * 2]], V[ends[e * 2 + 1]]);
     }
-    if (this.puff) {
-      const { puff, PN } = this; PN.fill(0);
+    if (this.puff || this.wear) {
+      const { puff, wear, PN } = this; PN.fill(0); let D = puff;
+      if (wear) {
+        const first = !this.D, A = this.D ||= new Float32Array(n + ne); this.R ||= new Float32Array(n + ne); D = this.R;
+        for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * (first ? 1 : .15); D[i] = wear[i] * A[i] + (puff ? puff[i] : 0); }
+      }
       for (let t = 0; t < tri.length; t += 3) {
         const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         for (const q of [a, b, c]) { PN[q] += nx; PN[q + 1] += ny; PN[q + 2] += nz; }
       }
-      for (let i = 0; i < n + ne; i++) { const q = i * 3, l = puff[i] / (Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1); P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
+      for (let i = 0; i < n + ne; i++) { const q = i * 3, l = D[i] / (Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1); P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
     }
     NG.fill(0);
     for (let t = 0; t < tri.length; t += 3) {

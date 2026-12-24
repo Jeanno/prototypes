@@ -13,7 +13,7 @@ import { h, icon, chips } from './ui.js';
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1';
 const START = {
   shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'pleats', over: null, waist: null, neck: null, shoes: 'walk' }, tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
-  wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -.7, el: .85, soft: .5, key: 1, fill: .5, warm: .15 }, lens: 85, ground: 'auto', guides: false,
+  wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
 

@@ -102,7 +102,7 @@ function bodice(D, F, o) {
   const neckX = Math.min(F.hpsX + cm(o.neckWide || 0), xs - .02), yN = F.top(neckX)[0] + .006, yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
   // a ribbed hem grips the hips and the body, cut longer, puffs out over it
   const ribH = o.tuckY ? 0 : cm(o.hemRib || 0), ribY = Math.max(F.hps - cm(o.length), .02) + ribH, seat = o.tuckY || (ribH ? ribY : 0);
-  const hem = seat ? seat - cm(o.blouse ?? 2) : o.waistSeam ? m.waist.y + cm(o.rise || 0) : Math.max(F.hps - cm(o.length), .015);
+  const hem = seat ? seat - cm(o.blouse ?? 1.4) : o.waistSeam ? m.waist.y + cm(o.rise || 0) : Math.max(F.hps - cm(o.length), .015);
   const wy = m.waist.y, hy = m.hips.y;
   // half-widths down the side seam
   const need = y => (y > m.crotch ? F.circ(y) : F.circ(m.crotch)) / 4;
@@ -625,7 +625,7 @@ export function cut(type, params, F, h, gap, tuckAt) {
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
   if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };
-  M.type = type; M.tube = o.riseAt !== undefined; M.creases = creases(M, F, o);
+  M.type = type; M.tube = o.riseAt !== undefined; M.creases = (uv, panel) => creases(M, F, o, uv, panel);
   M.hold = [...new Set(hold.flatMap(e => M.edgeIds[e]))]; const bi = M.panels.findIndex(p => p.name === 'Band'), bandIds = bi < 0 ? [] : [...new Set(M.part.filter((_, i) => M.panelOf[i] === bi))]; M.holdKind = holdK;
   if (G.block === 'flat') M.hold = M.hold.filter(i => Math.abs(M.x[i * 3]) < F.hpsX + .06); // sewn shoulders rest there, the rest is free
   if (tied) M.part.forEach((p, i) => { if (tied(M.panels[M.panelOf[i]].name, M.uv[i * 2], M.uv[i * 2 + 1])) M.hold.push(p); });
