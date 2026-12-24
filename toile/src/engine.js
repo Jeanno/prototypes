@@ -1,16 +1,16 @@
-import { Body } from './body.js?v=aaa662b8d8';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=aaa662b8d8';
-import { MOTIONS } from './poses.js?v=aaa662b8d8';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=aaa662b8d8';
-import { transfer } from './pattern.js?v=aaa662b8d8';
-import { Cloth } from './cloth.js?v=aaa662b8d8';
-import { Surface } from './surface.js?v=aaa662b8d8';
-import { FABRICS } from './fabrics.js?v=aaa662b8d8';
-import { Shoe } from './shoes.js?v=aaa662b8d8';
-import { smooth, lerp, clamp } from './math.js?v=aaa662b8d8';
+import { Body } from './body.js?v=72ca509573';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=72ca509573';
+import { MOTIONS } from './poses.js?v=72ca509573';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=72ca509573';
+import { transfer } from './pattern.js?v=72ca509573';
+import { Cloth } from './cloth.js?v=72ca509573';
+import { Surface } from './surface.js?v=72ca509573';
+import { FABRICS } from './fabrics.js?v=72ca509573';
+import { Shoe } from './shoes.js?v=72ca509573';
+import { smooth, lerp, clamp } from './math.js?v=72ca509573';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
-const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 6500, fine: 12500 };
+const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
 const BIND = { q: {}, offset: [0, 0, 0], curlL: .15, curlR: .15 };
 
 /** Body, wardrobe and solver behind one small interface; runs in a worker or in a test. */
@@ -18,7 +18,7 @@ export class Engine {
   constructor(meta, buf) {
     this.body = new Body(meta, buf); this.cloth = new Cloth(this.body);
     this.shape = {}; this.quality = 'normal'; this.items = []; this.surfaces = []; this.from = clonePose(BIND); this.pose = clonePose(BIND); this.target = null; this.motion = null;
-    this.t = 0; this.quiet = 0; this.frozen = false; this.version = 0; this.ticks = 0;
+    this.scale = 1; this.t = 0; this.quiet = 0; this.frozen = false; this.version = 0; this.ticks = 0;
   }
 
   setShape(s) { this.shape = s; this.body.shape(s); this.rig ? this.rig.refresh() : this.rig = new Rig(this.body); this.fit = new Fit(this.body); this.sk = this.ride = null; this.lace(); }
@@ -54,7 +54,7 @@ export class Engine {
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
-    this.h = clamp(.045 * Math.sqrt(n * .86 / BUDGET[this.quality]), .0125, .027);
+    this.h = clamp(.045 * Math.sqrt(n * .86 / (BUDGET[this.quality] * this.scale)), .0125, .027 / Math.sqrt(this.scale));
     this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh)); this.creased();
   }
 
@@ -73,6 +73,11 @@ export class Engine {
       g.x = t.x; g.v = t.v;
     }
     this.reload();
+  }
+  /** Cuts the same clothes from fewer, larger pieces when a frame takes longer than it lasts. Returns false when it cannot help. */
+  lighten(ms) {
+    if (this.phase !== 'live' || this.target || this.morph || this.refining || this.refined || !this.list.length || this.scale < .5 || this.cloth.grabs?.size) return false;
+    this.scale = Math.max(.45, this.scale * clamp(13 / ms, .55, .85)); this.recut = true; this.alter(this.items); return true;
   }
   creased() { this.list.forEach((g, i) => { g.fabric = this.stuff(this.items[i]); this.surfaces[i].crease = g.fabric.crease || 0; }); }
   reload() { this.creased(); this.cloth.load(this.list).bind(this.body.rest, this.body.restNrm); this.wake(); this.version++; }
@@ -225,7 +230,7 @@ export class Engine {
     if (this.refining) { C.damping = 7; C.cool = 1 - smooth(50, 85, this.fineT); C.step(DT, 26); if (++this.fineT > 85) { this.refined = true; this.hidden = false; } return true; }
     const calm = !this.motion && !Math.hypot(...C.wind) && this.phase === 'live' && !this.target;
     C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
-    const bit = this.motion && !this.target && this.phase === 'live' ? 1 : 1; bit > 1 ? C.step(DT / bit, Math.ceil(10 / bit) + 1) : C.step(DT, this.quality === 'fine' ? 12 : 10);
+    const bit = this.motion && !this.target && this.phase === 'live' ? 1 : 1; bit > 1 ? C.step(DT / bit, Math.ceil(10 / bit) + 1) : C.step(DT, this.quality === 'fine' ? 12 : 8);
     if (this.quiet > 25 && this.detail && !this.refined && this.list.length && calm) { this.remesh(true); return true; }
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
     return true;

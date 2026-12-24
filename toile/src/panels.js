@@ -1,14 +1,14 @@
-import { h, icon, tape, chips, swatch } from './ui.js?v=aaa662b8d8';
-import { FABRICS } from './fabrics.js?v=aaa662b8d8';
-import { GARMENTS } from './garments.js?v=aaa662b8d8';
-import { SHOES } from './shoes.js?v=aaa662b8d8';
-import { POSES, MOTIONS } from './poses.js?v=aaa662b8d8';
-import { PRINTS } from './view.js?v=aaa662b8d8';
-import { GRIPS } from './posing.js?v=aaa662b8d8';
-import { LENSES, VIEWS } from './stage.js?v=aaa662b8d8';
-import { THUMBS } from './thumbs.js?v=aaa662b8d8';
-import { HATS } from './hats.js?v=aaa662b8d8';
-import { SLOTS, KINDS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf, isSkirt } from './looks.js?v=aaa662b8d8';
+import { h, icon, tape, chips, swatch } from './ui.js?v=72ca509573';
+import { FABRICS } from './fabrics.js?v=72ca509573';
+import { GARMENTS } from './garments.js?v=72ca509573';
+import { SHOES } from './shoes.js?v=72ca509573';
+import { POSES, MOTIONS } from './poses.js?v=72ca509573';
+import { PRINTS } from './view.js?v=72ca509573';
+import { GRIPS } from './posing.js?v=72ca509573';
+import { LENSES, VIEWS } from './stage.js?v=72ca509573';
+import { THUMBS } from './thumbs.js?v=72ca509573';
+import { HATS } from './hats.js?v=72ca509573';
+import { SLOTS, KINDS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf, isSkirt } from './looks.js?v=72ca509573';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];

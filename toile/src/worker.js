@@ -1,9 +1,9 @@
-import { Engine } from './engine.js?v=aaa662b8d8';
+import { Engine } from './engine.js?v=72ca509573';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
 
-  let E, playing = false, sent = 0, timer = 0, spare = [], cost = 0;
+  let E, playing = false, sent = 0, timer = 0, spare = [], cost = 0, due = 0, tried = 0;
 
   function send() {
     const o = E.render(), b = E.body, N = o.n * 7 + b.n * 6 + E.surfaces.reduce((s, q) => s + q.marks.length, 0) * 9;
@@ -20,11 +20,15 @@ export function host(post) {
     post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 
+  // browsers stretch a short repeated timer to 4 ms; a message to oneself comes at once and still lets other messages in
+  const bell = typeof MessageChannel === 'undefined' ? null : new MessageChannel(); if (bell) bell.port1.onmessage = () => loop();
+  const soon = ms => { if (ms > 4 || !bell) return setTimeout(loop, Math.max(0, ms - 1)); bell.port2.postMessage(0); return -1; };
+
   let shown = -1, quiet = false, fine = false;
   function loop() {
     timer = 0; if (!playing) return;
-    // the page returns each buffer once drawn: never run more than two frames ahead
-    if (sent > 1) { timer = setTimeout(loop, 4); return; }
+    // the page returns each buffer once drawn: it holds two and may keep three more in hand
+    if (sent > 4) { timer = setTimeout(loop, 4); return; }
     const t = performance.now(), live = E.tick();
     // the detailed mesh settles out of sight; the page dissolves into it once it is still
     if (E.hidden) { if (!quiet) { quiet = true; post({ t: 'detail' }); } }
@@ -32,7 +36,8 @@ export function host(post) {
     else if (live || E.dirty) { E.dirty = false; send(); }
     const d = performance.now() - t; if (live) cost = cost ? cost * .9 + d * .1 : d;
     if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
-    timer = setTimeout(loop, Math.max(0, 16 - d));
+    const now = performance.now(); due = now - due > 60 ? now : due + 1000 / 60; timer = soon(due - now); // by the clock, so that late frames do not add up
+    tried = live && !E.quiet && cost > 15.5 ? tried + 1 : 0; if (tried > 150 && E.lighten(cost)) tried = cost = 0;
   }
   function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
 

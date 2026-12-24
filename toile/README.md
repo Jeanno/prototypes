@@ -17,6 +17,7 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/hats.js` | Hats shaped round the head and carried by it; drawn as cloth, not simulated |
 | `src/pose.js`, `poses.js`, `posing.js` | Rig, poses, walk and run cycles, dragging joints |
 | `src/view.js`, `shaders.js`, `surface.js` | Drawing: soft light, ink lines, prints, weaves |
+| `src/playback.js` | Blends simulated frames at each screen refresh, so motion is even |
 | `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes. `ITEMS` in `looks.js` lists the views: one per kind of item, and the full outfit |
 | `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
 | `tools/thumbs.html` | Renders the picker thumbnails in `data/thumbs.webp` |

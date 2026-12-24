@@ -1,17 +1,18 @@
-import { Body } from './body.js?v=aaa662b8d8';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=aaa662b8d8';
-import { POSES, MOTIONS } from './poses.js?v=aaa662b8d8';
-import { GARMENTS } from './garments.js?v=aaa662b8d8';
-import { FABRICS } from './fabrics.js?v=aaa662b8d8';
-import { SHOES } from './shoes.js?v=aaa662b8d8';
-import { HATS } from './hats.js?v=aaa662b8d8';
-import { View, PRINTS } from './view.js?v=aaa662b8d8';
-import { Stage, LENSES, VIEWS } from './stage.js?v=aaa662b8d8';
-import { Posing, GRIPS } from './posing.js?v=aaa662b8d8';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=aaa662b8d8';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, inView, wearing } from './looks.js?v=aaa662b8d8';
-import { h, icon, chips } from './ui.js?v=aaa662b8d8';
-import { clamp } from './math.js?v=aaa662b8d8';
+import { Body } from './body.js?v=72ca509573';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=72ca509573';
+import { POSES, MOTIONS } from './poses.js?v=72ca509573';
+import { GARMENTS } from './garments.js?v=72ca509573';
+import { FABRICS } from './fabrics.js?v=72ca509573';
+import { SHOES } from './shoes.js?v=72ca509573';
+import { HATS } from './hats.js?v=72ca509573';
+import { View, PRINTS } from './view.js?v=72ca509573';
+import { Playback } from './playback.js?v=72ca509573';
+import { Stage, LENSES, VIEWS } from './stage.js?v=72ca509573';
+import { Posing, GRIPS } from './posing.js?v=72ca509573';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=72ca509573';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, inView, wearing } from './looks.js?v=72ca509573';
+import { h, icon, chips } from './ui.js?v=72ca509573';
+import { clamp } from './math.js?v=72ca509573';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -159,19 +160,23 @@ function guides() {
 }
 
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
+const play = new Playback(m => post({ t: 'back', f: m.f }, [m.f.buffer]));
 let level = 1, slow = 0, tick = 0, moved = 0;
 function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
 function loop(t) {
   requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
-  if (app.fresh) { const { m, lay } = app.fresh; app.fresh = null; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m); post({ t: 'back', f: m.f }, [m.f.buffer]); const was = last?.busy; last = m; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); $('status').textContent = status(m); stage.moved = true; live = live || !m.idle; }
+  const m = play.next(gap);
+  if (m) {
+    const { lay } = m; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m);
+    const was = last?.busy, now = last !== play.b; last = play.b; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); if (now) $('status').textContent = status(last); stage.moved = true; live = true;
+  }
   if (live) { moved = t; if (gap < 400) { slow = slow * .9 + gap * .1; if (slow > 34 && level > .56) { level = Math.max(.55, level * .8); slow = 20; } } }
-  const hold = !last?.idle || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
+  const hold = !last?.idle || play.due || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
-  if (m.t === 'layout') { laid = m; return; } if (m.t === 'detail') { const q = app.fresh?.m || last; if (q) { q.idle = true; q.detail = 1; $('status').textContent = status(q); } return; }
-  if (m.t === 'rest') { const q = app.fresh?.m || last; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
-  if (app.fresh) { post({ t: 'back', f: app.fresh.m.f }, [app.fresh.m.f.buffer]); if (app.fresh.lay && !laid) laid = app.fresh.lay; }
-  const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } app.fresh = { m, lay };
+  if (m.t === 'layout') { laid = m; return; } if (m.t === 'detail') { const q = play.newest; if (q) { q.idle = true; q.detail = 1; $('status').textContent = status(q); } return; }
+  if (m.t === 'rest') { const q = play.newest; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
+  const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } play.push(m, lay);
 }
 
 // ---- pictures
@@ -216,12 +221,12 @@ async function start(hot) {
   sift(stage.cam, old?.cam, RULES.cam); if (TABS.some(t => t[0] === old?.tab)) tab = old.tab; if (!old?.cam || !old.S?.view && !old.view) { aim(); stage.land(); }
   post = await solver(); post({ t: 'init', meta, buf: buf.slice(0) }); fit(1); stage.apply(); sync(); past = [JSON.stringify(app.S)]; app.sel ||= app.worn()[0] || null;
   { const W = wearing(app.S); if (W.bottom && app.sel === W.top) app.sel = W.bottom; } setMode('look'); app.draw(); $('load').hidden = true; requestAnimationFrame(loop);
-  window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, get view() { return view; }, get last() { return last; } };
+  window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, play, get view() { return view; }, get last() { return last; } };
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=aaa662b8d8'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=aaa662b8d8', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=72ca509573'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=72ca509573', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('views').append(...ITEMS.map(v => h('button', { type: 'button', id: 'view-' + v.key, onclick: () => app.open(v.key) }, v.name)));
