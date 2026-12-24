@@ -32,7 +32,7 @@ export function flat(D, F, o) {
 
 /** A long strip once round the neck, both ends hanging in front. */
 export function scarf(D, F, o) {
-  const L = cm(o.length) / 2, w = cm(o.width), rn = F.neckR + .016, c = F.neck, turn = 2.8, arc = rn * 1.45 * turn, base = F.hps + .05, fold = q => Math.sin(q * PI * 4) * .003;
+  const L = cm(o.length) / 2, w = cm(o.width), rn = F.neckR + .016, c = F.neck, turn = 2.8, arc = rn * 1.45 * turn, base = F.hps + .05, fold = q => Math.sin(q * PI * 6) * .012;
   const place = (x, v, g) => {
     const a = Math.abs(x), s = x < 0 ? -1 : 1, q = v / w, th = Math.min(a, arc) / arc * turn, down = Math.max(0, a - arc), G = o.gap + g + (s > 0 ? .016 : 0) * smooth(1.2, 2.1, th), r = rn + q * w * .34 + G;
     const ring = [s * Math.sin(th) * r, base - q * w * .36 - .05 * (1 - Math.cos(th)) / 2, c[2] + .012 - Math.cos(th) * r * 1.02]; if (!down) return ring;

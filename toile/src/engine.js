@@ -98,7 +98,7 @@ export class Engine {
 
   place(P, snap) {
     const b = this.body; b.skin(this.lastM = this.rig.solve(P), b.pos, b.nrm); if (this.cloth.grabs) for (const g of this.cloth.grabs.values()) if (g.local) g.to = this.frame(g.local);
-    if (snap) { this.cloth.b0.set(b.pos); this.cloth.b1.set(b.pos); this.cloth.bn.set(b.nrm); this.cloth.bodyDirty = true; } else this.cloth.moveBody(b.pos, b.nrm);
+    this.cloth.moveBody(b.pos, b.nrm, snap);
     this.bodyVersion = (this.bodyVersion || 0) + 1;
   }
 
@@ -144,8 +144,10 @@ export class Engine {
   /** Furthest any joint has to travel between two poses, in metres. */
   apart(a, b) { const A = this.rig.solve(a).slice(), B = this.rig.solve(b); let d = 0; for (let i = 0; i < this.body.nb; i++) d = Math.max(d, Math.hypot(A[i * 12 + 3] - B[i * 12 + 3], A[i * 12 + 7] - B[i * 12 + 7], A[i * 12 + 11] - B[i * 12 + 11])); return d; }
   setMotion(name) { this.motion = name ? MOTIONS[name] : null; this.mt = 0; this.want = this.want || this.ground(clonePose(BIND)); if (this.motion && this.phase !== 'dress') { this.stool = this.cloth.stool = null; this.go(this.step(0)); } this.wake(); }
+  /** Losses inside the cloth; in wind the air itself does the damping. */
+  drag() { return Math.hypot(...this.cloth.wind) ? .35 : 1.5; }
   setWind(w, gust) { this.cloth.wind = w; this.cloth.gust = gust ?? .5; this.wake(); }
-  wake() { if (this.refining) return this.remesh(false); this.quiet = 0; this.cloth.damping = 1.5; this.since = 0; }
+  wake() { if (this.refining) return this.remesh(false); this.quiet = 0; this.cloth.damping = this.drag(); this.since = 0; }
 
   get idle() { return this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
 
@@ -179,7 +181,7 @@ export class Engine {
       if (m.t >= 1) { this.morph = null; this.setShape(m.b); if (this.want && this.phase !== 'dress') this.ground(this.want); this.recut = true; this.alter(this.items); }
     } else if (this.phase === 'dress') {
       this.stageT++; C.damping = this.stageT < 10 ? 60 : 6; C.reach = this.stageT < 10 ? .0018 : .003;
-      if (this.stageT > (this.list.length ? 30 : 2) && !this.nextStage()) { this.phase = 'live'; C.reach = 0; C.wear(() => true); C.damping = 1.5; if (this.motion) this.go(this.step(0)); else if (this.want) this.go(this.want); }
+      if (this.stageT > (this.list.length ? 30 : 2) && !this.nextStage()) { this.phase = 'live'; C.reach = 0; C.wear(() => true); C.damping = this.drag(); if (this.motion) this.go(this.step(0)); else if (this.want) this.go(this.want); }
     } else if (this.target && this.chase) {
       const d = this.apart(this.pose, this.target), k = Math.min(1, 1.3 * DT / Math.max(d, 1e-6), .35 + .02 / Math.max(d, .02)); this.pose = blend(this.pose, this.target, k); this.place(this.pose); if (k >= 1 || d < 5e-4) { this.target = null; this.chase = false; } this.since = 0;
     } else if (this.target) {
