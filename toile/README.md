@@ -19,5 +19,6 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes |
 | `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
 | `tools/thumbs.html` | Renders the picker thumbnails in `data/thumbs.webp` |
+| `tools/check/` | Solver and page checks; how to run them is in [HANDOFF.md](HANDOFF.md) |
 
 The doll is built from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh and targets (CC0). Drawing uses [three.js](https://threejs.org) (MIT).

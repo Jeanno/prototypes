@@ -1,0 +1,10 @@
+// interrupts the hidden fine stage; every frame must match the last layout and the figure must reach rest again: node interrupt.mjs kind
+import {engine,meta,buf} from './lib.mjs';import {host} from '../../src/worker.js';import {POSES} from '../../src/poses.js';
+const kind=process.argv[2],e=engine();e.setShape({});const P=k=>e.rig.build(POSES[k]);let v=-1,mism=0,frames=0,details=0,done=false,after=0,jump=0,prev=null;const log=[],t0=performance.now();
+const ACT={pose:()=>take({t:'pose',pose:P('hips')}),dress:()=>take({t:'dress',items:[{type:'slip'}],tuck:false,quality:'normal'}),alter:()=>take({t:'alter',items:[{type:'circle',params:{length:50}},{type:'tee'}]}),fabric:()=>take({t:'alter',items:[{type:'circle',mat:{bend:2e-5}},{type:'tee'}]}),wind:()=>{take({t:'wind',w:[4,0,0],gust:.5});setTimeout(()=>take({t:'wind',w:[0,0,0],gust:.5}),1500)},shoes:()=>take({t:'shoes',type:'run'}),shape:()=>take({t:'shape',shape:{sex:1}}),grab:()=>{take({t:'grab',id:1,garment:0,at:[.2,.6,.1]});setTimeout(()=>take({t:'drop',id:1}),1200)}};
+const take=host((m)=>{if(m.t==='layout'){v=m.v;log.push('layout '+m.v+(m.fade?' fade'+m.fade:''))}
+ else if(m.t==='frame'){frames++;if(m.v!==v)mism++;setTimeout(()=>take({t:'back',f:m.f}),1);if(after===1&&prev&&prev.length===m.f.length){let b=0;for(let i=0;i<3000;i++)b=Math.max(b,Math.abs(m.f[i]-prev[i]));jump=b*1000;after=2}prev=m.f.slice();if(m.detail===2&&m.idle)log.push('fine '+Math.round(performance.now()-t0))}
+ else if(m.t==='detail'){details++;log.push('hidden');if(details===1)setTimeout(()=>{log.push(kind);after=1;ACT[kind]()},900)}
+ else if(m.t==='rest'){log.push('rest');if(details>1){done=true;end()}}});
+const end=()=>{console.log(kind.padEnd(7),done?'ok':'STUCK','frames',frames,'mismatched',mism,'first step after',jump.toFixed(1)+'mm |',log.join(', '));process.exit()};setTimeout(end,95000);
+take({t:'init',meta,buf:buf()});take({t:'set',shape:{},items:[{type:'circle'},{type:'tee'}],tuck:true,quality:'coarse',pose:P('contrapposto'),motion:null,wind:{w:[0,0,0],gust:.5},detail:true,shoes:'walk',pace:1});
