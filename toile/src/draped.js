@@ -32,15 +32,15 @@ export function flat(D, F, o) {
 
 /** A long strip once round the neck, both ends hanging in front. */
 export function scarf(D, F, o) {
-  const L = cm(o.length) / 2, w = cm(o.width), rn = F.neckR + .02, c = F.neck, turn = 2.05, arc = rn * 1.35 * turn, base = F.hps + .035;
+  const L = cm(o.length) / 2, w = cm(o.width), rn = F.neckR + .016, c = F.neck, turn = 2.8, arc = rn * 1.45 * turn, base = F.hps + .05, fold = q => Math.sin(q * PI * 4) * .003;
   const place = (x, v, g) => {
-    const a = Math.abs(x), s = x < 0 ? -1 : 1, q = v / w, th = Math.min(a, arc) / arc * turn, down = Math.max(0, a - arc), G = o.gap + g + (s > 0 ? .006 : 0), r = rn + q * w * .42 + G, fold = .012 * Math.cos(q * PI * 3);
-    const ring = [s * Math.sin(th) * r, base - q * w * .38 - .055 * (1 - Math.cos(th)) / 2, c[2] + .012 - Math.cos(th) * r * 1.02 + fold * .3]; if (!down) return ring;
-    const y = base - .06 - down, z = F.loop(clamp(y, F.m.crotch, F.m.underarm + .02)).front + .012 + G + fold, k = smooth(0, .09, down), X = s * (.035 + q * w * .42);
-    return [lerp(ring[0], X, k), lerp(ring[1] - down * .55, y, k), lerp(ring[2] + down * .4, z, k)];
+    const a = Math.abs(x), s = x < 0 ? -1 : 1, q = v / w, th = Math.min(a, arc) / arc * turn, down = Math.max(0, a - arc), G = o.gap + g + (s > 0 ? .016 : 0) * smooth(1.2, 2.1, th), r = rn + q * w * .34 + G;
+    const ring = [s * Math.sin(th) * r, base - q * w * .36 - .05 * (1 - Math.cos(th)) / 2, c[2] + .012 - Math.cos(th) * r * 1.02]; if (!down) return ring;
+    const y = ring[1] - down, z = F.loop(clamp(y, F.m.crotch, F.m.underarm + .02)).front + .014 + G + fold(q), k = smooth(0, .12, down), X = -s * (.01 + (q - .1) * w * .34);
+    return [lerp(ring[0], X, k), y, Math.max(lerp(ring[2], z, k), ring[2] * (1 - k))];
   };
-  D.panel('Scarf', [['low', [[-L, w], [L, w]]], ['endL', [[L, w], [L, 0]]], ['top', [[L, 0], [-L, 0]]], ['endR', [[-L, 0], [-L, w]]]].reverse().map(([n, p]) => [n, p.slice().reverse()]), place, (x, v) => [x / L, v / w]);
-  return { hold: [], kind: 'nape' };
+  D.panel('Scarf', [['low', [[-L, w], [L, w]]], ['endL', [[L, w], [L, 0]]], ['top', [[L, 0], [-L, 0]]], ['endR', [[-L, 0], [-L, w]]]].reverse().map(([n, p]) => [n, p.slice().reverse()]), place, (x, v) => [x / L, v / w], { lap: x => Math.abs(x) > arc * .5 ? x > 0 ? 4 : 2 : 0 });
+  return { hold: [], kind: 'nape', tied: (n, x, v) => Math.abs(x) < arc && Math.abs(v - w * .3) < .008 };
 }
 
 /** Bib apron: one front piece, tied at the waist, with a loop round the neck. */
@@ -51,10 +51,10 @@ export function apron(D, F, o) {
   // neck loop: corner of the bib, side of the neck, nape
   const [tx, ty, tz] = (() => { const [X, , Z] = F.wrap(yb, wb / F.circ(yb), F.circ(yb), o.gap); return [X, yb, Z]; })(), sx = F.hpsX + .012, [sy, sz] = F.top(sx), path = [[tx - S / 2, ty, tz], [lerp(tx, sx, .6), lerp(ty, sy, .62), lerp(tz, sz, .35) + .008], [sx, sy + .012 + o.gap, sz + .002], [sx * .72, sy + .02, F.neck[2] - .05], [0, sy + .012, F.neck[2] - .066]], seg = path.slice(1).map((p, i) => Math.hypot(...p.map((q, k) => q - path[i][k]))), T = seg.reduce((a, b) => a + b, 0);
   const at = d => { let i = 0; while (i < seg.length - 1 && d > seg[i]) d -= seg[i++]; const t = d / seg[i]; return path[i].map((q, k) => lerp(q, path[i + 1][k], t)); };
-  D.panel('Loop', [['a', [[-T, 0], [T, 0]]], ['endL', [[T, 0], [T, S]]], ['b', [[T, S], [-T, S]]], ['endR', [[-T, S], [-T, 0]]]], (x, v, g) => { const p = at(T - Math.abs(x)), s = x < 0 ? -1 : 1, k = Math.abs(x) / T; return [s * (p[0] + (v - S / 2) * k), p[1] + (v - S / 2) * (1 - k) * .8 + g, p[2] + (k > .45 ? g : -g)]; }, (x, v) => [x / T, v / S], { stiff: 3, label: 'Neck loop' });
+  D.panel('Loop', [['a', [[-T, 0], [T, 0]]], ['endL', [[T, 0], [T, S]]], ['b', [[T, S], [-T, S]]], ['endR', [[-T, S], [-T, 0]]]], (x, v, g) => { const p = at(T - Math.abs(x)), s = x < 0 ? -1 : 1, k = Math.abs(x) / T; return [s * (p[0] + (v - S / 2) * k), p[1] + (v - S / 2) * (1 - k) * .8 + g, p[2] + (k > .45 ? g : -g)]; }, (x, v) => [x / T, v / S], { stiff: 3, fine: .012, label: 'Neck loop' });
   D.sew('Loop.endL', '-Apron.tabL'); D.sew('Loop.endR', '-Apron.tabR');
   // ties run round to the back
   const tie = m.waist.c + .02 - ww * 2, h = .028;
-  D.panel('Ties', [['a', [[0, 0], [tie, 0]]], ['e2', [[tie, 0], [tie, h]]], ['b', [[tie, h], [0, h]]], ['e1', [[0, h], [0, 0]]]], (x, v, g) => { const C = F.circ(y1); return F.wrap(y1 - h / 2 + v, (ww + x / tie * (C - ww * 2)) / C, C, o.gap + g); }, (x, v) => [x / tie, v / h], { stiff: 3, trim: 1, label: 'Ties' });
-  return { hold: ['Ties.a', 'Ties.b'], kind: 'belt' };
+  D.panel('Ties', [['a', [[0, 0], [tie, 0]]], ['e2', [[tie, 0], [tie, h]]], ['b', [[tie, h], [0, h]]], ['e1', [[0, h], [0, 0]]]], (x, v, g) => { const C = F.circ(y1); return F.wrap(y1 - h / 2 + v, (ww + x / tie * (C - ww * 2)) / C, C, o.gap + g); }, (x, v) => [x / tie, v / h], { stiff: 3, trim: 1, fine: .013, label: 'Ties' });
+  return { hold: ['Ties.a', 'Ties.b'], kind: 'belt', tied: (n, x, y) => n === 'Apron' && Math.abs(x) > ww - .02 && Math.abs(y - y1) < .016 };
 }

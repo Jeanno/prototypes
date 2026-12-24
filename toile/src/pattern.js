@@ -94,7 +94,7 @@ export class Draft {
 
   build() {
     const { h } = this, rand = rng(7);
-    for (const p of this.panels) for (const e of p.edges) { e.n = e.exact || Math.max(1, Math.round(polyLen(e.pts) / h)); e.kind = 'hem'; }
+    for (const p of this.panels) for (const e of p.edges) { e.n = e.exact || Math.max(1, Math.round(polyLen(e.pts) / Math.min(h, p.fine || h))); e.kind = 'hem'; }
     for (let k = 0; k < 4; k++) for (const s of this.seams) s.a.n = s.b.n = Math.max(s.a.n, s.b.n);
     for (const s of this.seams) s.a.kind = s.b.kind = s.kind;
 
@@ -106,7 +106,7 @@ export class Draft {
         const r = resample(e.pts, e.n);
         for (let i = 0; i < e.n; i++) { poly.push(r[i]); kinds.push(e.kind); }
       }
-      const N = poly.length;
+      const N = poly.length, h = Math.min(this.h, p.fine || 9);
       p.edges.forEach((e, i) => { e.ids = Array.from({ length: e.n + 1 }, (_, k) => base + (e.first - base + k) % N); });
       const pts = poly.slice();
       if (p.grid) for (const q of p.grid(h)) pts.push(q);

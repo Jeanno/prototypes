@@ -149,10 +149,10 @@ function bodice(D, F, o) {
     for (const s of [1, -1]) {
       const M = s > 0 ? p => p : mir, n = s > 0 ? 'FrontL' : 'FrontR';
       const e = [['hem', M([[x0, hem], [hemHalf, hem]])], ...up('', M), ['hole', M(fr.hole)], ['shoulder', M(fr.sh)], ['neck', M(fr.nk)], ['centre', M(o.wrap ? [cf, [x0, hem]] : [cf, [x0, cf[1] - .002], [x0, hem]].slice(x0 ? 0 : 1))]];
-      D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: o.wrap && (x => s * x < cm(o.wrap) + .04 ? s > 0 ? 2 : 1 : 0) });
+      D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: (o.wrap || o.lapel) && (x => s * x < cm(o.wrap) + .04 || o.lapel ? s > 0 ? 4 : 2 : 0) });
     }
   } else D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', mir(fr.hole)], ...down('R')], place(1), stT(kF));
-  D.panel('Back', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', bk.hole], ['shoulderL', bk.sh], ['neckL', bk.nk], ['neckR', mir(bk.nk)], ['shoulderR', mir(bk.sh)], ['holeR', mir(bk.hole)], ...down('R')], place(-1), stT(kB));
+  D.panel('Back', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', bk.hole], ['shoulderL', bk.sh], ['neckL', bk.nk], ['neckR', mir(bk.nk)], ['shoulderR', mir(bk.sh)], ['holeR', mir(bk.hole)], ...down('R')], place(-1), stT(kB), { lap: o.lapel && ((x, y) => y > ys ? 8 : 0) });
   const fe = (e, s) => o.open ? `Front${s}.${e}` : `Front.${e}${s}`;
   for (const s of ['L', 'R']) { D.sew(fe('side', s), 'Back.side' + s); D.sew(fe('shoulder', s), 'Back.shoulder' + s); }
 
@@ -173,22 +173,27 @@ function edging(D, o, fe, fr, bk, P) {
     if (a <= lb) { const [q] = along(bk.nk, lb - a), p = P.back(q[0] * s, q[1], g); return [p[0] * (1 - v * .8), p[1] + v * .9, p[2] + v * .25]; }
     const [q, d] = along(fr.nk, a - lb), p = [q[0] + d[1] * v, q[1] - d[0] * v]; return s > 0 ? P.over(...p, g) : P.right(...mir(p), g);
   };
-  D.panel('Edging', [['fR', [[-H, 0], [-lb, 0]]], ['bR', [[-lb, 0], [0, 0]]], ['bL', [[0, 0], [lb, 0]]], ['fL', [[lb, 0], [H, 0]]], ['endL', [[H, 0], [H, w]]], ['top', [[H, w], [-H, w]]], ['endR', [[-H, w], [-H, 0]]]], place, (u, v) => [u / H, v / w], { stiff: 3, trim: 1, label: 'Neck band', lift: u => .003 + (u > lb ? P.lift(along(fr.nk, u - lb)[0][0]) : 0), lap: o.wrap && (u => Math.abs(u) > lb + .03 ? u > 0 ? 2 : 1 : 0) });
+  D.panel('Edging', [['fR', [[-H, 0], [-lb, 0]]], ['bR', [[-lb, 0], [0, 0]]], ['bL', [[0, 0], [lb, 0]]], ['fL', [[lb, 0], [H, 0]]], ['endL', [[H, 0], [H, w]]], ['top', [[H, w], [-H, w]]], ['endR', [[-H, w], [-H, 0]]]], place, (u, v) => [u / H, v / w], { stiff: 3, trim: 1, label: 'Neck band', lift: u => .003 + (u > lb ? P.lift(along(fr.nk, u - lb)[0][0]) : 0), lap: o.wrap && (u => Math.abs(u) > lb + .03 ? u > 0 ? 4 : 2 : 0) });
   D.sew('Edging.bL', '-Back.neckL'); D.sew('Edging.bR', '-Back.neckR'); D.sew('Edging.fL', fe('neck', 'L')); D.sew('Edging.fR', fe('neck', 'R'));
 }
+
+/** Distance from a point, mirrored to the left side, to a polyline. */
+const away = (p, x, y) => { let d = 9; for (const q of p) d = Math.min(d, Math.hypot(Math.abs(x) - q[0], y - q[1])); return d; };
 
 /** Turned-back collar: copies of the cloth beside the neck edge, folded over on it, so they lie without strain. */
 function lapel(D, o, fe, fr, bk, P) {
   const W = cm(o.lapel), lf = polyLen(fr.nk), lb = polyLen(bk.nk), wS = W * .82, sh = p => { const d = sub([...p.sh[0], 0], [...p.sh[1], 0]), l = Math.hypot(d[0], d[1]); return [p.sh[1][0] + d[0] / l * wS, p.sh[1][1] + d[1] / l * wS]; };
-  const N = 22, outer = Array.from({ length: N }, (_, i) => { const t = (i + 1) / N, [q, d] = along(fr.nk, lf * (1 - t)), k = o.shawl ? Math.sin(Math.min(1, t * 1.5) * PI / 2) * lerp(1, .82, t) : t < .6 ? t / .6 * 1.08 : t < .64 ? lerp(1.08, .72, (t - .6) / .04) : lerp(.72, .82, (t - .64) / .36); return [q[0] - d[1] * W * k, q[1] + d[0] * W * k]; });
-  outer[N - 1] = sh(fr); outer.unshift(fr.nk.at(-1)); const lift = f => (x, y, g) => f(x, y, g + .0065);
+  const out = (t, k) => { const [q, d] = along(fr.nk, lf * (1 - t)); return [q[0] - d[1] * W * k, q[1] + d[0] * W * k]; }, run = (a, b, f) => Array.from({ length: 13 }, (_, i) => { const t = lerp(a, b, i / 12); return out(t, f(t)); });
+  // outer edge from the bottom of the lapel up: a shawl in one sweep, or lapel, notch and collar
+  const outer = o.shawl ? [run(0, 1, t => Math.sin(Math.min(1, t * 1.5) * PI / 2) * lerp(1, .82, t))] : [run(0, .62, t => (t / .62) ** .85 * 1.15), [out(.62, 1.15), out(.655, .5)], [out(.655, .5), out(.7, .95)], run(.7, 1, t => lerp(.95, .82, (t - .7) / .3))];
+  outer.at(-1)[outer.at(-1).length - 1] = sh(fr); outer[0][0] = fr.nk.at(-1); const lift = f => (x, y, g) => f(x, y, g + .0065);
   for (const s of [1, -1]) {
-    const M = s > 0 ? p => p : p => p.map(([x, y]) => [-x, y]).reverse(), e = [['out', M(outer)], ['sh', M([outer.at(-1), fr.nk[0]])], ['neck', M(fr.nk)]], y0 = fr.nk.at(-1)[1], y1 = fr.nk[0][1];
-    D.panel(s > 0 ? 'LapelL' : 'LapelR', s > 0 ? e : e.reverse(), lift(s > 0 ? P.over : P.right), (x, y) => [x / W, (y - y0) / (y1 - y0)], { stiff: 3, label: s > 0 ? 'Left lapel' : 'Right lapel', lift: x => .0065 + (s > 0 ? P.lift(x) : 0), lap: o.wrap && (() => s > 0 ? 2 : 1) });
+    const M = s > 0 ? p => p : p => p.map(([x, y]) => [-x, y]).reverse(), e = [...outer.map((p, i) => ['out' + i, M(p)]), ['sh', M([sh(fr), fr.nk[0]])], ['neck', M(fr.nk)]], y0 = fr.nk.at(-1)[1], y1 = fr.nk[0][1];
+    D.panel(s > 0 ? 'LapelL' : 'LapelR', s > 0 ? e : e.reverse(), lift(s > 0 ? P.over : P.right), (x, y) => [x / W, (y - y0) / (y1 - y0)], { stiff: 3, label: s > 0 ? 'Left lapel' : 'Right lapel', lift: x => .0065 + (s > 0 ? P.lift(x) : 0), lap: (x, y) => (s > 0 ? 4 : 2) + (away(fr.nk, x, y) > .011 ? 1 : 0) });
     D.sew('Lapel' + (s > 0 ? 'L' : 'R') + '.neck', fe('neck', s > 0 ? 'L' : 'R'), 'fold');
   }
   const b = sh(bk), low = bk.nk.at(-1)[1] - W * .95, half = curve([0, low], [b[0] * .6, low + .004], [b[0] + .004, lerp(low, b[1], .5)], b), m = p => p.map(([x, y]) => [-x, y]).reverse();
-  D.panel('LapelB', [['outL', half], ['shL', [b, bk.nk[0]]], ['neckL', bk.nk], ['neckR', m(bk.nk)], ['shR', m([b, bk.nk[0]])], ['outR', m(half)]], lift(P.back), (x, y) => [x / b[0], (y - low) / (bk.nk[0][1] - low)], { stiff: 3, label: 'Back collar', lift: () => .0065 });
+  D.panel('LapelB', [['outL', half], ['shL', [b, bk.nk[0]]], ['neckL', bk.nk], ['neckR', m(bk.nk)], ['shR', m([b, bk.nk[0]])], ['outR', m(half)]], lift(P.back), (x, y) => [x / b[0], (y - low) / (bk.nk[0][1] - low)], { stiff: 3, label: 'Back collar', lift: () => .0065, lap: (x, y) => away(bk.nk, x, y) > .011 ? 9 : 8 });
   D.sew('LapelB.neckL', 'Back.neckL', 'fold'); D.sew('LapelB.neckR', 'Back.neckR', 'fold'); D.sew('LapelB.shL', 'LapelL.sh'); D.sew('LapelB.shR', 'LapelR.sh');
 }
 
@@ -375,15 +380,15 @@ function band(D, F, o, y) {
 
 function trousers(D, F, o) {
   const { m } = F, yw = lerp(m.hips.y + .09, m.waist.y, o.riseAt ?? .75) - cm(o.band || 0) * .5, yh = Math.max(m.hips.y, m.crotch + .055), yc = m.crotch - .008 - cm(o.dropCrotch || 0);
-  const e = cm(o.ease), hw = (F.circ(yh) + e) / 4, ww = (F.circ(yw) + .008) / 4, thigh = F.thigh + e * .55 + .012, ext = Math.max(thigh - hw * 2, .07);
-  const y0 = Math.max(yw - cm(o.length), .012), lc = y => F.leg(y)?.len ?? .22;
+  const T = o.tight || 1, pad = o.tight ? 0 : .008, e = cm(o.ease), hw = (F.circ(yh) * T + e) / 4, ww = (F.circ(yw) + .008) / 4, thigh = F.thigh * T + e * .55 + pad * 1.5, ext = Math.max(thigh - hw * 2, .07);
+  const y0 = Math.max(yw - cm(o.length), .012), lc = y => (F.leg(y)?.len ?? .22) * T + pad, cuffAt = Math.max(y0, cm(o.cuff || 0) + .068);
   for (const [bk, f] of [['Front', 1], ['Back', -1]]) {
     const ex = ext * (f > 0 ? .32 : .68), xc = (hw - ex) / 2, wT = hw + ex, kneeY = F.body.joint('lowerleg01.L')[1];
     // crease line runs straight down from xc
     const wid = y => {
       if (y >= yc) return wT;
-      const need = (lc(y) + .008) / 2 * (f > 0 ? .97 : 1.03), t = (yc - y) / Math.max(yc - y0, .1), hemW = cm(o.hem) / 2;
-      const straight = lerp(wT, Math.max(hemW, (lc(Math.max(y0, .1)) + .008) / 2), o.flareFrom === 'knee' ? (y > kneeY ? smooth(0, 1, (yc - y) / (yc - kneeY)) * .0 : smooth(0, 1, (kneeY - y) / (kneeY - y0))) : t);
+      const need = lc(y) / 2 * (f > 0 ? .97 : 1.03), t = (yc - y) / Math.max(yc - y0, .1), hemW = cm(o.hem) / 2;
+      const straight = lerp(wT, Math.max(hemW, lc(Math.max(y0, .1)) / 2), o.flareFrom === 'knee' ? (y > kneeY ? smooth(0, 1, (yc - y) / (yc - kneeY)) * .0 : smooth(0, 1, (kneeY - y) / (kneeY - y0))) : t);
       const slim = o.flareFrom === 'knee' ? lerp(need + e * .18, straight, smooth(kneeY + .06, y0, y)) : straight;
       return Math.max(slim, need);
     };
@@ -394,8 +399,8 @@ function trousers(D, F, o) {
       const place = (px, y, g) => {
         const x = px * sg, G = o.gap + g;
         const legAt = () => {
-          const Y = Math.min(y, yc), L = F.leg(Y), u = clamp((x - xi(Y)) / wid(Y), 0, 1), c = wid(Y) * 2, r = Math.max(G, (c - L.len) / (2 * PI) + g), a = -PI / 2 + PI * u;
-          const R = L.radius(f > 0 ? a : PI - a) + r; return [L.cx + Math.sin(a) * R, y, L.cz + f * Math.cos(a) * R];
+          const Y = Math.min(y, yc), y1 = o.cuff && y < yc ? lerp(cuffAt, yc, (y - y0) / (yc - y0)) : y, L = F.leg(Math.min(y1, yc)), u = clamp((x - xi(Y)) / wid(Y), 0, 1), c = wid(Y) * 2, r = Math.max(G, (c - L.len) / (2 * PI) + g), a = -PI / 2 + PI * u;
+          const R = L.radius(f > 0 ? a : PI - a) + r; return [L.cx + Math.sin(a) * R, y1, L.cz + f * Math.cos(a) * R];
         };
         const hipAt = () => { const w = top(y), c = w * 4, fr = x / w * .25, L = F.loop(y), r = G + Math.max(0, (c - L.len) / (2 * PI)), [X, Z] = L.at(f > 0 ? fr : .5 - fr, r); return [X, y, Z]; };
         const k = smooth(yc - .005, yc + .07, y); let p = k <= 0 ? legAt() : k >= 1 ? hipAt() : mix(legAt(), hipAt(), k);
@@ -412,7 +417,7 @@ function trousers(D, F, o) {
   }
   for (const s of ['L', 'R']) { D.sew('Front' + s + '.side', 'Back' + s + '.side'); D.sew('Front' + s + '.in', 'Back' + s + '.in'); }
   if (o.cuff) for (const s of ['L', 'R']) {
-    const sg = s === 'L' ? 1 : -1, H = cm(o.cuff), yk = Math.max(y0 - .004, H + .03), C = lc(yk) + .012, n = 'LegCuff' + s;
+    const sg = s === 'L' ? 1 : -1, H = cm(o.cuff), yk = cuffAt, C = lc(yk) + .004, n = 'LegCuff' + s;
     D.panel(n, [['low', [[0, 0], [C, 0]]], ['b', [[C, 0], [C, H]]], ['topB', [[C, H], [C / 2, H]]], ['topF', [[C / 2, H], [0, H]]], ['a', [[0, H], [0, 0]]]], (x, v, g) => { const L = F.leg(yk - H + v), a = -PI / 2 + x / C * 2 * PI, r = L.radius(a) + o.gap + g; return [sg * (L.cx + Math.sin(a) * r), yk - H + v, L.cz + Math.cos(a) * r]; }, (x, v) => [x / C, v / H], { rib: true, label: s === 'L' ? 'Left ankle cuff' : 'Right ankle cuff' });
     D.sew(n + '.b', '-' + n + '.a'); D.sew('Front' + s + '.hem', '-' + n + '.topF'); D.sew('Back' + s + '.hem', n + '.topB');
   }
@@ -506,11 +511,11 @@ export const GARMENTS = {
     def: { length: 103, ease: 16, hem: 78, riseAt: 1, band: 3.8 } },
   shorts: { name: 'Shorts', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 26, 60, 1), R('ease', 'Ease', 2, 30, 1), R('hem', 'Hem', 48, 90, 1)],
     def: { length: 40, ease: 10, hem: 64, riseAt: .85, band: 3.8 } },
-  leggings: { name: 'Leggings', slot: 'bottom', layer: 1, fabric: 'lycra', params: [R('length', 'Length', 30, 108, 1), R('riseAt', 'Rise', .2, 1, .05, '')], def: { length: 98, ease: 0, hem: 16, riseAt: .95, band: 4 } },
-  joggers: { name: 'Joggers', slot: 'bottom', layer: 1, fabric: 'fleece', params: [R('length', 'Length', 60, 106, 1), R('ease', 'Ease', 4, 30, 1), R('hem', 'Leg width', 26, 60, 1)], def: { length: 99, ease: 14, hem: 40, cuff: 6, riseAt: .8, band: 5 } },
-  harem: { name: 'Harem trousers', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 60, 108, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 40, 90, 1), R('dropCrotch', 'Crotch drop', 0, 30, 1)], def: { length: 104, ease: 34, hem: 66, cuff: 5, dropCrotch: 14, riseAt: .9, band: 5 } },
+  leggings: { name: 'Leggings', slot: 'bottom', layer: 1, fabric: 'lycra', params: [R('length', 'Length', 30, 108, 1), R('riseAt', 'Rise', .2, 1, .05, '')], def: { length: 95, ease: 0, tight: .93, hem: 16, riseAt: .95, band: 4 } },
+  joggers: { name: 'Joggers', slot: 'bottom', layer: 1, fabric: 'fleece', params: [R('length', 'Length', 60, 106, 1), R('ease', 'Ease', 4, 30, 1), R('hem', 'Leg width', 26, 60, 1)], def: { length: 95, ease: 14, hem: 40, cuff: 6, riseAt: .8, band: 5 } },
+  harem: { name: 'Harem trousers', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 60, 108, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 40, 90, 1), R('dropCrotch', 'Crotch drop', 0, 30, 1)], def: { length: 101, ease: 34, hem: 66, cuff: 5, dropCrotch: 14, riseAt: .9, band: 5 } },
   bell: { name: 'Bell-bottoms', slot: 'bottom', layer: 1, fabric: 'denim', params: [R('length', 'Length', 80, 110, 1), R('ease', 'Ease', 0, 14, 1), R('hem', 'Hem', 40, 100, 1)], def: { length: 104, ease: 3, hem: 66, flareFrom: 'knee', riseAt: .7, band: 3.8 } },
-  hakama: { name: 'Hakama', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 70, 110, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 90, 190, 5)], def: { length: 104, ease: 30, hem: 150, riseAt: 1, band: 7 } },
+  hakama: { name: 'Hakama', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 70, 110, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 90, 190, 5)], def: { length: 97, ease: 30, hem: 140, riseAt: 1, band: 7 } },
   circle: { name: 'Circle skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 25, 100, 1), R('turn', 'Fullness', .1, 1.75, .05, 'circle')], def: { length: 55, turn: 1, band: 3 } },
   pencil: { name: 'Pencil skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 35, 95, 1), R('ease', 'Ease', 1, 16, 1), R('flare', 'Flare', -6, 60, 1)], def: { length: 60, ease: 4, flare: 0, band: 3 } },
   pleats: { name: 'Pleated skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 12, 36, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 44, pleats: 20, fullness: 3.2, band: 4.5 } },
@@ -566,8 +571,8 @@ export function cut(type, params, F, h, gap, tuckAt) {
   for (const k of ['length', 'skirt']) if (o[k]) o[k] *= z.tall;
   if (o.sleeve) o.sleeve *= z.arm;
   const D = new Draft(h), { m } = F;
-  let hold = [], holdK = 'waist';
-  if (G.block) { const b = { flat, scarf, apron }[G.block](D, F, o); hold = b.hold; holdK = b.kind; }
+  let hold = [], holdK = 'waist', tied;
+  if (G.block) { const b = { flat, scarf, apron }[G.block](D, F, o); hold = b.hold; holdK = b.kind; tied = b.tied; }
   else if (G.slot === 'waist') { belt(D, F, o); hold = ['Belt.top', 'Belt.low']; holdK = 'belt'; }
   else if (type === 'cape') { cloak(D, F, o); hold = ['Cape.neck']; holdK = 'cape'; }
   else if (G.cloak) { cloak(D, F, o); hold = ['Cape.neck']; holdK = 'neck'; }
@@ -599,11 +604,13 @@ export function cut(type, params, F, h, gap, tuckAt) {
   if (!o.sleeve && !G.block && (G.slot === 'top' || G.vest)) { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
   // tops hang from the points where neck and shoulder seams meet
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
-  if (o.wrap) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
+  if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
   M.type = type; M.tube = o.riseAt !== undefined;
   M.hold = [...new Set(hold.flatMap(e => M.edgeIds[e]))]; const bi = M.panels.findIndex(p => p.name === 'Band'), bandIds = bi < 0 ? [] : [...new Set(M.part.filter((_, i) => M.panelOf[i] === bi))]; M.holdKind = holdK;
   if (G.block === 'flat') M.hold = M.hold.filter(i => Math.abs(M.x[i * 3]) < F.hpsX + .06); // sewn shoulders rest there, the rest is free
-  if (G.block === 'scarf' || G.block === 'apron') M.part.forEach((p, i) => { const [x, y] = [M.uv[i * 2], M.uv[i * 2 + 1]], n = M.panels[M.panelOf[i]].name; if (n === 'Scarf' ? Math.abs(x) < .04 : n === 'Apron' && Math.abs(x) > m.waist.c * .33 - .02 && Math.abs(y - m.waist.y) < .016) M.hold.push(p); });
+  if (tied) M.part.forEach((p, i) => { if (tied(M.panels[M.panelOf[i]].name, M.uv[i * 2], M.uv[i * 2 + 1])) M.hold.push(p); });
+  // gathers are drawn up small under the waistband
+  if (o.gather && G.slot === 'bottom') M.hold.forEach((i, k) => { const y = M.x[i * 3 + 1], L = F.loop(y), X = M.x[i * 3] - L.cx, Z = M.x[i * 3 + 2] - L.cz, r = Math.hypot(X, Z), R = L.radius(Math.atan2(X, Z)) + gap + (k & 1) * .004; M.x[i * 3] = L.cx + X / r * R; M.x[i * 3 + 2] = L.cz + Z / r * R; });
   // the edge that bears the garment's weight
   M.carry = hold.length ? M.hold.slice() : ['shoulderL', 'shoulderR', 'neckL', 'neckR'].flatMap(e => M.edgeIds['Back.' + e]);
   if (o.tuckY) for (const p of ['Front', 'FrontL', 'FrontR', 'Back']) for (const i of M.edgeIds[p + '.hem'] || []) {

@@ -1,4 +1,4 @@
-import { smooth } from './math.js';
+import { smooth, clamp } from './math.js';
 import { normals } from './body.js';
 
 const MAXPUSH = .007, SKIN = .0032;
@@ -207,7 +207,7 @@ export class Cloth {
     for (const g of this.garments) {
       const wb = tuck && g !== tuck && g.mesh.panels.findIndex(p => p.name === 'Band'); if (g.mesh.holdKind !== 'belt' && !(wb >= 0)) continue; let lo = 9, hi = -9, off = 0, c = 0; const over = new Set(g.mesh.hold.filter(i => g.mesh.holdKind === 'belt' || g.mesh.part.some((p, k) => p === i && g.mesh.panelOf[k] === wb)));
       for (const i of over) { lo = Math.min(lo, g.mesh.x[i * 3 + 1]); hi = Math.max(hi, g.mesh.x[i * 3 + 1]); }
-      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c;
+      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c; const e = g.mesh.holdKind === 'belt' ? clamp((.064 - hi + lo) / 2, 0, .016) : 0; lo -= e; hi += e; // a narrow belt still has to catch two rows of cloth
       for (let v = 0; v < N; v++) if (this.limb[v] === 1 && b1[v * 3 + 1] > lo - .012 && b1[v * 3 + 1] < hi + .012) this.lid[v] = off - g.fabric.thick / 2 - .0012;
       for (const o of this.garments) if (wb >= 0 ? o === tuck : o.layer < g.layer) for (let i = 0; i < o.mesh.n; i++) {
         const y = o.mesh.x[i * 3 + 1], p = o.at + i; if (y < lo + .004 || y > hi - .002 || this.home[p] & 6) continue; cin[p] = 1;
@@ -305,7 +305,7 @@ export class Cloth {
         for (let e = start[k], z = start[k + 1]; e < z; e++) {
           const j = items[e]; if (j === i) continue;
           const dx = x[j * 3] - X, dy = x[j * 3 + 1] - Y, dz = x[j * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz;
-          const own = gid[j] === g, over = own && lap[i] && lap[j] ? lap[i] - lap[j] : 0; // a wrapped front has a side that goes on top
+          const own = gid[j] === g, over = own && lap[i] && lap[j] && lap[i] >> 3 === lap[j] >> 3 ? lap[i] - lap[j] : 0; // wrapped fronts and turned collars have a side that goes on top
           if (own && !over) {
             if (j <= i || cin[i] && cin[j] || !(w[i] || w[j]) || np >= maxP) continue;
             // a sleeve and the side of the bodice, or two trouser legs: the skin under each says which way is apart, even once they have crossed
