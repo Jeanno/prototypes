@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=f9a7df725d';
-import { hull, normals } from './body.js?v=f9a7df725d';
+import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=72ca509573';
+import { hull, normals } from './body.js?v=72ca509573';
 
 /** Lengths in metres. crisp: width of a crease; wear: creasing that stays when the shoe is flat. */
 export const SHOES = {

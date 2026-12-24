@@ -17,7 +17,19 @@ The last two requests were "I can still see wobble" (twice) and "separate the it
 | Threads resist moving against each other more strongly (80 per second, was 30). At 200 a twirling skirt flares visibly less, so do not go that far | end of the substep loop, `cloth.js` |
 | The picture shows the last three frames weighted 1 2 1, for skin and cloth alike, so it runs one frame behind | `steadied()`, `engine.js` |
 
-Lifting sunken cloth out of the skin without giving it speed was tried and dropped: it left single points chattering in `sit` and `slip`. All 12 cases in `calm.mjs` come to rest 65 to 132 frames after the pose. Nobody has confirmed by eye on a real machine that the wobble is gone.
+Lifting sunken cloth out of the skin without giving it speed was tried and dropped: it left single points chattering in `sit` and `slip`. All 12 cases in `calm.mjs` come to rest 65 to 132 frames after the pose. The owner then reported it was still there; see Speed.
+
+**One version of every file.** The browser may keep scripts for four hours. After a deploy it could run a new `view.js` with an old worker, which left the page without clothes and drew the doll from the T-shirt's points. `tools/stamp.mjs` now marks every script and data file with one version. Run `node toile/tools/stamp.mjs` before each commit that changes toile.
+
+**Speed.** On an M5 Pro a walking frame took 31 ms, so motion ran at half speed with uneven frames (28 a second). It now takes about 13.5 ms and shows 60 a second.
+
+| Change | Where |
+|---|---|
+| Contact searches keep typed tables and skip grid cells that cannot match; these gave bit-identical results | `cloth.js`, `flesh.js` |
+| One point in each few millimetres of finger and toe answers for its neighbours | `thin()`, `cloth.js` |
+| about 4,000 moving points and 8 substeps, was 6,500 and 10. Motion and stretch measured the same. The still picture keeps its own 21,000 | `BUDGET`, `engine.js` |
+| A slower machine cuts the cloth coarser after about 2.5 s over budget | `lighten()`, `engine.js` |
+| The page blends between frames at each screen refresh, one frame behind | `playback.js` |
 
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
@@ -25,7 +37,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 ## Open
 
-1. **Ask whether the wobble is gone.** If not, find out when it shows: at rest, while walking, or in wind.
+1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
 4. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
@@ -51,5 +63,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
+
+`node toile/tools/stamp.mjs --check` tells whether the version stamp is current.
 
 A comparison of whole screenshots misses trembling cloth. Measure how points move, as `calm.mjs` does.

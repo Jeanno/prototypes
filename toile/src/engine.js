@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=f9a7df725d';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=f9a7df725d';
-import { MOTIONS } from './poses.js?v=f9a7df725d';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=f9a7df725d';
-import { transfer } from './pattern.js?v=f9a7df725d';
-import { Cloth } from './cloth.js?v=f9a7df725d';
-import { Surface } from './surface.js?v=f9a7df725d';
-import { FABRICS } from './fabrics.js?v=f9a7df725d';
-import { Shoe } from './shoes.js?v=f9a7df725d';
-import { smooth, lerp, clamp } from './math.js?v=f9a7df725d';
+import { Body } from './body.js?v=72ca509573';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=72ca509573';
+import { MOTIONS } from './poses.js?v=72ca509573';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=72ca509573';
+import { transfer } from './pattern.js?v=72ca509573';
+import { Cloth } from './cloth.js?v=72ca509573';
+import { Surface } from './surface.js?v=72ca509573';
+import { FABRICS } from './fabrics.js?v=72ca509573';
+import { Shoe } from './shoes.js?v=72ca509573';
+import { smooth, lerp, clamp } from './math.js?v=72ca509573';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -54,7 +54,7 @@ export class Engine {
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
-    this.h = clamp(.045 * Math.sqrt(n * .86 / (BUDGET[this.quality] * this.scale)), .0125, .027);
+    this.h = clamp(.045 * Math.sqrt(n * .86 / (BUDGET[this.quality] * this.scale)), .0125, .027 / Math.sqrt(this.scale));
     this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh)); this.creased();
   }
 
@@ -76,8 +76,8 @@ export class Engine {
   }
   /** Cuts the same clothes from fewer, larger pieces when a frame takes longer than it lasts. Returns false when it cannot help. */
   lighten(ms) {
-    if (this.phase !== 'live' || this.target || this.morph || this.refining || this.refined || !this.list.length || this.scale < .4 || this.cloth.grabs?.size) return false;
-    this.scale = Math.max(.35, this.scale * clamp(13 / ms, .55, .85)); this.recut = true; this.alter(this.items); return true;
+    if (this.phase !== 'live' || this.target || this.morph || this.refining || this.refined || !this.list.length || this.scale < .5 || this.cloth.grabs?.size) return false;
+    this.scale = Math.max(.45, this.scale * clamp(13 / ms, .55, .85)); this.recut = true; this.alter(this.items); return true;
   }
   creased() { this.list.forEach((g, i) => { g.fabric = this.stuff(this.items[i]); this.surfaces[i].crease = g.fabric.crease || 0; }); }
   reload() { this.creased(); this.cloth.load(this.list).bind(this.body.rest, this.body.restNrm); this.wake(); this.version++; }
