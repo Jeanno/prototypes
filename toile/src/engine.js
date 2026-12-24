@@ -48,8 +48,8 @@ export class Engine {
 
   cutAll() {
     this.fineCut = this.fineSurf = this.live = null; this.refining = this.refined = false;
-    const low = this.tuck && this.items.find(it => GARMENTS[it.type].slot === 'bottom'), belt = low && waistline(low.type, low.params || {}, this.fit);
-    const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' && !G.block ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt) }; });
+    const low = this.tuck && this.items.find(it => GARMENTS[it.type].slot === 'bottom'), belt = low && waistline(low.type, low.params || {}, this.fit), over = low && belt - (low.params?.band ?? GARMENTS[low.type].def.band ?? 0) / 200;
+    const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' && !G.block ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt, it.type === 'belt' && over) }; });
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
@@ -207,7 +207,7 @@ export class Engine {
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
     const cover = this.cloth.n ? this.cloth.covered() : null;
-    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, this.out.pos, this.out.nrm, this.out.str, s.at));
+    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, this.cloth.cin, this.out.pos, this.out.nrm, this.out.str, s.at));
     return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

@@ -461,7 +461,7 @@ function cloak(D, F, o) {
 }
 
 function belt(D, F, o) {
-  const y = F.m.waist.y + cm(o.at || 0), H = cm(o.width), C = F.circ(y) + cm(o.ease), w = C / 2;
+  const y = o.level ?? F.m.waist.y + cm(o.at || 0), H = cm(o.width), C = F.circ(y) + cm(o.ease), w = C / 2;
   D.panel('Belt', [['low', [[-w, -H / 2], [w, -H / 2]]], ['b', [[w, -H / 2], [w, H / 2]]], ['top', [[w, H / 2], [-w, H / 2]]], ['a', [[-w, H / 2], [-w, -H / 2]]]],
     (x, v, g) => F.wrap(y + v, x / C, C, o.gap + g), (x, v) => [x / w, v / H], { stiff: 3 });
   D.sew('Belt.b', '-Belt.a');
@@ -583,10 +583,11 @@ export function waistline(type, params, F) {
 /**
  * Cuts one garment. Returns the mesh plus what the solver should hold on to.
  * tuckAt: height at which a tucked-in top ends, gathered under the waistband.
+ * beltAt: height of the waistband a belt runs over.
  */
-export function cut(type, params, F, h, gap, tuckAt) {
+export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   const G = GARMENTS[type], o = { ...G.def, ...params, gap }, z = sizing(F);
-  if (tuckAt) o.tuckY = tuckAt - .024;
+  if (tuckAt) o.tuckY = tuckAt - .024; if (beltAt) o.level = beltAt;
   for (const k of ['length', 'skirt']) if (o[k]) o[k] *= z.tall;
   if (o.sleeve) o.sleeve *= z.arm;
   const D = new Draft(h), { m } = F;
