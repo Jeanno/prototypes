@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { smooth, lerp } from './math.js';
 import { Shoe, SHOES } from './shoes.js';
+import { Hat } from './hats.js';
 import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };
 export const PRINTS = ['Plain', 'Stripes', 'Breton', 'Pinstripe', 'Gingham', 'Plaid', 'Windowpane', 'Dots', 'Argyle'];
+const CLOTH_U = () => ({ c1: rgb('#888'), c2: rgb('#fff'), c3: rgb('#a33'), cTrim: rgb('#444'), cThread: rgb('#ccc'), uPrint: 0, uWeave: 1, uScale: .1, uShift: 0, uRough: .8, uSheen: .1, uGloss: 0, uDepth: .5, uAlpha: 1, uSide: 1, uStitch: 1, uCon: 1 });
 const R2 = i => [(.5 + i * .7548776662) % 1, (.5 + i * .5698402910) % 1];
 
 /**
@@ -61,7 +63,7 @@ export class View {
       const geo = new THREE.BufferGeometry(), n = l.count;
       this.attr(geo, 'position', new Float32Array(n * 3), 3, true); this.attr(geo, 'normal', new Float32Array(n * 3), 3, true); this.attr(geo, 'strain', new Float32Array(n), 1, true);
       this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
-      const u = { c1: rgb('#888'), c2: rgb('#fff'), c3: rgb('#a33'), cTrim: rgb('#444'), cThread: rgb('#ccc'), uPrint: 0, uWeave: 1, uScale: .1, uShift: 0, uRough: .8, uSheen: .1, uGloss: 0, uDepth: .5, uAlpha: 1, uSide: 1, uStitch: 1, uCon: 1, uId: 2 + i };
+      const u = { ...CLOTH_U(), uId: 2 + i };
       const t = l.thick, back = (top - l.layer) * .0012, under = (top - l.layer) * .005;
       const f = this.mat(CLOTH, { ...u, uPush: l.creased ? 0 : t / 2, uBack: back, uUnder: under }), b = this.mat(CLOTH, { ...u, uPush: l.creased ? -.0003 : -t / 2, uBack: back, uSide: -1 }, { side: THREE.BackSide });
       for (const k in u) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
@@ -85,6 +87,15 @@ export class View {
       const c = { ...SHOES[type].skin, ...skin }, mesh = new THREE.Mesh(geo, this.mat(SHOE, { c1: rgb(c.c1), c2: rgb(c.c2), c3: rgb(c.c3), c4: rgb(c.c4), cLace: rgb(c.lace), cLining: rgb(c.lining), uLeather: SHOES[type].leather ? 1 : 0, uCon: 1, uId: 20 + i * 4 }, { side: THREE.DoubleSide })); mesh.frustumCulled = false; this.scene.add(mesh); return { shoe, geo, mesh };
     }) : null; if (this.feet) this.step(this.feet); this.touch();
   }
+  /** Puts a hat on the current body, or takes it off. Drawn as cloth, so it takes the same fabrics and prints. */
+  hat(type, params) {
+    if (this.cap) { for (const m of this.cap.group.children) m.material.dispose(); this.cap.group.removeFromParent(); this.cap.geo.dispose(); this.cap = null; } if (!type) { this.touch(); return; }
+    const hat = new Hat(this.body, type, params), geo = new THREE.BufferGeometry(); this.attr(geo, 'position', hat.pos, 3, true); this.attr(geo, 'normal', hat.nrm, 3, true); for (const [k, n] of [['uv', 2], ['tex', 2], ['edge', 2], ['trim', 1]]) this.attr(geo, k, hat[k], n); geo.setIndex(new THREE.BufferAttribute(hat.index, 1));
+    const f = this.mat(CLOTH, { ...CLOTH_U(), uId: 40 }), b = this.mat(CLOTH, { ...CLOTH_U(), uSide: -1, uId: 40 }, { side: THREE.BackSide }); for (const k in CLOTH_U()) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
+    const group = new THREE.Group().add(new THREE.Mesh(geo, f), new THREE.Mesh(geo, b)); for (const m of group.children) m.frustumCulled = false; this.extras.add(group); this.cap = { hat, geo, group, u: f.uniforms }; if (this.headM) this.nod(this.headM); this.touch();
+  }
+  nod(M) { this.headM = M; if (!this.cap) return; const { hat, geo } = this.cap; hat.pose(M); geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true; }
+  dyeHat(m) { if (this.cap) this.paint(this.cap.u, m); }
   step(feet) {
     this.feet = feet; if (this.pair) this.pair.forEach(({ shoe, geo }, i) => { const { M, b } = feet[i], k = M.join() + b; if (shoe.key === k) return; shoe.key = k; shoe.pose(M, b); geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true; });
   }
@@ -94,7 +105,7 @@ export class View {
     const p = [[0, .22], [.72, .2], [.8, .3], [.93, .3], [1, .16], [1, 0]].map(([x, y]) => new THREE.Vector2(x * r, y * r)); const m = new THREE.Mesh(new THREE.LatheGeometry(p.reverse(), 28).rotateX(Math.PI / 2), brass); m.frustumCulled = false; brass.side = THREE.DoubleSide; g.add(m); return g;
   }
 
-  frame(f, { stool, feet }) {
+  frame(f, { stool, feet, head }) {
     const n = this.G.reduce((s, q) => s + q.count, 0), N = this.body.n; let at = 0, k = n * 7 + N * 6; const box = new THREE.Box3(), v = new V3();
     for (const q of this.G) {
       const c = q.count, P = q.geo.attributes.position, Q = q.geo.attributes.normal, S = q.geo.attributes.strain;
@@ -110,7 +121,7 @@ export class View {
     const b = this.bodyGeo.attributes; b.position.array.set(f.subarray(n * 7, n * 7 + N * 3)); b.normal.array.set(f.subarray(n * 7 + N * 3, n * 7 + N * 6));
 b.position.needsUpdate = b.normal.needsUpdate = true;
     for (let j = 0; j < N; j += 23) box.expandByPoint(v.fromArray(b.position.array, j * 3));
-    if (feet) this.step(feet);
+    if (feet) this.step(feet); if (head) this.nod(head); if (this.cap) for (let j = 0, a = this.cap.hat.pos; j < a.length; j += 51) box.expandByPoint(v.fromArray(a, j));
     this.stool.visible = !!stool; if (stool) { this.stool.position.set(stool.x, stool.y, stool.z); for (const l of this.stool.children) if (l.userData.a !== undefined) { const h = stool.y - .03; l.scale.y = h; l.position.set(Math.cos(l.userData.a) * .125, -.03 - h / 2, Math.sin(l.userData.a) * .125); } box.expandByPoint(v.set(stool.x + .2, 0, stool.z + .2)); box.expandByPoint(v.set(stool.x - .2, 0, stool.z - .2)); }
     box.getCenter(this.centre); this.radius = Math.min(1.7, box.getSize(v).length() / 2 + .03); this.floor.position.set(this.centre.x, 0, this.centre.z);
     this.touch();
@@ -118,7 +129,10 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
 
   /** Colours and surface of garment i. */
   dressUp(i, m) {
-    const q = this.G[i]; if (!q) return; const u = q.u, L = m.look;
+    const q = this.G[i]; if (q) this.paint(q.u, m);
+  }
+  paint(u, m) {
+    const L = m.look;
     u.c1.value.set(m.c1); u.c2.value.set(m.c2); u.c3.value.set(m.c3); u.cTrim.value.set(m.trim); u.cThread.value.set(m.thread); u.uPrint.value = m.print; u.uScale.value = m.scale; u.uShift.value = m.shift || 0;
     u.uWeave.value = WEAVES[L.weave]; u.uDepth.value = L.depth; u.uRough.value = L.rough; u.uSheen.value = L.sheen; u.uGloss.value = L.gloss || 0; u.uAlpha.value = L.alpha ?? 1; u.uStitch.value = m.stitch ?? 1; u.uCon.value = m.seams ?? 1; this.touch();
   }

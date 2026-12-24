@@ -604,7 +604,7 @@ export class Cloth {
         if (x[o + 1] < T) { const d = T - x[o + 1]; x[o + 1] = T; const tx = x[o] - p[o], tz = x[o + 2] - p[o + 2], L = Math.hypot(tx, tz); if (L > 1e-9) { const k = Math.min(1, .5 * d / L); x[o] -= tx * k; x[o + 2] -= tz * k; } }
       }
       const ih = 1 / h; for (let i = 0; i < n; i++) { const o = i * 3; v[o] = (x[o] - p[o]) * ih; v[o + 1] = (x[o + 1] - p[o + 1]) * ih; v[o + 2] = (x[o + 2] - p[o + 2]) * ih; }
-      const kd = 1 - Math.exp(-30 * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
+      const kd = 1 - Math.exp(-80 * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
       for (let k = 0; k < ne; k++) {
         const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, wi = w[i], wj = w[j], W = wi + wj; if (!W) continue; const m = kd / W, dx = (v[b] - v[a]) * m, dy = (v[b + 1] - v[a + 1]) * m, dz = (v[b + 2] - v[a + 2]) * m;
         v[a] += dx * wi; v[a + 1] += dy * wi; v[a + 2] += dz * wi; v[b] -= dx * wj; v[b + 1] -= dy * wj; v[b + 2] -= dz * wj;

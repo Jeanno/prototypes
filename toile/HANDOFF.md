@@ -6,26 +6,26 @@ Toile is a drawing reference for artists: simulated clothes on a see-through 3D 
 
 Live at `/prototypes/toile/`. A push to `main` deploys it through GitHub Pages; there is no build step. All work so far is on `main`.
 
-The last request was "I can still see wobble". Commit `06c30c4` answers it:
+The last two requests were "I can still see wobble" (twice) and "separate the items, each in their own view".
 
-| Cause | Fix | Where |
-|---|---|---|
-| Nothing damped ripples inside the cloth | Threads resist moving against each other | end of the substep loop, `cloth.js` |
-| Points caught between two contacts jumped back and forth every frame | A point that turns round every frame takes smaller and smaller steps | `steady()`, `cloth.js` |
-| The skin contact under a point flipped at knees and elbows | It turns gradually, and another body part takes over only when clearly nearer | `collide()`, `cloth.js` |
-| One new crossing froze a whole tangled area, which then snapped (hakama) | Only freshly crossed cloth is put back | `guard()`, `cloth.js` |
-| Cloth crept for seconds after a pose | Movement fades out 80 to 170 frames after the pose | `cool`, `engine.js` |
-| Visible jump when the detailed mesh took over | It settles out of sight, then the picture dissolves into it | `hidden` in `engine.js` and `worker.js`, `dissolve()` in `view.js` |
+**Views.** The bar at the top opens one kind of item alone on the doll (dress, top, skirt, trousers, coat, belt, scarf, hat, shoes) or the full outfit. The state keeps the outfit in `wear`, each view's item in `solo`, and the open view in `view`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the item, so a change made in its view also shows in the outfit.
 
-Measured with `calm.mjs`: all 12 hard cases now come to rest 65 to 131 frames after the pose. Before, none did within 240. Nobody has confirmed by eye on a real machine that the wobble is gone.
+**Wobble.** Commit `06c30c4` made cloth come to rest. It still shook while the doll moved: in the walk, 3.4% of drawn points jumped back and forth by more than 1 mm from one frame to the next. Now it is about 0.3%:
+
+| Fix | Where |
+|---|---|
+| Threads resist moving against each other more strongly (80 per second, was 30). At 200 a twirling skirt flares visibly less, so do not go that far | end of the substep loop, `cloth.js` |
+| The picture shows the last three frames weighted 1 2 1, for skin and cloth alike, so it runs one frame behind | `steadied()`, `engine.js` |
+
+Lifting sunken cloth out of the skin without giving it speed was tried and dropped: it left single points chattering in `sit` and `slip`. All 12 cases in `calm.mjs` come to rest 65 to 132 frames after the pose. Nobody has confirmed by eye on a real machine that the wobble is gone.
 
 ## Open
 
-1. **Ask whether the wobble is gone.** If not, find out when it shows: at rest, while walking, or in wind. Cloth in motion still has some sharp moves, such as a hand brushing the trousers in the walk, or a light slip in a gale.
-2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. It opens on a page saying the site was made with generative AI and asks visitors to agree before use. That is the owner's choice, so it has not been accepted and nothing past it has been read. The host is already allowed in the owner's default cloud environment.
+1. **Ask whether the wobble is gone.** If not, find out when it shows: at rest, while walking, or in wind.
+2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
 4. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
-5. No hats, overalls or armour yet.
+5. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
 

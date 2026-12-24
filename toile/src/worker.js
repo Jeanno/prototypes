@@ -8,9 +8,9 @@ export function host(post) {
   function send() {
     const o = E.render(), b = E.body, N = o.n * 7 + b.n * 6 + E.surfaces.reduce((s, q) => s + q.marks.length, 0) * 9;
     let f = spare.pop(); while (f && f.length !== N) f = spare.pop(); f ||= new Float32Array(N);
-    let at = 0; for (const a of [o.pos, o.nrm, o.str, b.pos, b.nrm]) { f.set(a, at); at += a.length; }
+    let at = 0; for (const a of [o.pos, o.nrm, o.str, o.body.pos, o.body.nrm]) { f.set(a, at); at += a.length; }
     E.surfaces.forEach(s => { for (const m of s.marks) { for (const [a, k] of [[o.pos, 0], [o.nrm, 0], [o.pos, 1]]) for (let c = 0; c < 3; c++) f[at++] = k ? a[(s.at + m.v[1]) * 3 + c] - a[(s.at + m.v[0]) * 3 + c] : m.v.reduce((q, v, i) => q + a[(s.at + v) * 3 + c] * m.w[i], 0); } });
-    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, joints: E.jointPositions(), grabs: E.grabPoints(), feet: E.feet(), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
+    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, joints: E.jointPositions(o.body.M), grabs: E.grabPoints(), feet: E.feet(o.body.M), head: E.head(o.body.M), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
     if (E.cloth.stool) info.stool = E.cloth.stool;
     post(info, [f.buffer]); sent++;
   }

@@ -7,12 +7,12 @@ import { PRINTS } from './view.js';
 import { GRIPS } from './posing.js';
 import { LENSES, VIEWS } from './stage.js';
 import { THUMBS } from './thumbs.js';
-import { SLOTS, KINDS, inSlot, OUTFITS, DYES, dyed, lookOf, shoeKey } from './looks.js';
+import { HATS } from './hats.js';
+import { SLOTS, KINDS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf } from './looks.js';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
-export const nameOf = k => k.startsWith('shoe-') ? SHOES[k.slice(5)].name : GARMENTS[k].name;
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
 
 function tile(key, label, on, pick, id) {
@@ -20,14 +20,17 @@ function tile(key, label, on, pick, id) {
   return h('button.tile', { type: 'button', id, 'aria-pressed': String(on), onclick: pick }, i < 0 ? h('i.plain', {}, icon('clothes')) : h('i', { style: `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }), h('span', {}, label));
 }
 
+const pick = (slot, k, on, f) => { const key = keyIn(slot, k); return tile(key, nameOf(key).replace(' shoes', ''), on, f, 'wear-' + key); };
+
 /** Each function returns the contents of one tab. app: state plus the ways to change it. */
 export const panels = {
   clothes(app) {
-    const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k));
+    const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' || slot === 'hat' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k)), v = itemOf(S);
+    if (v.slot) { const k = S.solo[v.key]; return [sec(v.name, h('div.tiles', {}, inView(v).map(q => pick(v.slot, q, q === k, () => app.wear(v.slot, q))))), h('button.wide', { type: 'button', id: 'to-outfit', onclick: app.toOutfit }, icon('clothes'), 'Wear it in the full outfit')]; }
     return [
       sec('Kind', chips('kind', [[null, 'All'], ...KINDS.map(k => [k.key, k.name])], app.kind, k => { app.kind = k; app.draw(); }, 'kinds')),
       sec('Outfits', chips('outfit', OUTFITS.map((o, i) => [i, o.name]).filter(([i]) => K ? OUTFITS[i].kind.split(' ').includes(K.key) : OUTFITS[i].star), -1, i => app.outfit(OUTFITS[i])), h('button.wide', { type: 'button', id: 'shuffle', onclick: app.shuffle }, icon('dice'), 'Shuffle an outfit')),
-      SLOTS.filter(([slot]) => inSlot(slot).some(k => shows(slot, k))).map(([slot, title]) => sec(title, h('div.tiles', {}, inSlot(slot).filter(k => shows(slot, k)).map(k => { const key = slot === 'shoes' ? shoeKey(k) : k; return tile(key, slot === 'shoes' ? SHOES[k].name.replace(' shoes', '') : GARMENTS[k].name, S.wear[slot] === k, () => app.wear(slot, S.wear[slot] === k ? null : k), 'wear-' + key); })))),
+      SLOTS.filter(([slot]) => inSlot(slot).some(k => shows(slot, k))).map(([slot, title]) => sec(title, h('div.tiles', {}, inSlot(slot).filter(k => shows(slot, k)).map(k => pick(slot, k, S.wear[slot] === k, () => app.wear(slot, S.wear[slot] === k ? null : k)))))),
     ];
   },
 
@@ -38,10 +41,11 @@ export const panels = {
     const F = FABRICS[m.fabric], v = { ...F, ...m.mat }, L = lookOf(m), mat = k => x => app.edit(() => { m.mat[k] = x; }), look = k => x => app.edit(() => { m.look[k] = x; });
     const T = (id, label, value, min, max, show, on, log = true) => tape({ id, label, value, min, max, show, on, done: app.commit, log });
     const changed = Object.keys(m.mat).length + Object.keys(m.look).length;
+    const hat = sel.startsWith('hat-');
     return [
       picker(app),
       sec('Start from', chips('fabric', Object.entries(FABRICS).map(([k, f]) => [k, f.name]), m.fabric, k => app.change(() => { m.fabric = k; m.mat = {}; m.look = {}; }))),
-      sec('How it moves',
+      !hat && sec('How it moves',
         T('m-weight', 'Weight', v.density * 1000, 25, 900, x => Math.round(x) + ' g/m²', x => mat('density')(x / 1000)),
         T('m-bend', 'Stiffness', v.bend * 1e6, .4, 500, x => (x < 10 ? x.toFixed(1) : Math.round(x)) + ' µN·m', x => mat('bend')(x / 1e6)),
         T('m-stretch', 'Stretch', 2000 / v.stretch, .6, 40, x => (x < 10 ? x.toFixed(1) : Math.round(x)) + '%', x => mat('stretch')(2000 / x)),
@@ -49,7 +53,7 @@ export const panels = {
         T('m-thick', 'Thickness', v.thick * 1000, .4, 7, x => x.toFixed(1) + ' mm', x => mat('thick')(x / 1000)),
         T('m-mu', 'Grip', v.mu, .02, 1, x => x.toFixed(2), mat('mu'), false)),
       sec('How it looks',
-        T('m-crease', 'Worn creases', v.crease ?? 0, 0, 2, x => x < .01 ? 'Pressed' : pct(x), mat('crease'), false),
+        !hat && T('m-crease', 'Worn creases', v.crease ?? 0, 0, 2, x => x < .01 ? 'Pressed' : pct(x), mat('crease'), false),
         T('l-shine', 'Shine', 1 - L.rough, 0, .8, pct, x => look('rough')(1 - x), false),
         T('l-gloss', 'Highlights', L.gloss || 0, 0, 1, pct, look('gloss'), false),
         T('l-sheen', 'Soft edge glow', L.sheen, 0, 1.6, x => pct(x / 1.6), look('sheen'), false),
@@ -67,14 +71,14 @@ export const panels = {
   },
 
   fit(app) {
-    const S = app.S, sel = app.sel; if (!sel) return [bare(app)]; const shoe = sel.startsWith('shoe-'), m = app.make(sel), G = GARMENTS[sel], top = GARMENTS[S.wear.top], tuck = S.wear.bottom && top && !top.dress && (sel === S.wear.top || sel === S.wear.bottom);
+    const S = app.S, sel = app.sel; if (!sel) return [bare(app)]; const shoe = sel.startsWith('shoe-'), hat = sel.startsWith('hat-'), m = app.make(sel), G = hat ? HATS[sel.slice(4)] : GARMENTS[sel], W = wearing(S), top = GARMENTS[W.top], tuck = W.bottom && top && !top.dress && (sel === W.top || sel === W.bottom);
     if (shoe) return [picker(app), h('p.note', {}, 'Shoes are made to the doll’s feet. Raise a heel in Pose, or play Walk or Run, to see the sole bend and the upper crease.'), h('button.wide', { type: 'button', id: 'to-pose', onclick: () => app.tab('pose') }, icon('pose'), 'Go to Pose')];
     return [
       picker(app),
       sec('Cut', G.params.map(p => tape({ id: 'p-' + p.key, label: p.label, min: p.min, max: p.max, step: p.step, value: m.params[p.key] ?? G.def[p.key], show: x => (p.step < 1 ? (+x).toFixed(p.step < .1 ? 2 : 1) : Math.round(x)) + (p.unit === 'x' ? '×' : p.unit ? ' ' + p.unit : ''), on: x => app.edit(() => { m.params[p.key] = x; }), done: app.commit }))),
       tuck && sec('Worn', chips('tuck', [[true, 'Tucked in'], [false, 'Untucked']], S.tuck, k => app.change(() => { S.tuck = k; }))),
       reset(app, () => { m.params = {}; }, 'Reset the cut', !Object.keys(m.params).length),
-      sec('Pattern pieces', h('p.note', {}, 'The flat pieces this garment is sewn from, in centimetres.'), h('div', { id: 'pieces' })),
+      !hat && sec('Pattern pieces', h('p.note', {}, 'The flat pieces this garment is sewn from, in centimetres.'), h('div', { id: 'pieces' })),
     ];
   },
 
@@ -116,7 +120,7 @@ export const panels = {
 };
 
 const bare = app => h('div.empty', {}, h('p', {}, 'Nothing is worn yet.'), h('button.wide', { type: 'button', id: 'go-clothes', onclick: () => app.tab('clothes') }, icon('clothes'), 'Choose clothes'));
-const picker = app => chips('worn', app.worn().map(k => [k, nameOf(k), h('i.dab', { style: `background:${app.make(k).skin.c1}` })]), app.sel, k => { app.sel = k; app.draw(); }, 'worn');
+const picker = app => itemOf(app.S).slot ? null : chips('worn', app.worn().map(k => [k, nameOf(k), h('i.dab', { style: `background:${app.make(k).skin.c1}` })]), app.sel, k => { app.sel = k; app.draw(); }, 'worn');
 const reset = (app, f, label, off) => h('button.wide', { type: 'button', id: 'reset', disabled: !!off, onclick: () => app.change(f) }, icon('undo'), label);
 
 /** The sky seen from above the doll: the sun's place sets where light comes from. */

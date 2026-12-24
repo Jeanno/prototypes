@@ -18,7 +18,7 @@ export class Engine {
   constructor(meta, buf) {
     this.body = new Body(meta, buf); this.cloth = new Cloth(this.body);
     this.shape = {}; this.quality = 'normal'; this.items = []; this.surfaces = []; this.from = clonePose(BIND); this.pose = clonePose(BIND); this.target = null; this.motion = null;
-    this.t = 0; this.quiet = 0; this.frozen = false; this.version = 0;
+    this.t = 0; this.quiet = 0; this.frozen = false; this.version = 0; this.ticks = 0;
   }
 
   setShape(s) { this.shape = s; this.body.shape(s); this.rig ? this.rig.refresh() : this.rig = new Rig(this.body); this.fit = new Fit(this.body); this.sk = this.ride = null; this.lace(); }
@@ -175,13 +175,16 @@ export class Engine {
 
   get idle() { return this.refined || this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
 
-  jointPositions() {
-    const M = this.lastM, o = {}; if (!M) return o; const { bi } = this.body;
+  jointPositions(M = this.lastM) {
+    const o = {}; if (!M) return o; const { bi } = this.body;
     for (const j of JOINTS) { const i = bi[ANCHOR[j]] * 12; o[j] = [M[i + 3], M[i + 7], M[i + 11]]; } return o;
   }
 
   /** Foot matrices and how far the toes are raised, for drawing shoes. */
-  feet() { const M = this.lastM, { bi } = this.body; return M && ['L', 'R'].map(s => { const f = bi['foot.' + s]; return { M: Array.from(M.subarray(f * 12, f * 12 + 12)), b: Shoe.raise(M, f, bi['toes.' + s]) }; }); }
+  feet(M = this.lastM) { const { bi } = this.body; return M && ['L', 'R'].map(s => { const f = bi['foot.' + s]; return { M: Array.from(M.subarray(f * 12, f * 12 + 12)), b: Shoe.raise(M, f, bi['toes.' + s]) }; }); }
+
+  /** Head matrix, for carrying a hat. */
+  head(M = this.lastM) { const h = this.body.bi.head * 12; return M && Array.from(M.subarray(h, h + 12)); }
 
   /** Pull handles live in the pelvis's frame, so they travel with the doll. */
   frame(p, inv) { const M = this.lastM, t = [M[3], M[7], M[11]]; return inv ? [0, 1, 2].map(k => M[k] * (p[0] - t[0]) + M[k + 4] * (p[1] - t[1]) + M[k + 8] * (p[2] - t[2])) : [0, 1, 2].map(k => M[k * 4] * p[0] + M[k * 4 + 1] * p[1] + M[k * 4 + 2] * p[2] + t[k]); }
@@ -198,7 +201,7 @@ export class Engine {
 
   /** One 60 Hz frame. Returns false when nothing is moving any more. */
   tick() {
-    const C = this.cloth; if (this.frozen || this.idle) return false; if (this.refined) return false;
+    const C = this.cloth; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++;
     if (this.morph) {
       const m = this.morph; m.t = Math.min(1, m.t + 1 / 22); const s = {}; for (const k of ['sex', 'weight', 'muscle', 'legs', 'head']) s[k] = lerp(m.a[k] ?? (k === 'legs' || k === 'head' ? 1 : 0), m.b[k] ?? (k === 'legs' || k === 'head' ? 1 : 0), smooth(0, 1, m.t));
       m.now = s; this.body.shape(s); this.rig.refresh(); this.ground(this.pose); this.place(this.pose);
@@ -228,13 +231,26 @@ export class Engine {
     return true;
   }
 
+  /**
+   * What is drawn: the last three frames, weighted 1 2 1, for skin and cloth alike. A point that jumps back and forth
+   * from frame to frame stands still, and the picture runs one frame behind. x, body and M hold the result.
+   */
+  steadied() {
+    const C = this.cloth, b = this.body, T = this.trail; if (T && T.v === this.version && T.at === this.ticks) return T;
+    const now = { x: C.x.slice(), pos: b.pos.slice(), nrm: b.nrm.slice(), M: this.lastM?.slice() }, fresh = !T || T.v !== this.version;
+    const P = T ? T.list : [now, now], [p, q] = P, mix = (k, F) => { const A = p[k], B = q[k], D = now[k], o = new F(D.length); for (let i = 0; i < o.length; i++) o[i] = (A[i] + 2 * B[i] + D[i]) / 4; return o; };
+    const x = fresh || p.x.length !== now.x.length || q.x.length !== now.x.length ? now.x : mix('x', Float64Array);
+    // new cloth has no past, so the body skips to the same moment
+    return this.trail = { v: this.version, at: this.ticks, list: fresh ? [now, now] : [q, now], x, pos: x === now.x ? now.pos : mix('pos', Float32Array), nrm: x === now.x ? now.nrm : mix('nrm', Float32Array), M: x === now.x ? now.M : q.M };
+  }
+
   render() {
-    let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
+    const seen = this.steadied(); let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const C = this.cloth, r = C.ease(.15), st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
     const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null;
-    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r)); C.drawn = C.frames;
-    return this.out;
+    this.surfaces.forEach((s, i) => s.update(seen.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r)); C.drawn = C.frames;
+    this.out.body = seen; return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }
 }
