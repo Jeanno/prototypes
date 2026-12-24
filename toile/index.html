@@ -7,12 +7,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css?v=72ca509573">
+<link rel="stylesheet" href="style.css?v=547963121e">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 </head>
 <body>
 <div id="app">
-  <nav id="views" aria-label="What to look at"></nav>
+  <nav id="views" aria-label="What to look at">
+    <div id="mode" role="group" aria-label="How much to show"><button type="button" id="mode-one">One garment</button><button type="button" id="mode-all">Full outfit</button></div>
+    <div id="kinds"></div>
+  </nav>
   <main id="stage" data-mode="look">
     <canvas id="view" role="img" aria-label="The dressed doll"></canvas>
     <svg id="guides" aria-hidden="true"></svg>
@@ -42,6 +45,6 @@
   </aside>
 </div>
 <dialog id="shot" aria-label="Your picture"><p>Right-click the picture, or press and hold it, to save it.</p><img id="shot-img" alt="The picture you made"><button type="button" class="wide" id="shot-close">Close</button></dialog>
-<script type="module" src="src/main.js?v=72ca509573"></script>
+<script type="module" src="src/main.js?v=547963121e"></script>
 </body>
 </html>
