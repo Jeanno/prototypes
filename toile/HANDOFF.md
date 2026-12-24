@@ -8,7 +8,7 @@ Live at `/prototypes/toile/`. A push to `main` deploys it through GitHub Pages; 
 
 The last two requests were "I can still see wobble" (twice) and "separate the items, each in their own view".
 
-**Views.** The bar at the top opens one kind of item alone on the doll (dress, top, skirt, trousers, coat, belt, scarf, hat, shoes) or the full outfit. The state keeps the outfit in `wear`, each view's item in `solo`, and the open view in `view`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the item, so a change made in its view also shows in the outfit.
+**One garment is the main mode.** The owner asked for it: "how do i focus on one garment? i want this to be the main mode". The page always opens on one garment, even if the last visit ended in the outfit. In that mode the Clothes tab lists everything by kind, and a tap shows that garment alone with the camera on it. The bar at the top switches between "One garment" and "Full outfit" and jumps between kinds. The state keeps the outfit in `wear`, each kind's garment in `solo`, the open view in `view`, and the kind to return to from the outfit in `alone`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the garment, so a change made on its own also shows in the outfit.
 
 **Wobble.** Commit `06c30c4` made cloth come to rest. It still shook while the doll moved: in the walk, 3.4% of drawn points jumped back and forth by more than 1 mm from one frame to the next. Now it is about 0.3%:
 
