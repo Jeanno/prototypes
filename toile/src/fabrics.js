@@ -11,5 +11,11 @@ export const FABRICS = {
   fleece:  { name: 'Sweatshirt fleece', density: .3, stretch: 260, shear: 90, bend: 3.2e-5, thick: .003, mu: .5, look: { rough: .97, sheen: .45, weave: 'knit', depth: .35 } },
   denim:   { name: 'Denim', density: .4, stretch: 2000, shear: 220, bend: 9e-5, thick: .002, mu: .45, look: { rough: .88, sheen: .1, weave: 'twill', depth: .8 } },
   melton:  { name: 'Coat melton', density: .5, stretch: 900, shear: 160, bend: 1.3e-4, thick: .0035, mu: .5, look: { rough: 1, sheen: .7, weave: 'felt', depth: .4 } },
+  velvet:  { name: 'Velvet', density: .3, stretch: 600, shear: 40, bend: 1.6e-5, thick: .0024, mu: .5, look: { rough: .75, sheen: 1.6, weave: 'felt', depth: .15 } },
+  taffeta: { name: 'Taffeta', density: .12, stretch: 1400, shear: 120, bend: 4e-5, thick: .0009, mu: .3, look: { rough: .38, sheen: .3, weave: 'plain', depth: .1, gloss: .8 } },
+  organza: { name: 'Organza', density: .04, stretch: 1200, shear: 90, bend: 1.4e-5, thick: .0007, mu: .25, look: { rough: .55, sheen: .4, weave: 'plain', depth: .1, alpha: .38 } },
+  brocade: { name: 'Brocade', density: .32, stretch: 1500, shear: 120, bend: 6e-5, thick: .0018, mu: .4, look: { rough: .45, sheen: .3, weave: 'twill', depth: .3, gloss: .5 } },
+  lycra:   { name: 'Stretch knit', density: .2, stretch: 70, shear: 40, bend: 3e-6, thick: .001, mu: .5, look: { rough: .55, sheen: .3, weave: 'knit', depth: .1 } },
+  tweed:   { name: 'Tweed', density: .36, stretch: 800, shear: 80, bend: 6e-5, thick: .0028, mu: .5, look: { rough: 1, sheen: .35, weave: 'slub', depth: .9 } },
   leather: { name: 'Leather', density: .6, stretch: 2500, shear: 900, bend: 2.6e-4, thick: .0022, mu: .5, look: { rough: .48, sheen: 0, weave: 'grain', depth: .6 } },
 };

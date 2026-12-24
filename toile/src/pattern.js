@@ -168,7 +168,7 @@ export class Draft {
     return {
       n, x, part, uv: Float32Array.from(uv.flat()), tex: Float32Array.from(tex.flat()), st: Float32Array.from(st.flat()), marks: this.marks.map(m => ({ ...m, panel: this.panels.findIndex(p => p.name === m.panel) })), panelOf: Uint8Array.from(panelOf),
       rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH),
-      edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, base: p.base, count: p.count, outline: p.outline, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
+      edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, base: p.base, count: p.count, outline: p.outline, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
     };
   }
 }

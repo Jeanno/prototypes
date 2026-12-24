@@ -108,6 +108,7 @@ export class Cloth {
     this.vt = new Uint32Array(nt); const at = c.slice(); for (let i = 0; i < nt; i++) this.vt[at[this.tri[i]]++] = i - i % 3;
     // body contact, cloth pair and layer contact storage
     this.near = new Int32Array(n).fill(-1); this.hasC = new Uint8Array(n); this.home = new Uint8Array(n); this.cin = new Uint8Array(n); this.own = new Int32Array(n).fill(-1); this.ownT = new Int32Array(n).fill(-1); this.clip = new Float32Array(n); this.tang = new Uint8Array(n);
+    this.lap = new Uint8Array(n); this.lapped = false; for (const g of list) if (g.mesh.lap) { this.lap.set(g.mesh.lap, g.at); this.lapped = true; }
     for (const g of list) g.mesh.part.forEach((p, i) => { const k = g.mesh.panels[g.mesh.panelOf[i]].name, r = k.endsWith('R'); this.home[g.at + p] |= /^(Sleeve|Cuff)/.test(k) ? r ? 4 : 2 : g.mesh.tube && k !== 'Band' ? r ? 17 : 9 : 1; });
     this.edges(); this.cpad = new Float32Array(n); this.cp = new Float64Array(n * 9);
     this.pairs = new Int32Array(n * 24); this.pairR = new Float32Array(n * 12); this.pairN = new Float32Array(n * 36); this.grid.c = Math.max(.02, ...list.map(g => g.h * .75 + .009)); this.nPairs = 0;
@@ -294,8 +295,8 @@ export class Cloth {
 
   /** Self-contact pairs within a garment and ordered contacts between layers. */
   pairUp() {
-    const { n, x, gid, layer, rad, nrm, gap, home, near, off, cin, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this, shut = i => near[i] >= 0 && off[near[i]] === 1; G.build(x, n, this.idle);
-    const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle; let np = 0, nl = 0; const maxP = this.pairs.length / 2, multi = this.garments.length > 1;
+    const { n, x, gid, layer, lap, rad, nrm, gap, home, near, off, cin, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this, shut = i => near[i] >= 0 && off[near[i]] === 1; G.build(x, n, this.idle);
+    const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle; let np = 0, nl = 0; const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     for (let i = 0; i < n; i++) {
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c), g = gid[i], r = rad[i] + .009; if (idle && idle[i]) continue;
       let dn = 4e-4, jn = -1, up = 4e-4, ju = -1;
@@ -304,7 +305,8 @@ export class Cloth {
         for (let e = start[k], z = start[k + 1]; e < z; e++) {
           const j = items[e]; if (j === i) continue;
           const dx = x[j * 3] - X, dy = x[j * 3 + 1] - Y, dz = x[j * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz;
-          if (gid[j] === g) {
+          const own = gid[j] === g, over = own && lap[i] && lap[j] ? lap[i] - lap[j] : 0; // a wrapped front has a side that goes on top
+          if (own && !over) {
             if (j <= i || cin[i] && cin[j] || !(w[i] || w[j]) || np >= maxP) continue;
             // a sleeve and the side of the bodice, or two trouser legs: the skin under each says which way is apart, even once they have crossed
             if ((home[i] ^ home[j]) & 30 && !(home[i] & home[j] & 30) && q < 4e-4) {
@@ -316,7 +318,7 @@ export class Cloth {
             }
             if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = gap.get(i * 65536 + j) ?? rad[i]; }
           }
-          else if (!(home[i] & home[j]) && (shut(i) || shut(j))) continue; else if (layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
+          else if (!own && !(home[i] & home[j]) && (shut(i) || shut(j))) continue; else if (own ? over > 0 : layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
         }
       }
       if (!multi) continue;

@@ -49,7 +49,7 @@ export class Engine {
   cutAll() {
     this.fineCut = this.fineSurf = this.live = null; this.refining = this.refined = false;
     const low = this.tuck && this.items.find(it => GARMENTS[it.type].slot === 'bottom'), belt = low && waistline(low.type, low.params || {}, this.fit);
-    const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && belt) }; });
+    const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt) }; });
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
     if (!this.items.length) { this.list = []; this.surfaces = []; return; }
     const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
