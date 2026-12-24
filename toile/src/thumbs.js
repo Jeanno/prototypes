@@ -1,2 +1,2 @@
-// What data/thumbs.webp shows, eight to a row. Written by tools/thumbs.sh.
+// What data/thumbs.webp shows, eight to a row. Drawn by tools/thumbs.html.
 export const THUMBS = "tee tank shirt sweater hoodie slip dress robe trousers jeans wide shorts circle pencil pleats coat jacket cape cloak belt sash shoe-run shoe-walk pose:rest pose:contrapposto pose:hips pose:walk pose:run pose:reach pose:tpose pose:dance pose:lunge pose:sit pose:crossed pose:kneel pose:leap move:walk move:run move:twirl move:sway".split(' ');

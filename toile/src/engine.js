@@ -24,7 +24,7 @@ export class Engine {
 
   /** Shoes lift the doll and give the cloth something thicker than a foot to land on. */
   setShoes(type) { this.shoeType = type; this.lace(); if (this.want) this.ground(this.want); if (this.phase !== 'live') return; if (this.want && !this.motion) this.go(this.want); this.wake(); }
-  lace() { const t = this.shoeType; this.shoes = t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(!!t); }
+  lace() { const t = this.shoeType; this.shoes = t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(this.shoes); }
 
   /** First call: everything at once, already in the wanted pose. */
   configure({ shape, items, tuck, quality, pose, motion, wind, detail, shoes }) {
@@ -208,8 +208,8 @@ export class Engine {
     let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
-    const cover = this.cloth.n ? this.cloth.covered() : null;
-    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, this.cloth.cin, this.out.pos, this.out.nrm, this.out.str, s.at));
+    const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null;
+    this.surfaces.forEach((s, i) => s.update(this.cloth.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at));
     return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

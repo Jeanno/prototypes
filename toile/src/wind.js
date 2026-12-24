@@ -1,4 +1,4 @@
-const N = 32, AIR = 1.225, PRESS = 1.2, SKIN = .06, TILT = .4;
+const N = 32, AIR = 1.225, PRESS = 1.2, SKIN = .06, TILT = .4, RISE = .5; // wind picks up and drops over about a second
 
 /** Tileable curl noise, unit strength: eddies that swirl without piling air up anywhere. */
 let eddies; const field = () => {
@@ -51,9 +51,10 @@ export class Wind {
 
   /** Sets C.acc for this frame. */
   blow(C, dt) {
-    const { x, v, w, n, tri, acc, wind, gust, time, frames } = C, W = Math.hypot(...wind), { F, K, lee, area } = this, ex = W ? wind[0] / W : 0, ez = W ? wind[2] / W : 1, V = W ? field() : null;
+    const { x, v, w, n, tri, acc, gust, time, frames } = C, wind = this.now ||= [0, 0, 0], ease = 1 - Math.exp(-dt / RISE); for (let k = 0; k < 3; k++) wind[k] += (C.wind[k] - wind[k]) * ease;
+    if (!Math.hypot(...C.wind) && Math.hypot(...wind) < .05) wind.fill(0); const W = Math.hypot(...wind), { F, K, lee, area } = this, ex = W ? wind[0] / W : 0, ez = W ? wind[2] / W : 1, V = W ? field() : null;
     if (W && frames % 4 === 0) this.shelter(C, ex, ez); this.blown += W * dt; F.fill(0); K.fill(0);
-    const I = .7 * gust, far = this.blown, mean = W ? W * Math.max(.2, 1 + .9 * I * eddy(V, time * .17, 3.3, 7.7)[0]) : 0;
+    const I = gust * (.6 - .2 * gust), far = this.blown, mean = W ? W * Math.max(.2, 1 + .9 * I * eddy(V, time * .17, 3.3, 7.7)[0]) : 0;
     for (let t = 0; t < tri.length; t += 3) {
       const A = tri[t] * 3, B = tri[t + 1] * 3, D = tri[t + 2] * 3, ux = x[B] - x[A], uy = x[B + 1] - x[A + 1], uz = x[B + 2] - x[A + 2], px = x[D] - x[A], py = x[D + 1] - x[A + 1], pz = x[D + 2] - x[A + 2];
       let nx = uy * pz - uz * py, ny = uz * px - ux * pz, nz = ux * py - uy * px; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9); nx *= l; ny *= l; nz *= l; let a = 0, b = 0, c = 0;

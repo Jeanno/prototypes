@@ -1,4 +1,5 @@
-const SINK = .008, PULL = 9, PUSH = 22; // how fast creases flatten under tension and deepen where cloth is pushed together
+import { smooth } from './math.js';
+const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 
 /**
  * Render surface for one garment: a single Loop subdivision of the simulated
@@ -102,20 +103,26 @@ export class Surface {
       X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2; V[n + e] = Math.max(V[ends[e * 2]], V[ends[e * 2 + 1]]);
     }
     // what runs down inside a waistband or under a belt is drawn well below it
-    let deep = null; if (sunk) for (let i = 0; i < n && !deep; i++) if (sunk[o + i]) deep = this.K ||= new Float32Array(n + ne);
-    if (deep) { this.PN ||= new Float32Array((n + ne) * 3); for (let i = 0; i < n; i++) deep[i] = sunk[o + i] ? this.sink : 0; for (let e = 0; e < ne; e++) deep[n + e] = (deep[ends[e * 2]] + deep[ends[e * 2 + 1]]) / 2; }
-    if (this.puff || this.wear || deep) {
-      const { puff, wear, PN } = this; PN.fill(0); let D = puff;
+    let deep = null; if (sunk) for (let i = 0; i < n && !deep; i++) if (sunk[(o + i) * 3] || sunk[(o + i) * 3 + 1] || sunk[(o + i) * 3 + 2]) deep = this.K ||= new Uint8Array(n + ne);
+    if (deep) {
+      const f = this.sink; for (let i = 0; i < n; i++) { const a = (o + i) * 3, q = i * 3, x = sunk[a], y = sunk[a + 1], z = sunk[a + 2]; deep[i] = x || y || z ? 1 : 0; if (deep[i]) { P[q] += x * f; P[q + 1] += y * f; P[q + 2] += z * f; } }
+      for (let e = 0; e < ne; e++) { const a = ends[e * 2], b = ends[e * 2 + 1], q = (n + e) * 3; deep[n + e] = deep[a] | deep[b]; if (deep[n + e]) for (let k = 0; k < 3; k++) P[q + k] += (sunk[(o + a) * 3 + k] + sunk[(o + b) * 3 + k]) * f * .5; }
+    }
+    if (this.puff || this.wear) {
+      const { puff, wear, PN } = this, PA = this.PA ||= new Float32Array(n + ne); PN.fill(0); PA.fill(0); let D = puff;
       if (wear) {
         const first = !this.D, A = this.D ||= new Float32Array(n + ne); this.R ||= new Float32Array(n + ne); D = this.R;
         for (let i = 0; i < n + ne; i++) { const s = X[i], t = (s > 0 ? Math.max(.3, 1 - s * PULL) : 1 + Math.min(1.1, -s * PUSH)) * (1 - .85 * V[i]); A[i] += (t - A[i]) * (first ? 1 : .15); D[i] = wear[i] * A[i] + (puff ? puff[i] : 0); }
       }
-      if (deep) { const B = D; D = this.R ||= new Float32Array(n + ne); for (let i = 0; i < n + ne; i++) D[i] = deep[i] ? -deep[i] : B ? B[i] : 0; }
+      if (deep) { const B = D; D = this.R ||= new Float32Array(n + ne); for (let i = 0; i < n + ne; i++) D[i] = deep[i] ? 0 : B[i]; }
       for (let t = 0; t < tri.length; t += 3) {
-        const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        for (const q of [a, b, c]) { PN[q] += nx; PN[q + 1] += ny; PN[q + 2] += nz; }
+        const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, A = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        for (const q of [a, b, c]) { PN[q] += nx; PN[q + 1] += ny; PN[q + 2] += nz; PA[q / 3] += A; }
       }
-      for (let i = 0; i < n + ne; i++) { const q = i * 3, l = D[i] / (Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1); P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
+      // no crease is drawn where the cloth itself folds sharply, nor on the two sides that lie close together there
+      for (let i = 0; i < n + ne; i++) { const q = i * 3, L = Math.hypot(PN[q], PN[q + 1], PN[q + 2]) || 1; PN[q] /= L; PN[q + 1] /= L; PN[q + 2] /= L; PA[i] = smooth(.86, .985, L / (PA[i] || 1)); }
+      for (let r = 0; r < 2; r++) for (let k = 0; k < tri.length; k += 3) { const t = r ? tri.length - 3 - k : k, a = tri[t], b = tri[t + 1], c = tri[t + 2], m = Math.min(PA[a], PA[b], PA[c]) + NEAR; if (PA[a] > m) PA[a] = m; if (PA[b] > m) PA[b] = m; if (PA[c] > m) PA[c] = m; }
+      for (let i = 0; i < n + ne; i++) { const q = i * 3, l = D[i] * PA[i]; P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
     }
     NG.fill(0);
     for (let t = 0; t < tri.length; t += 3) {

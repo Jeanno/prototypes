@@ -83,13 +83,13 @@ export const panels = {
       sec('Poses', h('div.tiles', {}, Object.entries(POSES).map(([k, p]) => tile('pose:' + k, p.name, !S.motion && S.pose === k, () => app.change(() => { S.pose = k; S.motion = null; }), 'pose-' + k)))),
       sec('Moving', h('div.tiles', {}, Object.entries(MOTIONS).map(([k, p]) => tile('move:' + k, p.name, S.motion === k, () => app.change(() => { S.motion = S.motion === k ? null : k; }), 'move-' + k))),
         S.motion && tape({ id: 'pace', label: 'Speed', min: .2, max: 1.6, value: S.pace, show: pct, on: x => app.edit(() => { S.pace = x; }), done: app.commit }), S.motion && h('button.wide', { type: 'button', id: 'hold', onclick: app.hold }, icon('pause'), 'Hold this moment as a pose')),
+      sec('Wind', chips('gale', [[0, 'Still'], [2.5, 'Breeze'], [5, 'Wind'], [8, 'Gale']], W.w, k => app.change(() => { W.w = k; })), tape({ id: 'wind', label: 'Strength', min: 0, max: 9, value: W.w, show: x => x < .05 ? 'Still' : x.toFixed(1) + ' m/s', on: x => app.edit(() => { W.w = x < .05 ? 0 : x; }), done: app.commit }),
+        tape({ id: 'wind-from', label: 'Blows from', min: 0, max: 360, step: 5, value: W.from, show: x => ['Front', 'Front left', 'Left', 'Back left', 'Back', 'Back right', 'Right', 'Front right'][Math.round(x / 45) % 8], on: x => app.edit(() => { W.from = x; }), done: app.commit }),
+        tape({ id: 'wind-gust', label: 'Gusts', min: 0, max: 1, value: W.gust, show: pct, on: x => app.edit(() => { W.gust = x; }), done: app.commit })),
       sec('Joints', h('p.note', {}, 'Pick a joint here, or drag the dots on the doll.'), chips('joint', Object.entries(GRIPS).map(([k, g]) => [k, g[0]]), j?.key, app.pick),
         j && ['Bend', 'Turn', 'Tilt'].map((l, i) => tape({ id: 'turn-' + i, label: l, min: -90, max: 90, step: 1, value: j.v[i], show: deg, on: turn(i), done: app.turned })),
         ['L', 'R'].map(s => tape({ id: 'curl' + s, label: s === 'L' ? 'Left hand grip' : 'Right hand grip', min: 0, max: 1, value: app.curl(s), show: pct, on: x => app.setCurl(s, x), done: app.turned })),
         h('button.wide', { type: 'button', id: 'mirror', onclick: app.mirror }, icon('mirror'), 'Mirror left and right')),
-      sec('Wind', tape({ id: 'wind', label: 'Strength', min: 0, max: 9, value: W.w, show: x => x < .05 ? 'Still' : x.toFixed(1) + ' m/s', on: x => app.edit(() => { W.w = x < .05 ? 0 : x; }), done: app.commit }),
-        tape({ id: 'wind-from', label: 'Blows from', min: 0, max: 360, step: 5, value: W.from, show: x => ['Front', 'Front left', 'Left', 'Back left', 'Back', 'Back right', 'Right', 'Front right'][Math.round(x / 45) % 8], on: x => app.edit(() => { W.from = x; }), done: app.commit }),
-        tape({ id: 'wind-gust', label: 'Gusts', min: 0, max: 1, value: W.gust, show: pct, on: x => app.edit(() => { W.gust = x; }), done: app.commit })),
     ];
   },
 

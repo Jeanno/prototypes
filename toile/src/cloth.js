@@ -5,7 +5,7 @@ import { Wind } from './wind.js';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
-const LEAN = globalThis.V_L ?? .1; // cloth lying on skin gives way this much when something lies on top of it
+const LEAN = .1; // cloth lying on skin gives way this much when something lies on top of it
 
 /**
  * XPBD cloth with small substeps. All garments share one particle system;
@@ -13,7 +13,7 @@ const LEAN = globalThis.V_L ?? .1; // cloth lying on skin gives way this much wh
  */
 export class Cloth {
   constructor(body) {
-    this.fold2 = (globalThis.V_R || .012) ** 2;
+    this.fold2 = .012 ** 2;
     this.body = body; this.flesh = new Flesh(body); this.bodyGrid = new Grid(.032); this.grid = new Grid(.02);
     this.b0 = body.pos.slice(); this.b1 = body.pos.slice(); this.bn = body.nrm.slice();
     this.gravity = 9.81; this.wind = [0, 0, 0]; this.gust = .5; this.time = 0; this.breeze = new Wind(); this.stool = null;
@@ -197,15 +197,16 @@ export class Cloth {
 
   /** Whatever a belt or sash runs over is pressed flat against the body, however full it was cut. */
   cinch(b1) {
-    const { cin, near, body } = this, N = body.meta.bodyVerts; this.lid = new Float32Array(N);
+    const { cin, near, body } = this, N = body.meta.bodyVerts; this.lid = new Float32Array(N); this.girt = new Uint8Array(this.n); this.core = new Float32Array(N).fill(-.1); const belt = this.garments.find(g => g.mesh.holdKind === 'belt');
+    if (belt) for (const g of this.garments) if (g.layer < belt.layer) for (let i = 0; i < g.mesh.n; i++) if (!(this.home[g.at + i] & 6)) this.girt[g.at + i] = 1;
     const tuck = this.garments.find(g => g.mesh.tucked);
     for (const g of this.garments) {
       const wb = tuck && g !== tuck && g.mesh.panels.findIndex(p => p.name === 'Band'); if (g.mesh.holdKind !== 'belt' && !(wb >= 0)) continue; let lo = 9, hi = -9, off = 0, c = 0; const over = new Set(g.mesh.hold.filter(i => g.mesh.holdKind === 'belt' || g.mesh.part.some((p, k) => p === i && g.mesh.panelOf[k] === wb)));
       for (const i of over) { lo = Math.min(lo, g.mesh.x[i * 3 + 1]); hi = Math.max(hi, g.mesh.x[i * 3 + 1]); }
-      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c; const e = g.mesh.holdKind === 'belt' ? clamp((.064 - hi + lo) / 2, 0, .016) : 0; lo -= e; hi += e || .009; // a narrow belt still has to catch two rows of cloth
+      for (const h of this.holds) if (over.has(h.p - g.at)) { off += h.off; c++; } off /= c; if (g.mesh.holdKind === 'belt') for (let v = 0; v < N; v++) if (this.limb[v] === 1) this.core[v] = Math.max(-.1, Math.min(b1[v * 3 + 1] - lo, hi - b1[v * 3 + 1])); const y0 = lo, y1 = hi, e = g.mesh.holdKind === 'belt' ? clamp((.064 - hi + lo) / 2, 0, .016) : 0; lo -= e; hi += e || .009; // a narrow belt still has to catch two rows of cloth
       for (let v = 0; v < N; v++) if (this.limb[v] === 1 && b1[v * 3 + 1] > lo - .012 && b1[v * 3 + 1] < hi + .012) this.lid[v] = off - g.fabric.thick / 2 - .0012;
       for (const o of this.garments) if (wb >= 0 ? o === tuck : o.layer < g.layer) for (let i = 0; i < o.mesh.n; i++) {
-        const y = o.mesh.x[i * 3 + 1], p = o.at + i; if (y < lo + .004 || y > hi - .002 || this.home[p] & 6) continue; cin[p] = 1;
+        const y = o.mesh.x[i * 3 + 1], p = o.at + i; if (y < lo + .004 || y > hi - .002 || this.home[p] & 6) continue; cin[p] = !e || y > y0 && y < y1 ? 2 : 1;
         let d = 9; for (let v = 0; v < N; v++) { if (!this.lid[v]) continue; const q = (b1[v * 3] - o.mesh.x[i * 3]) ** 2 + (b1[v * 3 + 1] - y) ** 2 + (b1[v * 3 + 2] - o.mesh.x[i * 3 + 2]) ** 2; if (q < d) { d = q; near[p] = v; } }
       }
     }
@@ -220,11 +221,18 @@ export class Cloth {
   }
 
   /** Shoes are thicker than the feet in them. */
-  shod(on) { const { pad, pad0, foot, body } = this; for (let i = 0; i < body.n; i++) pad[i] = pad0[i] + (on && foot[i] ? .011 * smooth(.1, .075, body.rest[i * 3 + 1]) : 0); }
+  shod(shoes) {
+    const { pad, pad0, foot, body } = this, { rest, restNrm: N } = body, E = this.shoeRoom ||= new Float32Array(body.n); E.fill(0); pad.set(pad0);
+    for (const S of shoes || []) {
+      const L = []; for (let v = 0; v < body.meta.bodyVerts; v++) if (rest[v * 3] * S.m > 0 && rest[v * 3 + 1] < .17 && (foot[v] || /^lowerleg/.test(body.meta.bones[body.a.skinIndex[v * 4]]))) L.push(v);
+      for (let k = 0; k < S.n; k += 3) { const X = S.rest[k * 3], Y = S.rest[k * 3 + 1], Z = S.rest[k * 3 + 2]; for (const v of L) { const a = X - rest[v * 3], b = Y - rest[v * 3 + 1], c = Z - rest[v * 3 + 2], q = a * a + b * b + c * c; if (q > .0016) continue; const d = a * N[v * 3] + b * N[v * 3 + 1] + c * N[v * 3 + 2]; if (d > E[v] && q - d * d < 1e-4) E[v] = d; } }
+      for (const v of L) pad[v] = Math.min(.03, E[v] + (E[v] ? .002 : 0));
+    }
+  }
 
   /** New body pose for the coming frame. */
   moveBody(pos, nrm, snap) {
-    const f = globalThis.V_NF ? { pos, nrm } : this.flesh.run(pos, nrm); this.b0.set(snap ? f.pos : this.b1); this.b1.set(f.pos); this.bn.set(f.nrm); this.bodyDirty = true; if (!snap) { this.moving = true; this.still = 0; }
+    const f = this.flesh.run(pos, nrm); this.b0.set(snap ? f.pos : this.b1); this.b1.set(f.pos); this.bn.set(f.nrm); this.bodyDirty = true; if (!snap) { this.moving = true; this.still = 0; }
   }
 
   /** Skin pressed against other skin (armpit, groin, bent knee) leaves no room for cloth: only cloth that belongs to that limb still feels it. */
@@ -249,11 +257,11 @@ export class Cloth {
   collide() {
     const { n, x, near, hasC, cp, b0, b1, bn, body, bodyGrid: G } = this;
     if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
-    const { off, home, limb, cin, lid, clip, snug, lift } = this;
+    const { off, home, limb, cin, girt, core, lid, clip, snug, lift } = this;
     const c = G.c, { start, items } = G, size = G.size;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
-      hasC[i] = 0; if (!this.w[i]) continue; const hm = home[i];
+      hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i];
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c);
       let best = c * c * 1.2, bv = near[i];
       if (bv >= 0 && (i + this.frames) % 4) {
@@ -277,7 +285,7 @@ export class Cloth {
       const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
       cp[o] = r.x; cp[o + 1] = r.y; cp[o + 2] = r.z; cp[o + 3] = nx * l; cp[o + 4] = ny * l; cp[o + 5] = nz * l;
       cp[o + 6] = b1[a * 3] * u + b1[b * 3] * v + b1[cc * 3] * w - r.x; cp[o + 7] = b1[a * 3 + 1] * u + b1[b * 3 + 1] * v + b1[cc * 3 + 1] * w - r.y; cp[o + 8] = b1[a * 3 + 2] * u + b1[b * 3 + 2] * v + b1[cc * 3 + 2] * w - r.z;
-      hasC[i] = 1; this.cpad[i] = this.pad[a] + lift[i]; clip[i] = cin[i] && lid[a] ? lid[a] : snug[i];
+      hasC[i] = 1; this.cpad[i] = this.pad[a] + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - r.x) * nx * l + (Y - r.y) * ny * l + (Z - r.z) * nz * l < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
     }
   }
 
@@ -296,7 +304,7 @@ export class Cloth {
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle, { ringS, ring, face, knot } = this, M = this._mr?.length === n ? this._mr.fill(-1) : this._mr = new Int32Array(n).fill(-1); let np = 0, nl = 0, nc = 0; const { cand, cnt } = this, maxC = cand.length - 2; cnt.fill(0); const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     const H = this.size, reach = (H + .0025) ** 2, tight = (H * .9) ** 2, far = Math.min(c, H * .75 + .0085), far2 = far * far;
     for (let i = 0; i < n; i++) {
-      const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c), g = gid[i], VS = globalThis.V_S ?? 1, r = rad[i] * VS + .0085; if (idle && idle[i]) continue;
+      const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c), g = gid[i], r = rad[i] + .0085; if (idle && idle[i]) continue;
       let dn = far2, jn = -1, up = far2, ju = -1, df = this.fold2, jf = -1; const still = knot[i] > 30;
       M[i] = i; for (let e = ringS[i]; e < ringS[i + 1]; e++) { const a = ring[e]; M[a] = i; for (let f = ringS[a]; f < ringS[a + 1]; f++) M[ring[f]] = i; }
       for (let s = i * 2; s < i * 2 + 2; s++) if (face[s] >= 0) this.follow(i, s, M, still);
@@ -319,7 +327,7 @@ export class Cloth {
                 if (q - h * h < .8 * m * m && h < m + .006) { pairN[np * 3] = a; pairN[np * 3 + 1] = b; pairN[np * 3 + 2] = c; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = m; } if (h < m) continue;
               }
             }
-            if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = Math.min(gap.get(i * 65536 + j) ?? 1, rad[i] * VS); }
+            if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairR[np++] = Math.min(gap.get(i * 65536 + j) ?? 1, rad[i]); }
           }
           else if (!own && !(home[i] & home[j])) continue; else if (own ? over > 0 : layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
         }
@@ -373,7 +381,7 @@ export class Cloth {
   meet(i, j, s) { if (this.tang[i] || this.tang[j]) return; const f = this.facing(i, j); if (f.side > .003 || Math.abs(f.d) < 2e-4) return; this.face[s] = j; this.faceS[s] = f.d > 0 ? 1 : -1; }
   press(i, s, nl) {
     const { face, faceS, lay, layF, th, gap, tang, knot } = this, j = face[s], f = this.facing(i, j), k = faceS[s], d = f.d * k; if (d < -.012) { face[s] = -1; return nl; }
-    const T = Math.min((th[i] + th[f.a]) * .5 + .0012 + (globalThis.V_T || 0), gap.get(i < j ? i * 65536 + j : j * 65536 + i) ?? 1); if (f.side > .004 || d > T + .009 || (nl + 1) * 4 > lay.length) return nl;
+    const T = Math.min((th[i] + th[f.a]) * .5 + .0012, gap.get(i < j ? i * 65536 + j : j * 65536 + i) ?? 1); if (f.side > .004 || d > T + .009 || (nl + 1) * 4 > lay.length) return nl;
     const o = nl * 4, q = nl * 7; lay[o] = i; lay[o + 1] = f.a; lay[o + 2] = f.b; lay[o + 3] = f.c; layF[q] = f.x * k; layF[q + 1] = f.y * k; layF[q + 2] = f.z * k; layF[q + 3] = f.u; layF[q + 4] = f.v; layF[q + 5] = f.w; layF[q + 6] = T; return nl + 1;
   }
 
@@ -450,10 +458,10 @@ export class Cloth {
    */
   guard() {
     const { n, x, v, w, was, zone, mE, tri, hitI, old } = this, M = this.nHit; for (let k = 0; k < M; k++) old[k] = mE[hitI[k * 2]];
-    let N = this.scan(); if (!N || globalThis.V_NG) return;
+    let N = this.scan(); if (!N) return;
     const root = i => { while (zone[i] !== i) i = zone[i] = zone[zone[i]]; return i; }; for (let i = 0; i < n; i++) zone[i] = i;
     const S = this._zs?.length === n * 7 ? this._zs : this._zs = new Float64Array(n * 7), up = this._zu?.length === n ? this._zu.fill(0) : this._zu = new Int32Array(n), moved = this._mv?.length === n ? this._mv : this._mv = new Uint8Array(n);
-    for (let r = 0; r < (globalThis.V_P ?? 5) && N && this.part(N, moved); r++) N = this.scan(moved);
+    for (let r = 0; r < 5 && N && this.part(N, moved); r++) N = this.scan(moved);
     for (let r = 0; r < 6 && N; r++) {
       for (let k = 0; k < N; k++) { const e = hitI[k * 2], t = hitI[k * 2 + 1], a = root(mE[e]); zone[root(mE[e + 1])] = a; for (let c = 0; c < 3; c++) zone[root(tri[t + c])] = a; }
       // a knot that was there before may slide and shrink, not grow
@@ -597,6 +605,13 @@ export class Cloth {
     s.sort((a, b) => a - b); this.bodyDirty = true; this.collide(); let inn = 0, deep = 0;
     for (let i = 0; i < this.n; i++) if (this.hasC[i]) { const q = i * 9, d = (this.x[i * 3] - this.cp[q]) * this.cp[q + 3] + (this.x[i * 3 + 1] - this.cp[q + 1]) * this.cp[q + 4] + (this.x[i * 3 + 2] - this.cp[q + 2]) * this.cp[q + 5]; if (d < 0) inn++; deep = Math.min(deep, d); }
     return { mean: s.reduce((a, b) => a + b, 0) / s.length, p50: s[s.length >> 1], p99: s[s.length * .99 | 0], max: s.at(-1), inside: inn / this.n, deep, speed: this.speed };
+  }
+
+  /** Which way, and how far of the full depth, each particle is drawn in under a belt or waistband: always towards the skin, however it is folded. */
+  tucked() {
+    const { n, cin, girt, hasC, cp, nrm } = this, s = this._sunk?.length === n * 3 ? this._sunk : this._sunk = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const f = cin[i] ? (cin[i] > 1 ? 1 : .3) : girt[i] > 1 ? (girt[i] - 1) / 7 : 0, o = i * 3, q = i * 9 + 3; if (!f) { s[o] = s[o + 1] = s[o + 2] = 0; continue; } for (let c = 0; c < 3; c++) s[o + c] = -f * (hasC[i] ? cp[q + c] : nrm[o + c]); }
+    return s;
   }
 
   /** How far each particle is hidden under another garment, 0 to 1, easing in and out. */

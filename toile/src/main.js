@@ -128,11 +128,11 @@ function drawPanel() {
   if (at && document.activeElement?.id !== at) ($(at) || box).focus({ preventScroll: true }); if (tab === 'fit') cutting(); bar();
 }
 function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
-function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); }
+function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
 function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); keep(); app.draw(); }
 function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
 
-const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
+const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion || app.S.wind.w ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
 function dots() {
   const m = last, list = []; if (!m || !stage) return; for (const [id, x, y, z] of m.grabs) list.push({ id: 'g' + id, p: [x, y, z], kind: 'pin', label: 'Pulled point. Drag to move, tap to let go.' });
   if (stage.mode === 'pose') { const J = m.joints, up = (a, b, d) => { const v = a.map((x, k) => x - b[k]), l = Math.hypot(...v) || 1; return a.map((x, k) => x + v[k] / l * d); }; for (const k in GRIPS) list.push({ id: k, p: k === 'head' ? up(J.head, J.neck, .1) : k === 'chest' ? J.neck : J[k], kind: 'joint', label: GRIPS[k][0], sel: app.joint?.key === k }); }
@@ -212,6 +212,7 @@ $('tabs').append(...TABS.map(([k, l]) => h('button', { type: 'button', role: 'ta
 $('tabs').onkeydown = e => { const n = TABS.length, i = TABS.findIndex(t => t[0] === tab), to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const b = $('tab-' + TABS[to][0]); b.click(); b.focus(); };
 $('modes').append(...[['look', 'turn', 'Turn'], ['pull', 'pull', 'Pull cloth'], ['pose', 'pose', 'Pose']].map(([k, i, l]) => h('button', { type: 'button', id: 'mode-' + k, onclick: () => setMode(k) }, icon(i), h('span', {}, l))));
 for (const [k, f] of [['undo', () => step(past, future)], ['redo', () => step(future, past)]]) { $(k).append(icon(k)); $(k).onclick = f; }
+$('gust').append(icon('wind'), h('span', {}, 'Wind')); $('gust').onclick = () => app.change(() => { app.S.wind.w = app.S.wind.w ? 0 : gale.last || 5; });
 $('freeze').onclick = () => { frozen = !frozen; post({ t: 'freeze', on: frozen }); if (last) $('status').textContent = status(last); bar(); }; $('shake').append(icon('shake'), h('span', {}, 'Shake out')); $('shake').onclick = () => { thaw(); post({ t: 'shake' }); };
 $('save').prepend(icon('save')); $('save').onclick = () => menu($('save-menu').hidden);
 function menu(on, back) { const m = $('save-menu'); m.hidden = !on; $('save').setAttribute('aria-expanded', String(on)); if (on) m.querySelector('button').focus(); else if (back) $('save').focus(); }
