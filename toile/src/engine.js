@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=4629981084';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=4629981084';
-import { MOTIONS } from './poses.js?v=4629981084';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=4629981084';
-import { transfer } from './pattern.js?v=4629981084';
-import { Cloth } from './cloth.js?v=4629981084';
-import { Surface } from './surface.js?v=4629981084';
-import { FABRICS } from './fabrics.js?v=4629981084';
-import { Shoe } from './shoes.js?v=4629981084';
-import { smooth, lerp, clamp } from './math.js?v=4629981084';
+import { Body } from './body.js?v=bd3ebeaf39';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=bd3ebeaf39';
+import { MOTIONS } from './poses.js?v=bd3ebeaf39';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=bd3ebeaf39';
+import { transfer } from './pattern.js?v=bd3ebeaf39';
+import { Cloth } from './cloth.js?v=bd3ebeaf39';
+import { Surface } from './surface.js?v=bd3ebeaf39';
+import { FABRICS } from './fabrics.js?v=bd3ebeaf39';
+import { Shoe } from './shoes.js?v=bd3ebeaf39';
+import { smooth, lerp, clamp } from './math.js?v=bd3ebeaf39';
 
 const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
@@ -251,6 +251,7 @@ export class Engine {
     if (this.phase === 'dress') {
       this.stageT++; C.damping = this.stageT < 10 ? 60 : 6; C.reach = this.stageT < 10 ? .0018 : .003;
       if (this.stageT > (this.list.length ? 30 : 2) && !this.nextStage()) { this.phase = 'live'; C.reach = 0; C.wear(() => true); C.damping = this.drag(); if (this.motion) { this.mt = 0; this.go(this.step(0)); } else if (this.want) this.go(this.want); }
+      if (this.phase === 'dress' && this.stage && this.stageT < (this.list.some(g => g.over && g.layer === this.stages[this.stage]) ? 8 : 2)) { parts = 8; for (let i = 1; i < parts; i++) C.step(DT / parts, 2); } // cloth put on over other cloth starts wide and snaps in: 5 cm in one frame took a coat's back straight through a shirt collar
     } else if (this.target && this.chase) {
       const d = this.apart(this.pose, this.target), k = Math.min(1, 1.3 * DT / Math.max(d, 1e-6), .35 + .02 / Math.max(d, .02)); this.pose = blend(this.pose, this.target, k); this.place(this.pose); if (k >= 1 || d < 5e-4) { this.target = null; this.chase = false; } this.since = 0;
     } else if (this.target) {
