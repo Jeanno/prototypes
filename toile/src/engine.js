@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=c68d484250';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=c68d484250';
-import { MOTIONS } from './poses.js?v=c68d484250';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=c68d484250';
-import { transfer } from './pattern.js?v=c68d484250';
-import { Cloth } from './cloth.js?v=c68d484250';
-import { Surface } from './surface.js?v=c68d484250';
-import { FABRICS } from './fabrics.js?v=c68d484250';
-import { Shoe } from './shoes.js?v=c68d484250';
-import { smooth, lerp, clamp } from './math.js?v=c68d484250';
+import { Body } from './body.js?v=8c3a6337d4';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=8c3a6337d4';
+import { MOTIONS } from './poses.js?v=8c3a6337d4';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=8c3a6337d4';
+import { transfer } from './pattern.js?v=8c3a6337d4';
+import { Cloth } from './cloth.js?v=8c3a6337d4';
+import { Surface } from './surface.js?v=8c3a6337d4';
+import { FABRICS } from './fabrics.js?v=8c3a6337d4';
+import { Shoe } from './shoes.js?v=8c3a6337d4';
+import { smooth, lerp, clamp } from './math.js?v=8c3a6337d4';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -222,8 +222,8 @@ export class Engine {
       if (this.k >= 1) { this.pose = clonePose(this.target); this.target = null; }
       this.since = 0;
     } else if (this.motion) {
-      // a hand may cross 7.5 cm between two looks at its contacts; a faster one, as in a quick twirl, gets the frame in parts
-      const dt = DT * (this.pace || 1), next = this.step(this.mt + dt), far = this.apart(this.pose, next); parts = far > .075 ? clamp(Math.ceil(far / .045), 2, 3) : 1;
+      // a hand may cross 7.5 cm between two looks at its contacts, 5 cm when silk or chiffon could slip past it; a faster one, as in a quick twirl, gets the frame in parts
+      const dt = DT * (this.pace || 1), next = this.step(this.mt + dt), far = this.apart(this.pose, next); parts = far > (this.list.some(g => g.fabric.density < .1) ? .05 : .075) ? clamp(Math.ceil(far / .045), 2, 3) : 1;
       for (let i = 1; i <= parts; i++) { this.mt += dt / parts; this.place(this.pose = parts > 1 ? this.step(this.mt) : next); if (i < parts) C.step(DT / parts, Math.ceil(8 / parts) + 1); } this.since = 0;
     }
     this.since++;

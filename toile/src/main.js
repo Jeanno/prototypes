@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=c68d484250';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=c68d484250';
-import { POSES, MOTIONS } from './poses.js?v=c68d484250';
-import { GARMENTS } from './garments.js?v=c68d484250';
-import { FABRICS } from './fabrics.js?v=c68d484250';
-import { SHOES } from './shoes.js?v=c68d484250';
-import { HATS } from './hats.js?v=c68d484250';
-import { View, PRINTS } from './view.js?v=c68d484250';
-import { Playback } from './playback.js?v=c68d484250';
-import { Stage, LENSES, VIEWS } from './stage.js?v=c68d484250';
-import { Posing, GRIPS } from './posing.js?v=c68d484250';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=c68d484250';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=c68d484250';
-import { h, icon, chips } from './ui.js?v=c68d484250';
-import { clamp } from './math.js?v=c68d484250';
+import { Body } from './body.js?v=8c3a6337d4';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=8c3a6337d4';
+import { POSES, MOTIONS } from './poses.js?v=8c3a6337d4';
+import { GARMENTS } from './garments.js?v=8c3a6337d4';
+import { FABRICS } from './fabrics.js?v=8c3a6337d4';
+import { SHOES } from './shoes.js?v=8c3a6337d4';
+import { HATS } from './hats.js?v=8c3a6337d4';
+import { View, PRINTS } from './view.js?v=8c3a6337d4';
+import { Playback } from './playback.js?v=8c3a6337d4';
+import { Stage, LENSES, VIEWS } from './stage.js?v=8c3a6337d4';
+import { Posing, GRIPS } from './posing.js?v=8c3a6337d4';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=8c3a6337d4';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=8c3a6337d4';
+import { h, icon, chips } from './ui.js?v=8c3a6337d4';
+import { clamp } from './math.js?v=8c3a6337d4';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -237,8 +237,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=c68d484250'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=c68d484250', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=8c3a6337d4'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=8c3a6337d4', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');
