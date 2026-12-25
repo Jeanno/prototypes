@@ -67,8 +67,17 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 **Button-up shirts.** Six styles share one front (`BUTTONED`, `fasten()` and `rows()` in `garments.js`): `shirt`, `flannel`, `fitted`, `camp`, `grandad` (band collar) and `shirtdress`. What to know:
 - The two fronts overlap by 1.7 cm past the middle. Each done-up button is a `pin`: the solver keeps those two points together, one cloth thickness apart. `undone` opens buttons from the top down.
 - Buttons and buttonholes are small meshes on the cloth (`trimming()` in `view.js`), coloured by `button` in the skin. The placket, its stitching and the chest pocket are drawn by the cloth shader.
-- The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
+- The pins run last in the solver, after stretch, tethers and the push between layers, three times over. Run earlier, those undid them: the top two pins sat 24 and 18 mm apart sideways, and buttoning a shirt back up left a hole between two done-up buttons. All pins now rest within about 5 mm.
+- The pull at the buttons is no longer drawn. It read as a row of `><` marks down the front.
+- The Buttons undone slider ends at the garment's own button count (`M.shirt.count`, sent with the layout; `limit()` in `tape()`). It used to run on past the last button.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
+
+**Cardigans.** Five, in the Coat view: `cardigan` (classic V-neck), `cropknit`, `cableknit`, `longknit` (open front, pockets) and `shawlknit`. They share `KNITTED` in `garments.js` and close with the shirts' `buttons()` and `fasten()`. What to know:
+- `band` is the width of the ribbed band along every free edge of the fronts and neck. It is not a panel: the cloth is stiffer there (`firm`) and the shader draws the ribs from the distance to the edge. `ribs` is the spacing, in cm. The shawl collar's ribs follow the neckline through `tex`.
+- Knitting is drawn as relief by the cloth shader (`knitting()`, `ribbing()`), because stitches and cables are far finer than the mesh. It fades out when a stitch is smaller than a few pixels. Chunky knit and Cable knit are also weaves that any garment can take.
+- `trim` 7 to 11 marks the parts of a knitted garment for the shader (`worker.js`).
+- Without a collar nothing keeps a wide V-neck on the shoulders: in the detailed stage the cable-knit one slid down to the elbows. Buttoned fronts without a collar are therefore held at the back of the neck, as open coats are (`hold` in `cut()`).
+- With a ribbed hem the lowest button sits on the ribbing, which overlaps like the fronts.
 
 **Qipaos.** `qipao` is the fitted dress, `schoolqipao` the loose cotton one worn as a uniform at some Hong Kong girls' schools. The owner said the first cut was wrong and asked for online references, so both follow photographs:
 
@@ -160,7 +169,9 @@ Cloth used to land on the bare foot plus up to 3 cm of padding, which does not m
 
 - `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each). `Shoe.near()` reads it for a point, with the bend at the toes undone.
 - `Cloth.tread()` replaces the skin contact by the shoe where the shoe is nearer. Cloth under the sole is left to the floor.
+  A trouser leg feels its own shoe only, or the other foot pushes the cuff off. Where ankle and shoe meet at an angle the corner is filled (`FILL`), or a wide hem catches behind the tongue. Cloth slides on a shoe with a third of its usual friction.
 - `Surface.update()` lifts drawn points clear of the shoe and its laces.
+- Shoes are drawn 14 mm deeper than they are (`uBack` in view.js), so laces and the collar edge do not show through a cuff.
 
 Long steps made this worse: with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut). A long step now runs as two halves. The search for cloth on cloth and the shoe contact are done again in the second; skin contact, tangle check, body and surface are still done once. That costs 14 to 24% more than one undivided long step and about a quarter less than normal steps (processor time), so the page speeds in the table above, taken before it, are due another measurement on a quiet machine. Test long steps with shoes on.
 

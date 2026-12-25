@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=6c3a4bc2cb';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=6c3a4bc2cb';
-import { MOTIONS } from './poses.js?v=6c3a4bc2cb';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=6c3a4bc2cb';
-import { transfer } from './pattern.js?v=6c3a4bc2cb';
-import { Cloth } from './cloth.js?v=6c3a4bc2cb';
-import { Surface } from './surface.js?v=6c3a4bc2cb';
-import { FABRICS } from './fabrics.js?v=6c3a4bc2cb';
-import { Shoe } from './shoes.js?v=6c3a4bc2cb';
-import { smooth, lerp, clamp } from './math.js?v=6c3a4bc2cb';
+import { Body } from './body.js?v=8ec7c550cb';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=8ec7c550cb';
+import { MOTIONS } from './poses.js?v=8ec7c550cb';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=8ec7c550cb';
+import { transfer } from './pattern.js?v=8ec7c550cb';
+import { Cloth } from './cloth.js?v=8ec7c550cb';
+import { Surface } from './surface.js?v=8ec7c550cb';
+import { FABRICS } from './fabrics.js?v=8ec7c550cb';
+import { Shoe } from './shoes.js?v=8ec7c550cb';
+import { smooth, lerp, clamp } from './math.js?v=8ec7c550cb';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
