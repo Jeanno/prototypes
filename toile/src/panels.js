@@ -1,15 +1,16 @@
-import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=cc5aff85ca';
-import { FABRICS } from './fabrics.js?v=cc5aff85ca';
-import { GARMENTS } from './garments.js?v=cc5aff85ca';
-import { SHOES } from './shoes.js?v=cc5aff85ca';
-import { POSES, MOTIONS } from './poses.js?v=cc5aff85ca';
-import { PRINTS } from './view.js?v=cc5aff85ca';
-import { GRIPS } from './posing.js?v=cc5aff85ca';
-import { LENSES, VIEWS } from './stage.js?v=cc5aff85ca';
-import { THUMBS } from './thumbs.js?v=cc5aff85ca';
-import { FITS, chosen, choose } from './fits.js?v=cc5aff85ca';
-import { HATS } from './hats.js?v=cc5aff85ca';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=cc5aff85ca';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=bb9dacf9c7';
+import { t, fill, inside } from './i18n.js?v=bb9dacf9c7';
+import { FABRICS } from './fabrics.js?v=bb9dacf9c7';
+import { GARMENTS } from './garments.js?v=bb9dacf9c7';
+import { SHOES } from './shoes.js?v=bb9dacf9c7';
+import { POSES, MOTIONS } from './poses.js?v=bb9dacf9c7';
+import { PRINTS } from './view.js?v=bb9dacf9c7';
+import { GRIPS } from './posing.js?v=bb9dacf9c7';
+import { LENSES, VIEWS } from './stage.js?v=bb9dacf9c7';
+import { THUMBS } from './thumbs.js?v=bb9dacf9c7';
+import { FITS, chosen, choose } from './fits.js?v=bb9dacf9c7';
+import { HATS } from './hats.js?v=bb9dacf9c7';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=bb9dacf9c7';
 
 export const TABS = [['clothes', 'Clothes'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Light & style']];
 /** The parts of the Clothes tab: choosing a garment, then working on it. The first has the tab's own key. */
@@ -24,7 +25,7 @@ const all = app => off(h('button.all', { type: 'button', id: 'reset-all', onclic
 
 function tile(key, label, on, pick, id) {
   const i = THUMBS.indexOf(key), rows = Math.ceil(THUMBS.length / 8);
-  return h('button.tile', { type: 'button', id, 'aria-pressed': String(on), onclick: pick }, i < 0 ? h('i.plain', {}, icon('clothes')) : h('i', { style: `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }), h('span', {}, label));
+  return h('button.tile', { type: 'button', id, 'aria-pressed': String(on), onclick: pick }, i < 0 ? h('i.plain', {}, icon('clothes')) : h('i', { style: `background-size:800% ${rows * 100}%;background-position:${i % 8 / 7 * 100}% ${Math.floor(i / 8) / (rows - 1) * 100}%` }), h('span', { where: 'tile' }, label));
 }
 
 const pick = (slot, k, on, f) => { const key = keyIn(slot, k); return tile(key, nameOf(key).replace(' shoes', ''), on, f, 'wear-' + key); };
@@ -77,7 +78,7 @@ export const panels = {
         m.skin.print > 0 && Q('s-shift', 'Pattern position', 'shift', 0, 1, pct, 1, false),
         isSkirt(sel) && [head('h3', 'hems', 'Hem stripes', m.skin.hems !== D.skin.hems, () => dress('hems')), chips('hems', [[0, 'None'], [2, 'Two stripes']], m.skin.hems, k => app.change(() => { m.skin.hems = k; }))],
         head('h3', 'stitch', 'Stitching', m.skin.stitch !== D.skin.stitch, () => dress('stitch')), chips('stitch', [[0, 'Hidden'], [1, 'Fine'], [2, 'Bold']], m.skin.stitch, k => app.change(() => { m.skin.stitch = k; }))),
-      reset(app, () => { m.mat = {}; m.look = {}; }, `Reset to ${F.name.toLowerCase()}`, !changed),
+      reset(app, () => { m.mat = {}; m.look = {}; }, fill('Reset to {x}', { x: inside(t(F.name)) }), !changed),
     ];
   },
 
@@ -87,8 +88,8 @@ export const panels = {
     const rows = Object.entries(FITS[sel] || {}).filter(([r]) => !(r === 'Length' && tuck && S.tuck && sel === W.top && !G.loose)); // a tucked top ends at the waistband whatever its length
     return [
       all(app), picker(app),
-      h('section.fits', {}, rows.map(([r, c]) => [h('h2', {}, r), chips('fit-' + r, Object.keys(c).map(n => [n, n]), chosen(sel, r, m.params), n => app.change(() => choose(sel, r, n, m.params)))])),
-      sec('Fine tuning', G.params.map(p => tape({ id: 'p-' + p.key, label: p.label, min: p.min, max: p.max, step: p.step, value: m.params[p.key] ?? G.def[p.key], show: x => (p.step < 1 ? (+x).toFixed(p.step < .1 ? 2 : 1) : Math.round(x)) + (p.unit === 'x' ? '×' : p.unit ? ' ' + p.unit : ''), on: x => app.edit(() => { m.params[p.key] = x; }), done: app.commit, base: G.def[p.key], reset: () => app.change(() => { delete m.params[p.key]; }) }))),
+      h('section.fits', {}, rows.map(([r, c]) => [h('h2', { where: 'row' }, r), chips('fit-' + r, Object.keys(c).map(n => [n, n]), chosen(sel, r, m.params), n => app.change(() => choose(sel, r, n, m.params)))])),
+      sec('Fine tuning', G.params.map(p => tape({ id: 'p-' + p.key, label: p.label, min: p.min, max: p.max, step: p.step, value: m.params[p.key] ?? G.def[p.key], show: x => (p.step < 1 ? (+x).toFixed(p.step < .1 ? 2 : 1) : Math.round(x)) + (p.unit === 'x' ? '×' : p.unit ? ' ' + t(p.unit, 'unit') : ''), on: x => app.edit(() => { m.params[p.key] = x; }), done: app.commit, base: G.def[p.key], reset: () => app.change(() => { delete m.params[p.key]; }) }))),
       tuck && h('section', {}, head('h2', 'tuck', 'Worn', S.tuck !== app.start.tuck, () => app.change(() => { S.tuck = app.start.tuck; }), 'tucked in or not'), chips('tuck', [[true, 'Tucked in'], [false, 'Untucked']], S.tuck, k => app.change(() => { S.tuck = k; }))),
       reset(app, () => { m.params = {}; }, 'Reset the cut', !Object.keys(m.params).length),
       !hat && sec('Pattern pieces', h('p.note', {}, 'The flat pieces this garment is sewn from, in centimetres.'), h('div', { id: 'pieces' })),
@@ -113,10 +114,10 @@ export const panels = {
   },
 
   doll(app) {
-    const S = app.S, B = S.shape, A = app.start, T = (id, label, k, min, max, show) => tape({ id, label, min, max, value: B[k], show, on: x => app.edit(() => { B[k] = x; }), done: app.commit, base: A.shape[k], reset: () => app.change(() => { B[k] = A.shape[k]; }) }), side = (a, b) => x => Math.abs(x) < .03 ? 'Average' : (x < 0 ? a : b) + ' ' + Math.round(Math.abs(x) * 100) + '%';
+    const S = app.S, B = S.shape, A = app.start, T = (id, label, k, min, max, show) => tape({ id, label, min, max, value: B[k], show, on: x => app.edit(() => { B[k] = x; }), done: app.commit, base: A.shape[k], reset: () => app.change(() => { B[k] = A.shape[k]; }) }), side = (a, b) => x => Math.abs(x) < .03 ? 'Average' : t(x < 0 ? a : b) + ' ' + Math.round(Math.abs(x) * 100) + '%';
     return [
       all(app), sec('See-through', tape({ id: 'ghost', label: 'Doll opacity', min: 0, max: 1, value: S.style.ghost, show: x => x < .01 ? 'Hidden' : x > .99 ? 'Solid' : pct(x), on: x => app.edit(() => { S.style.ghost = x < .01 ? 0 : x > .99 ? 1 : x; }), done: app.commit, base: A.style.ghost, reset: () => app.change(() => { S.style.ghost = A.style.ghost; }) })),
-      sec('Body', T('b-sex', 'Feminine to masculine', 'sex', 0, 1, pct), T('b-weight', 'Weight', 'weight', -1, 1, side('Lighter', 'Heavier')), T('b-muscle', 'Muscle', 'muscle', -1, 1, side('Softer', 'Stronger')), T('b-legs', 'Leg length', 'legs', .85, 1.3, pct), T('b-head', 'Head size', 'head', .75, 1.35, pct),
+      sec('Body', T('b-sex', 'Feminine to masculine', 'sex', 0, 1, pct), T('b-weight', 'Weight', 'weight', -1, 1, side('Lighter', 'Heavier')), T('b-muscle', 'Muscle', 'muscle', -1, 1, side('Softer', 'Stronger')), T('b-shoulders', 'Shoulder width', 'shoulders', .88, 1.2, pct), T('b-legs', 'Leg length', 'legs', .85, 1.3, pct), T('b-head', 'Head size', 'head', .75, 1.35, pct),
         h('p.note', { id: 'heads' }, app.heads()), chips('proportion', [['real', 'Lifelike'], ['hero', 'Heroic'], ['fashion', 'Fashion figure'], ['stylised', 'Stylised']], '', k => app.change(() => Object.assign(B, { real: { legs: 1, head: 1 }, hero: { legs: 1.07, head: .92 }, fashion: { legs: 1.2, head: .94 }, stylised: { legs: 1, head: 1.28 } }[k])))),
       h('section', {}, plain(app, 'guides', 'Proportion guide'), chips('guides', [[false, 'Off'], [true, 'Head heights']], S.guides, k => app.change(() => { S.guides = k; }))),
     ];
@@ -153,10 +154,10 @@ export function pieces(box, list) {
   const W = 320, gap = 14, P = list.filter(p => p.outline?.length).map(p => { const X = p.outline.map(q => q[0]), Y = p.outline.map(q => q[1]), x = Math.min(...X), y = Math.max(...Y); return { ...p, x, y, w: Math.max(...X) - x, h: y - Math.min(...Y) }; }).sort((a, b) => b.h - a.h); if (!P.length) return;
   const k = Math.min(150 / Math.max(...P.map(p => p.h)), (W - gap) / Math.max(...P.map(p => p.w)), 260), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); let x = 0, y = 0, row = 0;
   for (const p of P) {
-    const w = Math.max(p.w * k, 62), hh = p.h * k + 30; if (x && x + w > W) { x = 0; y += row + gap; row = 0; }
+    const w = Math.max(p.w * k, 62, [...t(p.label, 'piece')].reduce((n, c) => n + (c > '\u2e7f' ? 11.5 : 6), 0)), hh = p.h * k + 30; if (x && x + w > W) { x = 0; y += row + gap; row = 0; }
     const e = document.createElementNS(NS, 'path'); e.setAttribute('d', 'M' + p.outline.map(q => `${(x + (q[0] - p.x) * k).toFixed(1)} ${(y + (p.y - q[1]) * k).toFixed(1)}`).join('L') + 'Z'); svg.append(e);
-    for (const [i, t] of [p.label, `${Math.round(p.w * 100)} × ${Math.round(p.h * 100)}`].entries()) { const n = document.createElementNS(NS, 'text'); n.setAttribute('x', x); n.setAttribute('y', y + p.h * k + 13 + i * 13); n.textContent = t; if (i) n.setAttribute('class', 'dim'); svg.append(n); }
+    for (const [i, text] of [t(p.label, 'piece'), `${Math.round(p.w * 100)} × ${Math.round(p.h * 100)}`].entries()) { const n = document.createElementNS(NS, 'text'); n.setAttribute('x', x); n.setAttribute('y', y + p.h * k + 13 + i * 13); n.textContent = text; if (i) n.setAttribute('class', 'dim'); svg.append(n); }
     x += w + gap; row = Math.max(row, hh);
   }
-  svg.setAttribute('viewBox', `-2 -2 ${W + 4} ${y + row + 6}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Pattern pieces: ' + P.map(p => p.label).join(', ')); box.replaceChildren(svg);
+  svg.setAttribute('viewBox', `-2 -2 ${W + 4} ${y + row + 6}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', fill('Pattern pieces: {x}', { x: P.map(p => t(p.label, 'piece')).join(', ') })); box.replaceChildren(svg);
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp } from './math.js?v=cc5aff85ca';
+import { clamp, lerp } from './math.js?v=bb9dacf9c7';
 
 export const LENSES = [24, 35, 50, 85, 135];
 export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .08], side: ['Side', Math.PI / 2, .04], back: ['Back', Math.PI, .04], low: ['From below', .5, -.32], high: ['From above', .5, .75] };
@@ -61,8 +61,8 @@ export class Stage {
     const seen = new Set(), W = this.canvas.clientWidth, H = this.canvas.clientHeight, v = new THREE.Vector3();
     for (const h of list) {
       seen.add(h.id); let b = this.dots.get(h.id);
-      if (!b) { b = document.createElement('button'); b.className = 'dot ' + h.kind; b.type = 'button'; b.setAttribute('aria-label', h.label); b.title = h.label; this.layer.append(b); this.dots.set(h.id, b); this.wire(b, h.id); }
-      b.p = h.p; b.classList.toggle('sel', !!h.sel); v.set(...h.p).project(this.view.cam); b.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`; b.hidden = Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02;
+      if (!b) { b = document.createElement('button'); b.className = 'dot ' + h.kind; b.type = 'button'; this.layer.append(b); this.dots.set(h.id, b); this.wire(b, h.id); }
+      if (b.title !== h.label) { b.title = h.label; b.setAttribute('aria-label', h.label); } b.p = h.p; b.classList.toggle('sel', !!h.sel); v.set(...h.p).project(this.view.cam); b.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`; b.hidden = Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02;
     }
     for (const [id, b] of this.dots) if (!seen.has(id)) { b.remove(); this.dots.delete(id); }
   }
