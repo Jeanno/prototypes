@@ -1,7 +1,7 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=5f2f24aeba';
-import { Draft, curve, polyLen } from './pattern.js?v=5f2f24aeba';
-import { flat, scarf, apron, along } from './draped.js?v=5f2f24aeba';
-import { creases } from './creases.js?v=5f2f24aeba';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=239a9c463c';
+import { Draft, curve, polyLen } from './pattern.js?v=239a9c463c';
+import { flat, scarf, apron, along } from './draped.js?v=239a9c463c';
+import { creases } from './creases.js?v=239a9c463c';
 
 const PI = Math.PI;
 
@@ -694,6 +694,8 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   }
   // a wrapped front is tied where it crosses the waist
   if (o.wrap && !o.buttons) for (const n of ['FrontL.centre', 'FrontR.centre']) { const e = M.edgeIds[n]; const i = e.reduce((a, b) => M.x[a * 3 + 1] > M.x[b * 3 + 1] ? a : b) * 3, L = F.loop(M.x[i + 1]), X = M.x[i] - L.cx, Z = M.x[i + 2] - L.cz, r = Math.hypot(X, Z), q = Math.min(1, lerp(L.radius(Math.atan2(X, Z)) + gap + (n === 'FrontL.centre' ? .01 : 0), r, .25) / r); M.x[i] = L.cx + X * q; M.x[i + 2] = L.cz + Z * q; M.hold.push(i / 3); }
+  // a fitted dress has a firm waist that stays put on the body, or a heavy skirt drags the bodice round in a turn
+  if (G.dress && o.shape >= .7 && o.ease <= 6 && !o.open) { const y = m.waist.y + Math.max(0, cm(o.rise || 0)); M.stay = o.waistSeam && !(o.rise < 0) ? [...new Set(['Front', 'Back'].flatMap(p => ['hem', 'hem1', 'hem2', 'hem3'].flatMap(e => M.edgeIds[p + '.' + e] || [])))] : Array.from({ length: M.n }, (_, i) => i).filter(i => Math.abs(M.x[i * 3 + 1] - y) < h * .5); }
   M.tucked = o.tuckY; M.hold.push(...bandIds, ...hps); if (hps.length) M.holdKind = 'strap';
   return M;
 }

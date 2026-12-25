@@ -72,6 +72,8 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
 
+**Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body: 130° for the gown, 46 to 78° for the dress, empire, mermaid, slip and qipao. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Now 23° for the gown, 35° for the empire (measured at the natural waist, well below its seam) and 6 to 14° for the rest. Only the sideways direction is held. Pinning the points completely gave 0 to 2°, but pressed a visible line into the slip, qipao and mermaid.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
@@ -80,7 +82,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 4. **Full outfits still move slowly**: a dress under a trench coat, or a gown under a cloak, gets about 16 new frames a second in the walk, at a quarter to a third of real speed. A single garment, or a shirt and skirt, gets 60. An earlier check that said otherwise had only shown one garment.
 5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
 6. The hanfu still loses an arm in a twirl at 160% speed (`limbs.mjs twirl hanfu 1.6`).
-7. In a twirl the long gown's bodice turns round the body and slips off the shoulders. Trousers and harem trousers balloon at the hips in the walk.
+7. Trousers and harem trousers balloon at the hips in the walk.
 8. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
