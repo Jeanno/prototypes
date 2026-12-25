@@ -1,4 +1,4 @@
-import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=53dcda3bf0';
+import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=9594e49470';
 
 export const JOINTS = ['pelvis', 'waist', 'chest', 'neck', 'head',
   ...['L', 'R'].flatMap(s => ['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe'].map(j => j + s))];

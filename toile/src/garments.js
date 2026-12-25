@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=53dcda3bf0';
-import { Draft, curve, polyLen } from './pattern.js?v=53dcda3bf0';
-import { flat, scarf, apron, along } from './draped.js?v=53dcda3bf0';
-import { creases } from './creases.js?v=53dcda3bf0';
-import { Near } from './flesh.js?v=53dcda3bf0';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=9594e49470';
+import { Draft, curve, polyLen } from './pattern.js?v=9594e49470';
+import { flat, scarf, apron, along } from './draped.js?v=9594e49470';
+import { creases } from './creases.js?v=9594e49470';
+import { Near } from './flesh.js?v=9594e49470';
 
 const PI = Math.PI;
 
@@ -101,7 +101,7 @@ function bodice(D, F, o) {
   // necklines and cut-in armholes are given for shoulders 31 cm apart at the joints; on narrower ones both keep their share, or straps thin out
   const inset = cm(o.shoulder || 0) * (o.shoulder < 0 ? Math.min(1, F.S[0] / .155) : 1), seam = F.S[0] + .008 + inset - F.hpsX, part = Math.min(1, seam / (.163 + cm(o.shoulder || 0) - F.hpsX));
   const tipX = F.S[0] + .008 + inset, xs = Math.min(tipX, .255), [yTip] = F.top(Math.min(xs, F.S[0] + .01));
-  const neckX = Math.min(F.hpsX + cm(o.neckWide || 0) * part, xs - .02), yN = F.top(neckX)[0] + .006, yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
+  const neckX = Math.min(F.hpsX + cm(o.neckWide || 0) * part, xs - .02), yN = F.top(neckX)[0] + .006 - cm(o.neckLow || 0), yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
   // a ribbed hem grips the hips and the body, cut longer, puffs out over it
   const ribH = o.tuckY ? 0 : cm(o.hemRib || 0), ribY = Math.max(F.hps - cm(o.length), .02) + ribH, seat = o.tuckY || (ribH ? ribY : 0);
   const hem = seat ? seat - cm(o.blouse ?? 1.4) : o.waistSeam ? m.waist.y + cm(o.rise || 0) : Math.max(F.hps - cm(o.length), .015);
@@ -182,7 +182,7 @@ function bodice(D, F, o) {
   else if (o.edging) edging(D, o, fe, fr, bk, { over, lift, right: place(1), back: place(-1) });
   if (o.hood) hood(D, F, o, fe, neckLen);
   else if (o.collar) collar(D, F, o, fe, neckLen, { neckX, yN, frontDepth });
-  const slant = o.slant ? [fr.nk.at(-1)[1], chest + .004, fr.nk.at(-1)[1] - ys - .012] : null;
+  const slant = o.slant ? [fr.nk.at(-1)[1], chest + .004, fr.nk.at(-1)[1] - ys - .012, o.slant] : null;
   if (o.frogs) for (const t of [.5, .97]) frog(D, slant, t);
   return { hem, hemHalf, slant };
 }
@@ -195,7 +195,7 @@ function buttons(D, o, x0, hem, y1, first, ribH) {
   return at;
 }
 /** A knotted cloth button and its loop, straight across a qipao's slanted opening, a share t of the way from the neck to the armhole. The curve is the one slant() in shaders.js draws. */
-function frog(D, [y, w, d], t) { D.button('Front', -w * t, y - d * t * (.7 + .3 * t * t), .021, 'frog', Math.atan2(d * (.7 + .9 * t * t), w)); }
+function frog(D, [y, w, d, k], t) { D.button('Front', -w * t, y - d * t * (k + (1 - k) * t * t), .021, 'frog', Math.atan2(d * (k + 3 * (1 - k) * t * t), w)); }
 /** One button. Done up it shows on the upper cloth and holds the two together; undone it stays on the lower. */
 function fasten(D, shut, up, lo, r, turn = 0) { D.button(...[up[0], ...up[1]], r, 'hole', turn); if (shut) { D.button(up[0], ...up[1], r, 'shirt'); D.pin(up[0], up[1], lo[0], lo[1]); } else D.button(lo[0], ...lo[1], r, 'shirt'); }
 /** The given heights with more between them, about h apart. */
@@ -303,9 +303,16 @@ function hood(D, F, o, fe, nl) {
   D.sew('HoodL.seam', 'HoodR.seam');
 }
 
+/** A straight strip bent into an arc so that its upper edge is the share k shorter: how a standing collar leans in to the neck. H = its height. */
+function arc(H, k) {
+  const R = H / k, to = ([x, y]) => [Math.sin(x / R) * (R - y), R - Math.cos(x / R) * (R - y)], from = (x, y) => { const q = R - y; return [Math.atan2(x, q) * R, R - Math.hypot(x, q)]; };
+  const line = p => p.flatMap((b, i) => { if (!i) return [to(b)]; const a = p[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .008)); return Array.from({ length: n }, (_, j) => to(mix(a, b, (j + 1) / n))); });
+  return { to, from, line };
+}
+
 /** One strip round the neck: a standing band, or a band that folds over into a collar. */
 function collar(D, F, o, fe, nl, g) {
-  const ov = cm(o.buttons && !o.wrap ? o.overlap : 0), len = nl.front * 2 + nl.back * 2, hs = cm(o.collar === 'shirt' ? 3 : o.stand ?? 4), hf = o.collar === 'shirt' ? cm(o.fall ?? 5.5) : 0, H = hs + hf, h2 = len / 2;
+  const ov = cm(o.cross || (o.buttons && !o.wrap ? o.overlap : 0)), len = nl.front * 2 + nl.back * 2, hs = cm(o.collar === 'shirt' ? 3 : o.stand ?? 4), hf = o.collar === 'shirt' ? cm(o.fall ?? 5.5) : 0, H = hs + hf, h2 = len / 2;
   const rise = x => ov ? .007 * smooth(h2 - .06, h2 - .02, x) : 0;
   const wd = y => 1 - (hf ? .02 : o.slant ? .004 : .012) * Math.min(y, hs) / hs;
   const P = (x, y, e) => {
@@ -317,11 +324,12 @@ function collar(D, F, o, fe, nl, g) {
     e += rise(x); const up = Math.min(y, hs), dn = Math.max(0, y - hs), n = norm([X, 0, Z - F.neck[2] - .01]), out = e + o.gap * .4 + (dn ? .009 + dn * .42 : 0);
     return [s * X + s * n[0] * out, Y + up - dn * .9 + .002, Z + n[2] * out];
   };
-  const e = o.closed && !hf;
-  const nk = [...(ov ? [['extR', [[-h2 - ov, 0], [-h2, 0]]]] : []), ['neckR', [[-h2, 0], [-nl.back, 0]]], ['backR', [[-nl.back, 0], [0, 0]]], ['backL', [[0, 0], [nl.back, 0]]], ['neckL', [[nl.back, 0], [h2, 0]]], ...(ov ? [['extL', [[h2, 0], [h2 + ov, 0]]]] : [])], top = hf ? hs : H, wt = h2 * wd(top), st = (x, y) => [x / h2, y / H], hook = o.slant && !ov && [wd(top * o.hook) * h2, top * o.hook], tip = hook && curve(hook, [lerp(hook[0], wt, .6) - .001, top * (.56 + .44 * o.hook)], [wt - .004, top * .95], [wt - .01, top]), tab = [[h2 + ov, 0], [h2 + ov, top * .55], [h2 + ov * .7, top * .95], [wt, top]];
-  D.panel('Collar', [...nk, ...(hook ? [['endL', [[h2, 0], hook]], ['tipL', tip], ['top', [tip.at(-1), [-tip.at(-1)[0], top]]], ['tipR', tip.map(([x, y]) => [-x, y]).reverse()], ['endR', [[-hook[0], hook[1]], [-h2, 0]]]] : [['endL', ov ? tab : [[h2, 0], [wt, top]]], ['top', [[wt, top], [-wt, top]]], ['endR', ov ? tab.map(([x, y]) => [-x, y]).reverse() : [[-wt, top], [-h2, 0]]]])], P, st, { stiff: 4,
-    ...(ov && { lift: rise, narrow: 1, lap: x => Math.abs(x) > h2 - .05 ? x > 0 ? 4 : 2 : 0 }) });
-  if (ov) { fasten(D, !o.undone, ['Collar', [h2, top * .5]], ['Collar', [-h2, top * .5]], .0052, Math.PI / 2); D.sew('Collar.extL', 'FrontL.ext'); D.sew('Collar.extR', 'FrontR.ext'); }
+  const e = o.closed && !hf, bend = o.lean && !hf && arc(H, o.lean), un = f => bend ? (x, y, g) => f(...bend.from(x, y), g) : f, shape = e => bend ? e.map(([n, p]) => [n, bend.line(p)]) : e;
+  const nk = [...(ov ? [['extR', [[-h2 - ov, 0], [-h2, 0]]]] : []), ['neckR', [[-h2, 0], [-nl.back, 0]]], ['backR', [[-nl.back, 0], [0, 0]]], ['backL', [[0, 0], [nl.back, 0]]], ['neckL', [[nl.back, 0], [h2, 0]]], ...(ov ? [['extL', [[h2, 0], [h2 + ov, 0]]]] : [])], top = hf ? hs : H, wt = h2 * wd(top), st = (x, y) => [x / h2, y / H], hook = o.slant && !ov && [wd(top * o.hook) * h2, top * o.hook], tip = hook && curve(hook, [lerp(hook[0], wt, .6) - .001, top * (.56 + .44 * o.hook)], [wt - .004, top * .95], [wt - .01, top]), tab = o.cross ? [[h2 + ov, 0], [h2 + ov, top * .62], ...Array.from({ length: 6 }, (_, i) => { const a = (i + 1) / 6 * PI / 2, q = top * .38; return [h2 + ov - q * (1 - Math.cos(a)), top - q * (1 - Math.sin(a))]; })] : [[h2 + ov, 0], [h2 + ov, top * .55], [h2 + ov * .7, top * .95], [wt, top]], topL = o.cross ? tab.at(-1)[0] : wt;
+  D.panel('Collar', shape([...nk, ...(hook ? [['endL', [[h2, 0], hook]], ['tipL', tip], ['top', [tip.at(-1), [-tip.at(-1)[0], top]]], ['tipR', tip.map(([x, y]) => [-x, y]).reverse()], ['endR', [[-hook[0], hook[1]], [-h2, 0]]]] : [['endL', ov ? tab : [[h2, 0], [wt, top]]], ['top', [[topL, top], [-topL, top]]], ['endR', ov ? tab.map(([x, y]) => [-x, y]).reverse() : [[-wt, top], [-h2, 0]]]])]), un(P), un(st), { stiff: 4,
+    ...(ov && { lift: un(rise), narrow: 1, lap: un(x => Math.abs(x) > h2 - .05 ? x > 0 ? 4 : 2 : 0) }) });
+  if (o.cross) for (const y of [.004, top * .3]) D.pin('Collar', bend.to([h2 + ov - .004, y]), 'Collar', bend.to([-h2 + ov - .004, y])); // hooked: the left end covers the right
+  else if (ov) { fasten(D, !o.undone, ['Collar', [h2, top * .5]], ['Collar', [-h2, top * .5]], .0052, Math.PI / 2); D.sew('Collar.extL', 'FrontL.ext'); D.sew('Collar.extR', 'FrontR.ext'); }
   if (hf) {
     const ang = 1.5, r0 = wt * 2 / ang, half = ang / 2, pt = (l, t) => [Math.sin(t * half) * (r0 + l), hs + r0 - Math.cos(t * half) * (r0 + l)];
     const pol = (x, y) => { const q = hs + r0 - y; return [Math.hypot(x, q) - r0, Math.atan2(x, q) / half]; }, row = (l, a, b) => Array.from({ length: 25 }, (_, i) => pt(l, lerp(a, b, i / 24)));
@@ -564,10 +572,10 @@ export const GARMENTS = {
   mermaid: { name: 'Mermaid gown', slot: 'top', layer: 2, fabric: 'taffeta', dress: true, params: [FITS, R('rise', 'Flare height', -58, -20, 1), R('skirt', 'Flare length', 20, 70, 1), R('turn', 'Fullness', .3, 1.5, .05, 'circle')],
     def: { ease: 3, shape: 1, taper: .1, waistSeam: true, rise: -44, skirt: 58, turn: .7, sleeve: 0, neck: 14, neckBack: 16, neckWide: 4.4, shoulder: -4.2, vneck: true } },
   qipao: { name: 'Qipao', slot: 'top', layer: 2, fabric: 'brocade', dress: true, params: [R('length', 'Length', 75, 136, 1), FITS, R('slit', 'Side slit', 0, 70, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 7, .5)],
-    def: { length: 112, ease: 6, shape: 1, taper: .13, tail: 1.5, slit: 32, sleeve: 11, sleeveEase: 4, neck: 6, neckWide: 0, neckBack: 1, shoulder: -.5, collar: 'band', stand: 5.5, slant: true, hook: .5, frogs: true, piping: 3.5 } },
+    def: { length: 112, ease: 6, shape: 1, taper: .13, tail: 1.5, slit: 32, sleeve: 11, sleeveEase: 4, neck: 6, neckWide: 0, neckBack: 1, shoulder: -.5, collar: 'band', stand: 5.5, slant: .7, hook: .5, frogs: true, piping: 3.5 } },
   // references: qipaos made in Hong Kong in the 1950s and 60s (V&A, collections.vam.ac.uk/item/O86142 and O1287393), and a 1986 press photo of the school uniform
   schoolqipao: { name: 'School qipao', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('length', 'Length', 75, 125, 1), FITS, R('slit', 'Side slit', 0, 40, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 6, .5)],
-    def: { length: 94, ease: 15, shape: .3, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 7, neckWide: -.3, neckBack: 1, shoulder: 0, collar: 'band', stand: 4, slant: true, hook: .7 } },
+    def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 7.5, neckWide: -.7, neckBack: .4, neckLow: 2.4, shoulder: 0, collar: 'band', stand: 4, slant: .25, cross: .5, lean: .18, pressed: true } },
   wrapdress: { name: 'Wrap dress', slot: 'top', layer: 2, fabric: 'jersey', dress: true, params: [R('length', 'Length', 80, 140, 1), FITS, R('flare', 'Flare', 0, 160, 5), R('sleeve', 'Sleeve', 8, 66, 1)],
     def: { length: 108, ease: 5, shape: 1, flare: 60, sleeve: 40, sleeveEase: 6, neckWide: 2.2, neckBack: 1.5, shoulder: 0, open: true, wrap: 15 } },
   robe: { name: 'Robe', slot: 'top', layer: 2, fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 150, 1), FITS, R('sleeve', 'Sleeve', 25, 70, 1), R('sleeveFlare', 'Sleeve width', 0, 90, 2)],
@@ -703,7 +711,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
   if (o.buttons) M.shirt = { count: M.marks.filter(b => b.kind === 'hole' && /^(FrontL|Collar|RibL)$/.test(M.panels[b.panel].name)).length, placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
   if (o.band) M.knit = { band: cm(o.band), rib: cm(o.ribs ?? .65), pocket: o.pockets ? [.105, F.m.hips.y + .1, .07, .15, 2] : null };
-  if (slant) M.slant = slant; if (o.piping) M.piping = o.piping;
+  if (slant) M.slant = slant; if (o.piping) M.piping = o.piping; if (o.pressed) M.pressed = true;
   if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };
   M.type = type; M.tube = o.riseAt !== undefined; M.creases = (uv, panel) => creases(M, F, o, uv, panel);
   M.hold = [...new Set(hold.flatMap(e => M.edgeIds[e]))]; const bi = M.panels.findIndex(p => p.name === 'Band'), bandIds = bi < 0 ? [] : [...new Set(M.part.filter((_, i) => M.panelOf[i] === bi))]; M.holdKind = holdK;

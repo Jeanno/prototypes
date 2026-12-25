@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=53dcda3bf0';
-import { GARMENTS } from './garments.js?v=53dcda3bf0';
-import { SHOES } from './shoes.js?v=53dcda3bf0';
-import { HATS } from './hats.js?v=53dcda3bf0';
+import { FABRICS } from './fabrics.js?v=9594e49470';
+import { GARMENTS } from './garments.js?v=9594e49470';
+import { SHOES } from './shoes.js?v=9594e49470';
+import { HATS } from './hats.js?v=9594e49470';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -45,7 +45,7 @@ const SKINS = {
   boxpleats: dye('#7a2f36', { c2: '#d9b9a6', thread: '#b27a7c' }), invpleats: dye('#5a6270', { c2: '#a9b1bf', thread: '#8c94a3' }), accordion: dye('#c7a9b8', { c2: '#f5ebf0', thread: '#e0cbd6' }),
   coat: dye('#b48e60', { c2: '#7b5c37', thread: '#8d6d45' }), jacket: dye('#3b2b27', { thread: '#6b534c' }), cape: dye('#5d2140', { thread: '#8f4d6e' }), cloak: dye('#37484f', { c2: '#71858c', thread: '#667a82' }),
   blouse: dye('#f4efe4', { c2: '#b9a37c', thread: '#d6cbb4' }), gi: dye('#f1efe8', { c2: '#9aa3b5', thread: '#cfcabc' }), empire: dye('#eef0ec', { c2: '#a9bcc9', thread: '#cdd2cb' }), gown: dye('#8f1f33', { c2: '#e7c98d', thread: '#b8586a' }),
-  tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#c4505c', stitch: 0 }), schoolqipao: dye('#a9c9e6', { c2: '#f2f6fa', thread: '#cfe1f1' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
+  tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#c4505c', stitch: 0 }), schoolqipao: dye('#86abe4', { c2: '#f2f6fa', thread: '#a6c2ef' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
   kimono: dye('#33507f', { c2: '#e8e0cf', trim: '#efe7d6', thread: '#7f97bd' }), hanfu: dye('#c7d9d4', { c2: '#4f8076', trim: '#2f5f5a', thread: '#a3bfb8' }), kurta: dye('#e9dcc3', { c2: '#a9793c', thread: '#c9a873' }), chiton: dye('#f3efe5', { c2: '#b08d4c', thread: '#d8cfba' }), kaftan: dye('#d9793b', { c2: '#fbe6c6', thread: '#efb084' }),
   leggings: dye('#25272e', { c2: '#5b606d', thread: '#565b68' }), joggers: dye('#9aa1ac', { thread: '#c1c6ce' }), harem: dye('#7b2f4a', { c2: '#e2b659', thread: '#ab6a81' }), bell: dye('#5b7ca6', { thread: '#dca55a', stitch: 2 }), hakama: dye('#2c2f3c', { c2: '#6c7183', thread: '#555a6c' }),
   gathered: dye('#6d8f5f', { c2: '#eaf0dc', thread: '#a3bd97' }), tiers: dye('#c98a94', { c2: '#fbeeee', thread: '#e2b8be' }), points: dye('#4b3a72', { c2: '#b9a5dd', thread: '#8574ad' }), hilow: dye('#25584f', { c2: '#9cc7bb', thread: '#5e8f85' }),
