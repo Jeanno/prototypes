@@ -234,6 +234,11 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 - An outfit of more than 10,000 points at full size (`HEAVY`, such as a gown with a cape) that already needs long steps goes without all this (`Cloth.feel`): with it, the walk fell from full speed to 56% on a busy Mac.
 - `deep` in `view.js` draws fingers 9 mm and wrists 4 mm further back, for what is left. More cuts the fingers off a hand that is really in front.
 
+## High waists and necklines
+
+- `rise` puts a waist seam above the waist. At 11 cm the seam met the bottom of the armhole and left 1 cm of side seam, which kinked. `bodice()` now keeps it 6.5 cm below the armhole, just under the bust, and the skirt is cut shorter by the same amount, so the hem stays where it was.
+- The corner of a neckline at the shoulder is tied to the skin. It was tied as far out as it was cut (12 to 15 mm) while the cloth beside it lies 3 to 4 mm off, so it stood up in a spike. `flush` ties it, and the next point down the front, close to the skin.
+
 ## Gathers
 
 Cloth points sit about 27 mm apart, so the solver cannot fold cloth narrower than about 8 cm: a gathered skirt hung in a few fat folds, and starting it with more waves only made them merge. The narrow folds under a gathered seam are drawn per pixel instead: `Surface.gather` holds how far along the seam a point lies, how far below it and above the next gathered seam (9 for none), and how much fuller the cloth is, and `gathers()` in `shaders.js` turns that into relief. It changes the light only, never the outline, so ink lines ignore it. A panel gets it through `gather`, a function of the pattern point, in `skirt()` and `sleeve()`: the head of a puffed sleeve and a wide sleeve sewn into a plain cuff. Harem trousers and shirt cuffs do not have it.
