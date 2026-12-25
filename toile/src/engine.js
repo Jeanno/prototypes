@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=8ec7c550cb';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=8ec7c550cb';
-import { MOTIONS } from './poses.js?v=8ec7c550cb';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=8ec7c550cb';
-import { transfer } from './pattern.js?v=8ec7c550cb';
-import { Cloth } from './cloth.js?v=8ec7c550cb';
-import { Surface } from './surface.js?v=8ec7c550cb';
-import { FABRICS } from './fabrics.js?v=8ec7c550cb';
-import { Shoe } from './shoes.js?v=8ec7c550cb';
-import { smooth, lerp, clamp } from './math.js?v=8ec7c550cb';
+import { Body } from './body.js?v=f7fc8982bb';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=f7fc8982bb';
+import { MOTIONS } from './poses.js?v=f7fc8982bb';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=f7fc8982bb';
+import { transfer } from './pattern.js?v=f7fc8982bb';
+import { Cloth } from './cloth.js?v=f7fc8982bb';
+import { Surface } from './surface.js?v=f7fc8982bb';
+import { FABRICS } from './fabrics.js?v=f7fc8982bb';
+import { Shoe } from './shoes.js?v=f7fc8982bb';
+import { smooth, lerp, clamp } from './math.js?v=f7fc8982bb';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -25,7 +25,7 @@ export class Engine {
 
   /** Shoes lift the doll and give the cloth something thicker than a foot to land on. */
   setShoes(type) { this.shoeType = type; this.lace(); if (this.want) this.ground(this.want); if (this.phase !== 'live') return; if (this.want && !this.motion) this.go(this.want); this.wake(); }
-  lace(made) { const t = this.shoeType; this.shoes = made ? made.length ? made : null : t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(this.shoes); if (this.lastM) this.cloth.stride(this.lastM, true); }
+  lace(made) { const t = this.shoeType; this.shoes = made ? made.length ? made : null : t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(this.shoes); }
 
   /**
    * The doll takes a new shape at once and its clothes go along with it, as if they had been cut for it. While a slider
@@ -134,7 +134,7 @@ export class Engine {
 
   place(P, snap) {
     const b = this.body; b.skin(this.lastM = this.rig.solve(P), b.pos, b.nrm); if (this.cloth.grabs) for (const g of this.cloth.grabs.values()) if (g.local) g.to = this.frame(g.local);
-    this.cloth.moveBody(b.pos, b.nrm, snap); this.cloth.stride(this.lastM, snap);
+    this.cloth.moveBody(b.pos, b.nrm, snap);
     this.bodyVersion = (this.bodyVersion || 0) + 1;
   }
 

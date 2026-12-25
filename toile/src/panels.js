@@ -1,24 +1,26 @@
-import { h, icon, tape, chips, swatch, back } from './ui.js?v=8ec7c550cb';
-import { FABRICS } from './fabrics.js?v=8ec7c550cb';
-import { GARMENTS } from './garments.js?v=8ec7c550cb';
-import { SHOES } from './shoes.js?v=8ec7c550cb';
-import { POSES, MOTIONS } from './poses.js?v=8ec7c550cb';
-import { PRINTS } from './view.js?v=8ec7c550cb';
-import { GRIPS } from './posing.js?v=8ec7c550cb';
-import { LENSES, VIEWS } from './stage.js?v=8ec7c550cb';
-import { THUMBS } from './thumbs.js?v=8ec7c550cb';
-import { FITS, chosen, choose } from './fits.js?v=8ec7c550cb';
-import { HATS } from './hats.js?v=8ec7c550cb';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=8ec7c550cb';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=f7fc8982bb';
+import { FABRICS } from './fabrics.js?v=f7fc8982bb';
+import { GARMENTS } from './garments.js?v=f7fc8982bb';
+import { SHOES } from './shoes.js?v=f7fc8982bb';
+import { POSES, MOTIONS } from './poses.js?v=f7fc8982bb';
+import { PRINTS } from './view.js?v=f7fc8982bb';
+import { GRIPS } from './posing.js?v=f7fc8982bb';
+import { LENSES, VIEWS } from './stage.js?v=f7fc8982bb';
+import { THUMBS } from './thumbs.js?v=f7fc8982bb';
+import { FITS, chosen, choose } from './fits.js?v=f7fc8982bb';
+import { HATS } from './hats.js?v=f7fc8982bb';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=f7fc8982bb';
 
-export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
+export const TABS = [['clothes', 'Clothes'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Light & style']];
+/** The parts of the Clothes tab: choosing a garment, then working on it. The first has the tab's own key. */
+export const PARTS = [['clothes', 'Choose'], ['fabric', 'Fabric'], ['fit', 'Fit']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['chunky', 'Chunky knit'], ['cable', 'Cable knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
 /** A heading over a row of buttons, with a reset beside it once the choice is not the one the page starts with. */
 const head = (tag, id, title, changed, f, name = title) => h('div.head', {}, h(tag, {}, title), changed && back(id, name, f, 'body'));
 /** On every tab with settings. */
-const all = app => h('button.all', { type: 'button', id: 'reset-all', disabled: !app.changed(), onclick: app.resetAll }, icon('undo'), 'Reset all');
+const all = app => off(h('button.all', { type: 'button', id: 'reset-all', onclick: () => app.changed() && app.resetAll() }, icon('undo'), 'Reset all'), !app.changed());
 
 function tile(key, label, on, pick, id) {
   const i = THUMBS.indexOf(key), rows = Math.ceil(THUMBS.length / 8);
@@ -27,7 +29,7 @@ function tile(key, label, on, pick, id) {
 
 const pick = (slot, k, on, f) => { const key = keyIn(slot, k); return tile(key, nameOf(key).replace(' shoes', ''), on, f, 'wear-' + key); };
 
-/** Each function returns the contents of one tab. app: state plus the ways to change it. */
+/** Each function returns the contents of one tab, or of one part of the Clothes tab. app: state plus the ways to change it. */
 export const panels = {
   clothes(app) {
     const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' || slot === 'hat' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k)), v = itemOf(S);
@@ -135,7 +137,7 @@ export const panels = {
 const plain = (app, k, title, tag = 'h2') => head(tag, k, title, app.S[k] !== app.start[k], () => app.change(() => { app.S[k] = app.start[k]; }));
 const bare = app => h('div.empty', {}, h('p', {}, 'Nothing is worn yet.'), h('button.wide', { type: 'button', id: 'go-clothes', onclick: () => app.tab('clothes') }, icon('clothes'), 'Choose clothes'));
 const picker = app => itemOf(app.S).slot ? h('p.now', {}, h('i.dab', { style: `background:${app.make(app.sel).skin.c1}` }), nameOf(app.sel)) : chips('worn', app.worn().map(k => [k, nameOf(k), h('i.dab', { style: `background:${app.make(k).skin.c1}` })]), app.sel, k => { app.sel = k; app.draw(); }, 'worn');
-const reset = (app, f, label, off) => h('button.wide', { type: 'button', id: 'reset', disabled: !!off, onclick: () => app.change(f) }, icon('undo'), label);
+const reset = (app, f, label, no) => off(h('button.wide', { type: 'button', id: 'reset', onclick: () => no || app.change(f) }, icon('undo'), label), no);
 
 /** The sky seen from above the doll: the sun's place sets where light comes from. */
 function lamp(app) {

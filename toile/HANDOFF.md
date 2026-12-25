@@ -10,6 +10,8 @@ The last two requests were "I can still see wobble" (twice) and "separate the it
 
 **One garment is the main mode.** The owner asked for it: "how do i focus on one garment? i want this to be the main mode". The page always opens on one garment, even if the last visit ended in the outfit. In that mode the Clothes tab lists everything by kind, and a tap shows that garment alone with the camera on it. The bar at the top switches between "One garment" and "Full outfit" and jumps between kinds. The state keeps the outfit in `wear`, each kind's garment in `solo`, the open view in `view`, and the kind to return to from the outfit in `alone`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the garment, so a change made on its own also shows in the outfit.
 
+**Fabric and Fit are inside the Clothes tab.** The owner asked for it. `PARTS` in `panels.js` lists the three parts, Choose, Fabric and Fit. Their switch (`#parts`) sits above the scrolling panel, so a garment's settings are one tap away from anywhere in the list. `tab` in `main.js` holds the open part itself, so states stored by the older six tabs still open in the right place; coming back to Clothes from another tab opens the part it was left on. The Drawing tab is now "Light & style" (key still `draw`), also at the owner's request to rename it.
+
 **Wobble.** Commit `06c30c4` made cloth come to rest. It still shook while the doll moved: in the walk, 3.4% of drawn points jumped back and forth by more than 1 mm from one frame to the next. Now it is about 0.3%:
 
 | Fix | Where |
@@ -62,7 +64,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
-**Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
+**Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Clothes, Fabric; `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
 
 **Button-up shirts.** Six styles share one front (`BUTTONED`, `fasten()` and `rows()` in `garments.js`): `shirt`, `flannel`, `fitted`, `camp`, `grandad` (band collar) and `shirtdress`. What to know:
 - The two fronts overlap by 1.7 cm past the middle. Each done-up button is a `pin`: the solver keeps those two points together, one cloth thickness apart. `undone` opens buttons from the top down.
@@ -88,7 +90,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 The closing is drawn, not cut: `slant()` in `shaders.js` and `frog()` in `garments.js` share one curve, so change both. `hook` is the share of the collar's height that is sewn shut. The front neckline has to be 6 to 7 cm deep: at 4.5 the front rides up in a fold under the collar.
 
-**Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
+**Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already under Clothes, Fit, headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
 
 **A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.
 
@@ -115,6 +117,8 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 |---|---|
 | The side seam went from hip to waist in a plain S-curve. For the trousers that left 7.8 cm spare at one height and was 1.4 cm too tight 8 cm above it, so the spare cloth was pushed out in one place | `trousers()` in `garments.js` follows the body's own girth, and what is spare tapers evenly. Ease over 9 cm (harem, hakama, joggers) is mostly kept at the waist and gathered into the band (`o.drawn`) |
 | In the walk the hands passed 1 mm from the thigh. Skin that close to other skin is ignored by the solver (`squeeze()`), so the hand slid under wide trousers and skirts and held them out | The arms swing a little wider, 3.7 cm clear at the nearest (`MOTIONS.walk` in `poses.js`). A pose made by hand can still put a hand under the cloth |
+
+**Touch.** The owner found the knobs too small for a finger. Under `pointer:coarse` (`style.css`) every button, slider and colour is at least 44 px. The slider knob is 44 px to grab with 28 by 38 drawn (`--k`, `--e`), because iPhone sliders are dragged by the knob. A slider touched by a finger never keeps the focus (`tape()`, `ui.js`), as WebKit bug 266283 stops a focused one from being dragged. The touch areas of joint dots overlap on a phone, so a press goes to the dot whose middle is nearest (`nearest()`, `stage.js`). A double tap never zooms the page: `touch-action:manipulation` on everything. Safari 27 still zoomed on the "Toile" heading, so the heading lets touches through to the drawing, and the drawing cancels `touchstart` (iPad zoomed there too). Do not cancel `touchend` on the document instead: that made Safari drop quick double taps on buttons. In the iOS simulator the clothes are black: its graphics always answer 0 to a hardware depth comparison (`sampler2DShadow`). A swipe that starts on a slider's knob does not scroll the panel on iOS.
 
 **Feminine poses.** The owner found the poses very manly, and the feet and stride too wide. All poses and motions in `poses.js` were redrawn: weight on one hip with the shoulders tilted the other way, knees close, hands open and soft.
 
@@ -165,15 +169,10 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 
 ## Cloth on shoes
 
-Cloth used to land on the bare foot plus up to 3 cm of padding, which does not match a shoe's tongue, heel or sole. Shoes showed through cuffs and hems.
-
-- `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each). `Shoe.near()` reads it for a point, with the bend at the toes undone.
-- `Cloth.tread()` replaces the skin contact by the shoe where the shoe is nearer. Cloth under the sole is left to the floor.
-  A trouser leg feels its own shoe only, or the other foot pushes the cuff off. Where ankle and shoe meet at an angle the corner is filled (`FILL`), or a wide hem catches behind the tongue. Cloth slides on a shoe with a third of its usual friction.
-- `Surface.update()` lifts drawn points clear of the shoe and its laces.
-- Shoes are drawn 14 mm deeper than they are (`uBack` in view.js), so laces and the collar edge do not show through a cuff.
-
-Long steps made this worse: with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut). A long step now runs as two halves. The search for cloth on cloth and the shoe contact are done again in the second; skin contact, tangle check, body and surface are still done once. That costs 14 to 24% more than one undivided long step and about a quarter less than normal steps (processor time), so the page speeds in the table above, taken before it, are due another measurement on a quiet machine. Test long steps with shoes on.
+- The solver lands cloth on the foot padded out to the shoe (`Cloth.shod()`), not on the shoe itself. True shoe contact was tried and dropped: a cuff that climbs over the collar or tongue cannot get back down, and rode up over the ankle in up to 48% of the walk. `tools/check/hem.mjs` counts this; no film is long enough to.
+- What still shows is settled in the drawing. `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each); `Shoe.near()` reads it, with the bend at the toes undone; `Surface.update()` lifts drawn points clear by it. Shoes are also drawn 14 mm deeper than they are (`uBack` in view.js), so laces and the collar edge stay under a cuff.
+- A long step now runs as two halves, and the search for touching cloth is done again in the second. Without that, with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut); now about 10. Test long steps with shoes on.
+- The page speeds in the table above were taken before this and are due another measurement on a quiet machine.
 
 ## Open
 
@@ -205,6 +204,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt, leggings and the accordion skirt are normal |
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
+| `node toile/tools/check/hem.mjs` | Trousers on a walking doll: how often a cuff rides up over the ankle. Garments, cut scale, 1 for long steps. |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |

@@ -1,10 +1,9 @@
-import { smooth, clamp } from './math.js?v=8ec7c550cb';
-import { normals } from './body.js?v=8ec7c550cb';
-import { Flesh, Grid, Pairs } from './flesh.js?v=8ec7c550cb';
-import { Wind } from './wind.js?v=8ec7c550cb';
-import { Shoe } from './shoes.js?v=8ec7c550cb';
+import { smooth, clamp } from './math.js?v=f7fc8982bb';
+import { normals } from './body.js?v=f7fc8982bb';
+import { Flesh, Grid, Pairs } from './flesh.js?v=f7fc8982bb';
+import { Wind } from './wind.js?v=f7fc8982bb';
 
-const MAXPUSH = .007, SKIN = .0032, PLAY = .008, SHOE = .004, FILL = .06;
+const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
 const TIGHT = 1.1; // radians left open between the two sides of the sharpest fold one edge can carry
 const LEAN = .1; // cloth lying on skin gives way this much when something lies on top of it
@@ -21,7 +20,7 @@ export class Cloth {
     this.gravity = 9.81; this.wind = [0, 0, 0]; this.gust = .5; this.time = 0; this.breeze = new Wind(); this.stool = null;
     this.garments = []; this.n = 0;
     this.bodyDirty = true;
-    this.pad = Float32Array.from({ length: body.n }, (_, i) => { const b = body.meta.bones[body.a.skinIndex[i * 4]]; return b.startsWith('finger') ? .011 : b.startsWith('wrist') ? .005 : 0; });
+    this.pad = Float32Array.from({ length: body.n }, (_, i) => { const b = body.meta.bones[body.a.skinIndex[i * 4]]; return b.startsWith('finger') ? .011 : b.startsWith('wrist') ? .005 : 0; }); this.pad0 = this.pad.slice();
     this.foot = Uint8Array.from({ length: body.n }, (_, i) => /^(foot|toes)/.test(body.meta.bones[body.a.skinIndex[i * 4]]) ? 1 : 0);
     // which limb each patch of skin belongs to, as a bit: torso and head 1, arms 2 and 4, legs 8 and 16
     this.limb = Uint8Array.from({ length: body.n }, (_, i) => { const b = body.meta.bones[body.a.skinIndex[i * 4]], r = b.endsWith('.R'); return /^(upperarm|lowerarm|wrist|finger)/.test(b) ? r ? 4 : 2 : /leg|foot|toes/.test(b) ? r ? 16 : 8 : 1; });
@@ -230,37 +229,19 @@ export class Cloth {
     o.d = best; return o;
   }
 
-  /** Shoes are thicker than the feet in them, so cloth lands on the shoe itself. */
-  shod(shoes) { this.shoes = shoes; this.feet = null; }
-  /** Where the feet go in the coming frame: M is the bones' matrices. */
-  stride(M, snap) {
-    const to = this.shoes?.map(S => ({ S, M: M.slice(S.fi * 12, S.fi * 12 + 12), b: Shoe.raise(M, S.fi, S.ti) })); if (!to) return;
-    this.feet = to.map((q, i) => ({ ...q, M0: snap || !this.feet ? q.M : this.feet[i].M, b0: snap || !this.feet ? q.b : this.feet[i].b }));
-  }
-  /** Contact with a shoe takes the place of contact with the skin where the shoe is nearer. late: halfway through a long step, as a toe can cross 10 cm in one. */
-  tread(late = 0) {
-    const { n, x, w, cp, hasC, cpad, lift, clip, snug, sunk, home, feet } = this, p = [0, 0, 0], N = [0, 0, 0], at = [0, 0, 0], q = [0, 0, 0];
-    const shod = this.onShoe?.length === n ? this.onShoe : this.onShoe = new Uint8Array(n); if (!late) shod.fill(0); const skin = this.bare?.length === n * 9 ? this.bare : this.bare = new Float32Array(n * 9), bare = this.isBare?.length === n ? this.isBare : this.isBare = new Uint8Array(n);
-    if (!late) { skin.set(cp); bare.set(hasC); }
-    for (const { S, M, M0, b, b0: B } of feet || []) {
-      const A = late ? M0.map((v, k) => (v + M[k]) / 2) : M0, b0 = late ? (B + b) / 2 : B;
-      const F = S.foot, other = S.m > 0 ? 16 : 8, c = [0, 1, 2].map(k => A[k * 4 + 2] * .06 + A[k * 4 + 3]);
-      for (let i = 0; i < n; i++) {
-        // a trouser leg feels its own shoe only: where the feet pass, the other one would push it off
-        const a = i * 3, X = x[a] - A[3], Y = x[a + 1] - A[7], Z = x[a + 2] - A[11]; if (!w[i] || (home[i] & 24) === other || (x[a] - c[0]) ** 2 + (x[a + 1] - c[1]) ** 2 + (x[a + 2] - c[2]) ** 2 > .053) continue;
-        p[0] = A[0] * X + A[4] * Y + A[8] * Z + F[0]; p[1] = A[1] * X + A[5] * Y + A[9] * Z + F[1]; p[2] = A[2] * X + A[6] * Y + A[10] * Z + F[2]; if (!S.near(p, b0, N, at)) continue;
-        const o = i * 9, d = S.gap; let nx = A[0] * N[0] + A[1] * N[1] + A[2] * N[2], ny = A[4] * N[0] + A[5] * N[1] + A[6] * N[2], nz = A[8] * N[0] + A[9] * N[1] + A[10] * N[2], g = d, h = 1;
-        if (bare[i]) { // where ankle and shoe meet at an angle the corner is filled, or a hem would catch on the collar and the tongue
-          const e = (x[a] - skin[o] - skin[o + 6] * late) * skin[o + 3] + (x[a + 1] - skin[o + 1] - skin[o + 7] * late) * skin[o + 4] + (x[a + 2] - skin[o + 2] - skin[o + 8] * late) * skin[o + 5], k = FILL * clamp(1 - nx * skin[o + 3] - ny * skin[o + 4] - nz * skin[o + 5], .02, 1);
-          h = clamp(.5 + (e - d) / k / 2, 0, 1); if (!h) continue; g = d * h + e * (1 - h) - k * h * (1 - h);
-        }
-        const X1 = x[a] - nx * d, Y1 = x[a + 1] - ny * d, Z1 = x[a + 2] - nz * d; if (ny < -.6 && Y1 < .02) { hasC[i] = 0; continue; } // trodden on
-        S.curve(at, b, q, 0); const u = q[0] - F[0], v = q[1] - F[1], z = q[2] - F[2], left = late ? .5 : 1, l = 1 - h; let vx = (M[0] * u + M[1] * v + M[2] * z + M[3] - X1) * h, vy = (M[4] * u + M[5] * v + M[6] * z + M[7] - Y1) * h, vz = (M[8] * u + M[9] * v + M[10] * z + M[11] - Z1) * h;
-        if (l) { vx += skin[o + 6] * l * left; vy += skin[o + 7] * l * left; vz += skin[o + 8] * l * left; nx = nx * h + skin[o + 3] * l; ny = ny * h + skin[o + 4] * l; nz = nz * h + skin[o + 5] * l; const m = Math.hypot(nx, ny, nz) || 1; nx /= m; ny /= m; nz /= m; }
-        cp[o] = x[a] - nx * g; cp[o + 1] = x[a + 1] - ny * g; cp[o + 2] = x[a + 2] - nz * g; cp[o + 3] = nx; cp[o + 4] = ny; cp[o + 5] = nz; cp[o + 6] = vx; cp[o + 7] = vy; cp[o + 8] = vz;
-        if (late) for (let k = 0; k < 3; k++) { cp[o + k] -= cp[o + 6 + k]; cp[o + 6 + k] *= 2; } // as if from the start of the step
-        hasC[i] = shod[i] = 1; cpad[i] = SHOE + lift[i]; clip[i] = snug[i]; sunk[i] = 0;
+  /** Shoes are thicker than the feet in them. */
+  shod(shoes) {
+    const { pad, pad0, foot, body } = this, { rest, restNrm: N } = body, E = this.shoeRoom ||= new Float32Array(body.n); E.fill(0); pad.set(pad0);
+    for (const S of shoes || []) {
+      const L = []; for (let v = 0; v < body.meta.bodyVerts; v++) if (rest[v * 3] * S.m > 0 && rest[v * 3 + 1] < .17 && (foot[v] || /^lowerleg/.test(body.meta.bones[body.a.skinIndex[v * 4]]))) L.push(v);
+      const ids = Uint32Array.from({ length: Math.ceil(S.n / 3) }, (_, k) => k * 9).sort((a, b) => S.rest[a + 2] - S.rest[b + 2]), R = new Float32Array(ids.length * 3); ids.forEach((k, i) => R.set(S.rest.subarray(k, k + 3), i * 3)); // from heel to toe, so each bit of skin looks at the 8 cm of shoe round it
+      const z0 = R[2], first = new Uint32Array(64); for (let i = 0, c = 0; c < 64; c++) { while (i < ids.length && R[i * 3 + 2] < z0 + c * .01) i++; first[c] = i; }
+      for (const v of L) {
+        const x = rest[v * 3], y = rest[v * 3 + 1], z = rest[v * 3 + 2], a = N[v * 3], b = N[v * 3 + 1], c = N[v * 3 + 2]; let m = E[v];
+        for (let i = first[clamp(Math.floor((z - .041 - z0) * 100), 0, 63)] * 3; i < R.length; i += 3) { const dz = R[i + 2] - z; if (dz > .041) break; const dx = R[i] - x, dy = R[i + 1] - y, d = dx * a + dy * b + dz * c; if (d <= m) continue; const q = dx * dx + dy * dy + dz * dz; if (q <= .0016 && q - d * d < 1e-4) m = d; }
+        E[v] = m;
       }
+      for (const v of L) pad[v] = Math.min(.03, E[v] + (E[v] ? .002 : 0));
     }
   }
 
@@ -367,7 +348,6 @@ export class Cloth {
       const g3 = i * 3, g2 = i * 2; onV[g3] = a; onV[g3 + 1] = b; onV[g3 + 2] = cc; onW[g2] = u; onW[g2 + 1] = v;
       hasC[i] = 1; this.cpad[i] = this.pad[a] * u + this.pad[b] * v + this.pad[cc] * w + lift[i]; const held = lid[a] && (cin[i] || girt[i] && core[a] * u + core[b] * v + core[cc] * w > .002 && (X - px) * nx + (Y - py) * ny + (Z - pz) * nz < lid[a] + .016); clip[i] = held ? lid[a] : snug[i]; sunk[i] = held ? smooth(-.002, .005, brim[a] * u + brim[b] * v + brim[cc] * w) : 0; if (held && !cin[i]) girt[i] = Math.min(8, girt[i] + 1); // what slides in at the edge of a belt goes under it
     }
-    this.tread();
   }
 
   /** Whether cloth lies close enough to its own limb for the skin there to say which way it faces. A deep sleeve hangs below the hand, where the nearest skin is a fingertip pointing at the floor. */
@@ -602,14 +582,13 @@ export class Cloth {
 
   refreshNormals() { normals(this.x, this.tri, this.nrm); }
 
-  /** halves = 2: a long step. Where the skin lies is worked out once; cloth on cloth and cloth on shoes, which can move further, in each half. */
+  /** halves = 2: a long step. Where the skin lies is worked out once; touching cloth, which can move further, is looked for again in the second half. */
   step(dt, sub, halves = 1) { for (let k = 0; k < halves; k++) { const w = this.steps(dt / halves, sub / halves, k, halves); while (!w.next().done); } }
   /** The same with places to stop, for the detailed stage: a step there takes so long that a change made meanwhile would have to wait. */
   *steps(dt, sub, k0 = 0, m0 = 1) {
     if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.refreshNormals(); k0 ? this.tread(.5) : this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
-    const shod = this.onShoe?.length === n ? this.onShoe : null; // cloth slides easily on a shoe
+    this.time += dt; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
@@ -699,7 +678,7 @@ export class Cloth {
           if (d < 0) { // pushed out at most MAXPUSH a substep, on top of the way the skin itself comes
             prop[i] = LEAN; d = Math.max(d, -firm[i] - Math.max(0, cp[q + 6] * nx + cp[q + 7] * ny + cp[q + 8] * nz) / (sub * m0)); x[o] -= nx * d; x[o + 1] -= ny * d; x[o + 2] -= nz * d;
             const e = f1 - f0; let tx = x[o] - p[o] - cp[q + 6] * e, ty = x[o + 1] - p[o + 1] - cp[q + 7] * e, tz = x[o + 2] - p[o + 2] - cp[q + 8] * e; const m = tx * nx + ty * ny + tz * nz; tx -= m * nx; ty -= m * ny; tz -= m * nz;
-            const L = Math.sqrt(tx * tx + ty * ty + tz * tz); if (L > 1e-9) { const k = Math.min(1, -mu[i] * (shod && shod[i] ? .35 : 1) * d / L); x[o] -= tx * k; x[o + 1] -= ty * k; x[o + 2] -= tz * k; }
+            const L = Math.sqrt(tx * tx + ty * ty + tz * tz); if (L > 1e-9) { const k = Math.min(1, -mu[i] * d / L); x[o] -= tx * k; x[o + 1] -= ty * k; x[o + 2] -= tz * k; }
           }
         }
         if (st && x[o + 1] < st.y + T) {
@@ -718,7 +697,7 @@ export class Cloth {
     if (k0 < m0 - 1) return;
     this.steady(); yield;
     this.guard(dt * m0); yield; this.crossings();
-    if (this.moving) { this.b0.set(this.b1); if (this.feet) for (const f of this.feet) { f.M0 = f.M; f.b0 = f.b; } this.moving = false; this.bodyDirty = true; }
+    if (this.moving) { this.b0.set(this.b1); this.moving = false; this.bodyDirty = true; }
     let e = 0; for (let i = 0; i < n * 3; i++) e += v[i] * v[i];
     this.speed = Math.sqrt(e / n); this.frames++;
   }
