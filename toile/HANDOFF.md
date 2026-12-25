@@ -56,7 +56,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 | A sleeve and the bodice are pushed apart along the skin under each. A deep sleeve hangs below the hand, where the nearest skin is a fingertip facing the floor, so the front was pushed up, step after step | The rule only holds within 8 cm of that skin, `lies()` in `cloth.js`; further away it is ordinary cloth on cloth. Two trouser legs always keep it, or a hakama tangles |
 | One end of the scarf was marked as lying on top all the way down, judged by its normal, but a loose tail turns over | Marked only to 3 cm past the neck, `scarf()` in `draped.js`. From 6 cm the scarf slides and tangles |
 
-**Crisper cotton.** Poplin's `bend` is 2.7e-6, was 9e-6, in `fabrics.js`. In the detailed stage threads resist each other at 20 per second instead of 80 (`threads`, `tick()` in `engine.js`): it lasts only 85 frames, and at 80 small folds had no time to form. While moving it stays 80, or the wobble returns.
+**Crisper cotton.** Poplin's `bend` is 2.7e-6, was 9e-6, in `fabrics.js`. In the detailed stage threads resist each other at 20 per second instead of 80 (`threads`, `tick()` in `engine.js`): it lasts only 85 frames, and at 80 small folds had no time to form. While moving it stays 80, or the wobble returns. Collars, cuffs and button bands (`stiff` or `firm` above 1) keep a `bend` of at least 9e-6 whatever the fabric, as interfacing does (`cloth.js`); without that the shirt's neck band went limp.
 
 **Floor shadow.** It was cut off in a straight line. The light's box ends just behind the clothes, and floor further away counted as lit. `keyShadow` and `skyLight` in `shaders.js` now clamp the depth instead.
 
