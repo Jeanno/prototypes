@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=8c3a6337d4';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=8c3a6337d4';
-import { MOTIONS } from './poses.js?v=8c3a6337d4';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=8c3a6337d4';
-import { transfer } from './pattern.js?v=8c3a6337d4';
-import { Cloth } from './cloth.js?v=8c3a6337d4';
-import { Surface } from './surface.js?v=8c3a6337d4';
-import { FABRICS } from './fabrics.js?v=8c3a6337d4';
-import { Shoe } from './shoes.js?v=8c3a6337d4';
-import { smooth, lerp, clamp } from './math.js?v=8c3a6337d4';
+import { Body } from './body.js?v=93b92f1981';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=93b92f1981';
+import { MOTIONS } from './poses.js?v=93b92f1981';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=93b92f1981';
+import { transfer } from './pattern.js?v=93b92f1981';
+import { Cloth } from './cloth.js?v=93b92f1981';
+import { Surface } from './surface.js?v=93b92f1981';
+import { FABRICS } from './fabrics.js?v=93b92f1981';
+import { Shoe } from './shoes.js?v=93b92f1981';
+import { smooth, lerp, clamp } from './math.js?v=93b92f1981';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -227,6 +227,7 @@ export class Engine {
       for (let i = 1; i <= parts; i++) { this.mt += dt / parts; this.place(this.pose = parts > 1 ? this.step(this.mt) : next); if (i < parts) C.step(DT / parts, Math.ceil(8 / parts) + 1); } this.since = 0;
     }
     this.since++;
+    C.threads = this.refining ? 20 : 80; // the hidden stage has only 1.4 s: at 80 the small folds are held back before they form
     if (this.refining) { C.damping = 7; C.cool = 1 - smooth(50, 85, this.fineT); C.step(DT, 26); if (++this.fineT > 85) { this.refined = true; this.hidden = false; } return true; }
     const calm = !this.motion && !Math.hypot(...C.wind) && this.phase === 'live' && !this.target;
     C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
