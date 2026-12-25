@@ -1,5 +1,5 @@
-import { smooth } from './math.js?v=b9e3af7e44';
-import { Border } from './pattern.js?v=b9e3af7e44';
+import { smooth } from './math.js?v=ea7faab3bf';
+import { Border } from './pattern.js?v=ea7faab3bf';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 const CLEAR = .002, LIFT = .008; // m off the skin, and the most a drawn point is moved for it
 

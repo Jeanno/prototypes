@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=b9e3af7e44';
-import { Shoe, SHOES } from './shoes.js?v=b9e3af7e44';
-import { Hat } from './hats.js?v=b9e3af7e44';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=b9e3af7e44';
+import { smooth, lerp } from './math.js?v=ea7faab3bf';
+import { Shoe, SHOES } from './shoes.js?v=ea7faab3bf';
+import { Hat } from './hats.js?v=ea7faab3bf';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=ea7faab3bf';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };

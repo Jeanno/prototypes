@@ -1,4 +1,4 @@
-import { lerp, smooth, clamp } from './math.js?v=b9e3af7e44';
+import { lerp, smooth, clamp } from './math.js?v=ea7faab3bf';
 
 const LEVEL = .01, TYPES = { int16: Int16Array, uint16: Uint16Array, float32: Float32Array, uint8: Uint8Array, int8: Int8Array };
 
