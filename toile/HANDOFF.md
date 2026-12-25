@@ -172,6 +172,8 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 - The solver lands cloth on the foot padded out to the shoe (`Cloth.shod()`), not on the shoe itself. True shoe contact was tried and dropped: a cuff that climbs over the collar or tongue cannot get back down, and rode up over the ankle in up to 48% of the walk. `tools/check/hem.mjs` counts this; no film is long enough to.
 - What still shows is settled in the drawing. `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each); `Shoe.near()` reads it, with the bend at the toes undone; `Surface.update()` lifts drawn points clear by it. Shoes are also drawn 14 mm deeper than they are (`uBack` in view.js), so laces and the collar edge stay under a cuff.
 - A long step now runs as two halves, and the search for touching cloth is done again in the second. Without that, with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut); now about 10. Test long steps with shoes on.
+- A trouser leg does not feel the other shin and foot (`no` in `collide()`). It did, and the foot going past dragged a corner of the cuff up to 30 cm along: a spike in 21% of the walk, now 4%.
+- `pairUp()` looks up the cells round a point once per cell (`Grid.around()`), and lists triangles only at the end of a step. For a gown with a cape the search is a third of the time, posing and drawing a tenth, so workers of their own for those would gain little.
 - The page speeds in the table above were taken before this and are due another measurement on a quiet machine.
 
 ## Open
