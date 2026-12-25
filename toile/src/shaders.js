@@ -106,6 +106,7 @@ vec3 print(vec2 t) {
   else if (uPrint == 6) c = mix(c, c2, .9 * max(band(q.x * 1.3, 0., .018), band(q.y * 1.3, 0., .018)));
   else if (uPrint == 7) { vec2 g = q * 2.6; g.x += .5 * mod(floor(g.y), 2.); float d = length(fract(g) - .5), a = fwidth(q.x * 2.6) + 1e-5; c = mix(c, c2, mix(clamp((.2 - d) / a + .5, 0., 1.), .126, smoothstep(.3, .9, a))); }
   else if (uPrint == 8) { vec2 g = vec2(q.x * 1.5, q.y * 1.05), f = abs(fract(g) - .5); float dd = f.x + f.y, a = fwidth(g.x) + fwidth(g.y) + 1e-5; bool odd = mod(floor(g.x) , 2.) > .5; c = mix(c, odd ? c3 : c2, clamp((.47 - dd) / a + .5, 0., 1.)); vec2 h = g + .5; float l = min(abs(fract(h.x + h.y) - .5), abs(fract(h.x - h.y) - .5)); c = mix(c, mix(c2, vec3(1.), .4), .6 * clamp((.012 - l) / a + .5, 0., 1.)); }
+  else if (uPrint == 9) c = mix(c, c2, .85 * band((q.y + abs(fract(q.x) - .5) * 1.3) * 7., 0., .25)); // slanted lines that turn back at every column
   return c;
 }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
