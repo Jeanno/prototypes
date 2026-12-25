@@ -153,12 +153,12 @@ float folds(vec2 p, float pitch, float lo, float hi) {
 }
 float gathered(vec2 p) { return 3.2 * folds(p, .022, .05, .26) + 8. * folds(p, .052, .16, .85); }
 float gathers(vec4 g) { return min(1.4, sqrt(max(g.w, 0.)) * 1.3) * (g.z > 5. ? gathered(g.xy) : max(gathered(g.xy), gathered(vec2(g.x + 7., g.z)))); }
-float slant() { float t = clamp(-vUv.x / uSlant.y, 0., uSlant.w < .5 ? 1. : 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
+float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
   bool tr = vTrim > .5 && vTrim < 1.5, plk = vTrim > 1.5 && vTrim < 3.5; vec2 E = vEdge; float hw = tr ? 4. : vTrim > 1.5 && vTrim < 5.5 ? vTrim > 4.5 ? 5. : 7. : 18.; vec2 fr = vec2(-99.); if (plk) { E.y = vHem; fr = front(vTrim < 2.5 ? 1. : -1.); } // on shirt fronts only the bottom is a hem
-  float sl = vTrim > 5.5 && vTrim < 6.5 && uSide > 0. ? slant() : 99.;
+  float sl = vTrim > 5.5 && vTrim < 6.5 && uSide > 0. ? slant() : 99.; float fl = 99.; if (uPressed > .5 && vTrim > 5.5 && vTrim < 6.5) { if (vUv.y > uSlant.x - uSlant.z - .05) { hw = -99.; fl = sl; } sl = 99.; } if (uPressed > .5 && (vTrim > 11.5 || vTrim > 4.5 && vTrim < 5.5)) hw = -99.; // the school one is cut along that line, and has one row of stitching there, its own hem
   vec3 alb = tr ? cTrim : print(vTex);
   // flat braid sewn on along the hem: stripes 7 mm wide, 14 mm apart, the lowest 26 mm up
   float hb = vHem * 1000. - 29.5, hr = floor(hb / 14. + .5), ha = fwidth(vHem) * 1000. + 1e-4; if (!tr && uSide > 0. && hr >= 0. && hr < uHem) alb = mix(alb, cHem, clamp((3.5 - abs(hb - hr * 14.)) / ha + .5, 0., 1.));
@@ -167,7 +167,7 @@ void main() {
   float e = max(px * .5, .0002), k = uDepth * smoothstep(.0011, .00025, px), w0 = weave(vUv); vec2 dw = vec2(weave(vUv + vec2(e, 0)), weave(vUv + vec2(0, e))) - w0;
   vec3 Nd = N - (T * dw.x + B * dw.y) * k * .16 * min(1., .0003 / e);
   // knitwear: ribbing on cuffs, hem and collar and in a band along the free edges, knitting everywhere else
-  vec2 kt = vec2(0.); bool body = vTrim > 6.5 && vTrim < 9.5, ribbed = vTrim > 10.5 || body && vEdge.y < uBand;
+  vec2 kt = vec2(0.); bool body = vTrim > 6.5 && vTrim < 9.5, ribbed = vTrim > 10.5 && vTrim < 11.5 || body && vEdge.y < uBand;
   if (body && uPockets > .5 && vTrim < 8.5) { vec2 q = vec2(abs(abs(vUv.x) - uPocket.x), uPocket.y - vUv.y) * 1000.; fr.y = min(min(uPocket.z * 1000. - q.x, q.y), uPocket.w * 1000. - q.y); if (fr.y > 0. && q.y < 30.) ribbed = true; }
   float bd = uSide > 0. ? body ? abs(vEdge.y - uBand) * 1000. : 99. : 99.;
   if (ribbed) kt = ribbing(vTrim > 10.5 ? vTex.x : vEdge.y < uBand ? vEdge.y : vUv.x, px); else if (uWeave > 6) kt = knitting(vUv, uWeave == 8, px);
@@ -186,8 +186,8 @@ void main() {
   float along = dot(vUv, normalize(vec2(-dFdy(vEdge.x + vEdge.y) * 0. + 1., 1.))) * 1000., dash = smoothstep(.12, .2, abs(fract(along / 3.4) - .5));
   float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - hw)));
   if (tr) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - hw)));
-  // sewn twice: a second row along every free edge, and two along the slanted opening
-  if (uPressed > .5 && uStitch > .5) { float w = .5 + aa * .5; line = max(line, smoothstep(w, .2, abs(h - (hw < 6. ? 1.8 : hw - 6.)))); line = max(line, max(smoothstep(w, .2, abs(sl - 3.)), smoothstep(w, .2, abs(sl - 9.)))); }
+  // sewn twice: a second row along the hems and slits
+  if (uPressed > .5 && uStitch > .5) { if (hw > 15.) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - hw + 6.))); else if (hw < 0.) line = 0.; line = max(line, smoothstep(.5 + aa * .5, .2, abs(fl - 12.)) * step(uSlant.x - uSlant.z - .022, vUv.y)); } // its collar is faced, with no stitches showing
   float dn = smoothstep(.12, .2, abs(fract(vUv.y * 1000. / 3.4) - .5));
   if (plk && uStitch > .5) { float w = .5 + aa * .5, a = max(smoothstep(w, .2, abs(fr.x - 5.)), smoothstep(w, .2, abs(fr.x - uPlacket * 2000. + 5.))), b = max(smoothstep(w, .2, abs(fr.y - 2.5)), fr.y > 0. ? smoothstep(w, .2, abs((uPocket.y - vUv.y) * 1000. - 24.)) : 0.); line = max(line, max(a, b)); if (a > .01) dash = dn; }
   if (plk) alb *= 1. - .4 * uCon * max(smoothstep(.7 + aa * .5, .1, abs(fr.x)), smoothstep(.7 + aa * .5, .1, abs(fr.y)));

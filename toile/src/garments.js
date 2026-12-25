@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=19c3399380';
-import { Draft, curve, polyLen } from './pattern.js?v=19c3399380';
-import { flat, scarf, apron, along } from './draped.js?v=19c3399380';
-import { creases } from './creases.js?v=19c3399380';
-import { Near } from './flesh.js?v=19c3399380';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=15e7c41405';
+import { Draft, curve, polyLen } from './pattern.js?v=15e7c41405';
+import { flat, scarf, apron, along } from './draped.js?v=15e7c41405';
+import { creases } from './creases.js?v=15e7c41405';
+import { Near } from './flesh.js?v=15e7c41405';
 
 const PI = Math.PI;
 
@@ -153,6 +153,8 @@ function bodice(D, F, o) {
   // a side seam left open below the slit
   const ySlit = o.slit ? Math.min(hem + cm(o.slit), ys - .12) : 0, cutAt = p => { let i = p.findIndex(q => q[1] >= ySlit); const a = p[i - 1], b = p[i], t = (ySlit - a[1]) / (b[1] - a[1]), m = [lerp(a[0], b[0], t), ySlit]; return [p.slice(0, i).concat([m]), [m].concat(p.slice(i))]; };
   const [low, high] = o.slit ? cutAt(sideUp) : [null, sideUp], up = (n, M = p => p) => low ? [['slit' + n, M(low)], ['side' + n, M(high)]] : [['side' + n, M(high)]], down = n => up(n, mir).reverse();
+  const y0 = fr.nk.at(-1)[1], end = o.cross && splitAt(fr.hole, .45 * polyLen(fr.hole))[1][0]; // the school one ends in the armhole, the fitted one runs on under the arm
+  const slant = o.slant ? end ? [y0, end[0], y0 - end[1], o.slant] : [y0, chest + .004, y0 - ys - .012, o.slant] : null, flap = end ? lapped(slant, mir(fr.hole)) : null;
   if (o.open) {
     const cf = fr.nk.at(-1), holes = o.buttons ? buttons(D, o, x0, hem, o.wrap ? yw - .008 : cf[1] - (o.collar ? .06 : .018) * o.tall, o.wrap || !o.collar ? 0 : 1, ribH) : null, band = o.band ? cm(o.band) : 0, knit = band && (x => away(fr.nk, x[0], x[1]) < band);
     for (const s of [1, -1]) {
@@ -161,9 +163,15 @@ function bodice(D, F, o) {
       D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: (lapW || o.lapel) && ((x, y) => s * x < lapAt(y) + .04 || o.lapel ? s > 0 ? 4 : 2 : 0),
         ...(band && { firm: (x, y) => s * x < x0 + band || knit([x, y]) ? 12 : 1 }), ...(holes && { placket: s, firm: (x, y) => band && (s * x < -x0 + .004 || knit([x, y])) ? 16 : s * x < -x0 + .004 ? 5 : 1, fix: h => rows(holes, hem + .02, cf[1] - .02, h).map(y => [0, y]) }) });
     }
+  } else if (flap) {
+    // two pieces: the front, whose free edge runs from the neck to the right armhole, and the one it lies over, sewn in at the right shoulder. They meet at both ends of that edge and nowhere between
+    const deep = (x, y) => away(flap.line.map(([a, b]) => [-a, b]), x, y), near = (x, y) => x < .03 && y > flap.end[1] - .02 ? smooth(.09, .03, deep(x, y)) : 0, lift = (x, y) => .006 * near(x, y);
+    D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['flap', flap.line], ['holeR', flap.low], ...down('R')], (x, y, g) => place(1)(x, y, g + lift(x, y)), stT(kF), { label: 'Front', lift, lap: (x, y) => near(x, y) > .1 ? 4 : 0, firm: (x, y) => x < .01 && y > flap.end[1] - .02 && deep(x, y) < .016 ? 6 : 1 });
+    D.panel('FrontUnder', [['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', flap.high], ['under', rev(flap.under)]], place(1), stT(kF), { label: 'Under the flap', lap: () => 2 });
+    for (const q of flap.snaps) D.pin('Front', q, 'FrontUnder', q); // hidden press studs behind the hem; between them the edge is free
   } else D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', mir(fr.hole)], ...down('R')], place(1), stT(kF));
   D.panel('Back', [['hem', tail ? mir(hemLine(0)).concat(hemLine(0).slice(1)) : [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', bk.hole], ['shoulderL', bk.sh], ['neckL', bk.nk], ['neckR', mir(bk.nk)], ['shoulderR', mir(bk.sh)], ['holeR', mir(bk.hole)], ...down('R')], place(-1), stT(kB), { lap: o.lapel && ((x, y) => y > ys ? 8 : 0) });
-  const fe = (e, s) => o.open ? `Front${s}.${e}` : `Front.${e}${s}`;
+  const fe = (e, s) => o.open ? `Front${s}.${e}` : flap && s === 'R' && e !== 'side' ? `FrontUnder.${e}R` : `Front.${e}${s}`;
   for (const s of ['L', 'R']) { D.sew(fe('side', s), 'Back.side' + s); D.sew(fe('shoulder', s), 'Back.shoulder' + s); }
 
   if (ribH) {
@@ -179,15 +187,24 @@ function bodice(D, F, o) {
     else { D.sew('RibF.side', 'RibB.side'); D.sew('RibF.centre', 'RibB.centre'); D.sew('Front.hem', '-RibF.top'); }
     D.sew('Back.hem', '-RibB.top');
   }
-  if (o.sleeve > 0) sleeve(D, F, o, { fe, frontHole: polyLen(fr.hole), backHole: polyLen(bk.hole), yS, ys, xs });
+  if (o.sleeve > 0) sleeve(D, F, o, { fe, frontHole: polyLen(fr.hole), backHole: polyLen(bk.hole), yS, ys, xs, split: flap && polyLen(flap.low) / polyLen(fr.hole) });
   const neckLen = { front: polyLen(fr.nk), back: polyLen(bk.nk) };
   if (o.lapel) lapel(D, o, fe, fr, bk, { over, lift, right: place(1), back: place(-1) });
   else if (o.edging) edging(D, o, fe, fr, bk, { over, lift, right: place(1), back: place(-1) });
   if (o.hood) hood(D, F, o, fe, neckLen);
   else if (o.collar) collar(D, F, o, fe, neckLen, { neckX, yN, frontDepth });
-  const slant = o.slant ? [fr.nk.at(-1)[1], chest + .004, fr.nk.at(-1)[1] - ys - (o.cross ? .062 : .012), o.slant] : null; // the school one ends in the armhole, the fitted one runs on under the arm
   if (o.frogs) for (const t of [.5, .97]) frog(D, slant, t);
   return { hem, hemHalf, slant };
+}
+
+/** A polyline cut in two, l along it. */
+function splitAt(p, l) { let i = 1, acc = 0, d; for (; i < p.length - 1 && acc + (d = polyLen([p[i - 1], p[i]])) < l; i++) acc += d; const m = mix(p[i - 1], p[i], clamp((l - acc) / polyLen([p[i - 1], p[i]]), 0, 1)).slice(0, 2); return [[...p.slice(0, i), m], [m, ...p.slice(i)]]; }
+/** The slanted opening as cloth: line = the free edge from the neck to where it meets the armhole, high and low = the armhole above and below that point, under = the hidden edge of the piece beneath, up to 5 cm further in, snaps = where the two are held together. */
+function lapped([y, w, d, k], hole) {
+  const line = Array.from({ length: 49 }, (_, i) => { const t = i / 48; return [-w * t, y - d * t * (k + (1 - k) * t * t)]; }), n = 48, end = line[n], [high, low] = splitAt(hole, .55 * polyLen(hole));
+  const inward = (i, q) => { const a = line[i - 1], b = line[i + 1], m = Math.hypot(b[0] - a[0], b[1] - a[1]); return [line[i][0] - (b[1] - a[1]) / m * q, line[i][1] + (b[0] - a[0]) / m * q]; };
+  const under = line.map((p, i) => !i || i === n ? p : inward(i, .05 * Math.sin(PI * i / n) ** .6));
+  return { line, under, high, low, end, snaps: [.03, .14, .26, .38, .5, .62, .74, .86].map(t => inward(Math.max(1, Math.round(n * t)), t < .1 ? .002 : .012)) };
 }
 
 /** Buttons down a front, evenly spaced from y1 down, and the holes they go through. The lowest is left well above the hem. Returns their heights. */
@@ -265,7 +282,10 @@ function sleeve(D, F, o, h) {
     D.panel(n, [['hem', [[-hx, -L], [hx, -L]]], ['under1', sidePts(1).reverse()], ['front', cap.slice(0, ci + 1)], ['back', cap.slice(ci)], ['under2', sidePts(-1)]], place,
       (x, y) => [x / w(y), y > 0 ? 1 + y / capH : 1 + y / L], { label: s === 'L' ? 'Left sleeve' : 'Right sleeve', gather });
     D.sew(n + '.under1', '-' + n + '.under2');
-    D.sew(h.fe('hole', s), (sg > 0 ? '' : '-') + n + '.front'); // right-hand edges run the other way
+    if (h.split && sg < 0) { // the lower part of this armhole belongs to the flap, the upper part to the piece under it
+      const P = D.panels.at(-1), i = P.edges.findIndex(e => e.name === 'front'), [a, b] = splitAt(P.edges[i].pts, h.split * polyLen(P.edges[i].pts)); P.edges.splice(i, 1, { name: 'front1', pts: a, n: 0 }, { name: 'front2', pts: b, n: 0 });
+      D.sew('Front.holeR', '-' + n + '.front1'); D.sew(h.fe('hole', s), '-' + n + '.front2');
+    } else D.sew(h.fe('hole', s), (sg > 0 ? '' : '-') + n + '.front'); // right-hand edges run the other way
     D.sew('Back.hole' + s, (sg > 0 ? '-' : '') + n + '.back');
     if (ribL) {
       const rw = cuffR * PI + (o.rib ? .004 : .011), rh = ribL;
