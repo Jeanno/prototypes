@@ -70,6 +70,12 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 - The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
 
+**Cardigans.** Five, in the Coat view: `cardigan` (classic V-neck), `cropknit`, `cableknit`, `longknit` (open front, pockets) and `shawlknit`. They share `KNITTED` in `garments.js` and close with the shirts' `buttons()` and `fasten()`. What to know:
+- `band` is the width of the ribbed band along every free edge of the fronts and neck. It is not a panel: the cloth is stiffer there (`firm`) and the shader draws the ribs from the distance to the edge. `ribs` is the spacing, in cm. The shawl collar's ribs follow the neckline through `tex`.
+- Knitting is drawn as relief by the cloth shader (`knitting()`, `ribbing()`), because stitches and cables are far finer than the mesh. It fades out when a stitch is smaller than a few pixels. Chunky knit and Cable knit are also weaves that any garment can take.
+- `trim` 6 to 10 marks the parts of a knitted garment for the shader (`worker.js`).
+- With a ribbed hem the lowest button sits on the ribbing, which overlaps like the fronts.
+
 **Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
 
 **A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.

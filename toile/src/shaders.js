@@ -87,7 +87,7 @@ const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain
 
 /** Woven cloth: print, weave, seams, hems and stitching, all in pattern space. */
 export const CLOTH = HEAD + IN + OUT + LIGHT + /* glsl */`
-uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem, uPlacket; uniform vec4 uPocket; uniform float uPockets;
+uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem, uPlacket; uniform vec4 uPocket; uniform float uPockets, uBand, uRib;
 float band(float x, float c, float w) { float f = abs(fract(x - c + .5) - .5), a = max(fwidth(x), 1e-5); return mix(clamp((w - f) / a + .5, 0., 1.), 2. * w, smoothstep(.35, 1., a)); }
 vec3 sett(vec3 c, float t) {
   vec3 lo = c1 * .45;
@@ -119,6 +119,7 @@ float weave(vec2 p) {
   if (uWeave == 6) return (n2(p * 420.) * 1.2 + n2(p * 1100.) * .7 + n2(p * 90.) * .8 - 1.3);
   return 0.;
 }
+float aa0(float px) { return px * 500.; }
 /** Relief in millimetres from seams, hems and top-stitching. */
 float relief(vec2 e, float hw) {
   float s = e.x * 1000., h = e.y * 1000., r = 0.;
@@ -126,6 +127,17 @@ float relief(vec2 e, float hw) {
   if (uStitch > .5) r += .5 * smoothstep(hw + 2.5, hw + 1.5, h);
   return r;
 }
+/** Hand knitting. Heights are in millimetres, x = height, y = how deep in a hollow the spot is. One stocking stitch is a V about 8 mm wide. */
+float stitch(vec2 p) { vec2 q = p / vec2(.0085, .0066); float x = abs(fract(q.x) - .5), a = (x - .25) * 4., f = abs(fract(q.y - x * 1.5) - .5) * 2.; return (1. - a * a) * (1. - .65 * f * f); }
+/** Two strands wound round each other: a = how far they swing, w = half the width of one, l = one full turn, all in metres. */
+vec2 rope(float x, float y, float a, float w, float l) { float p = y / l * 6.2832, h = 0., s = 0.; for (float i = -1.; i < 2.; i += 2.) { float c = i * a * cos(p), d = (x - c) / w, z = max(1. - d * d, 0.); z = z > 0. ? sqrt(z) * (.72 + .28 * i * sin(p)) : 0.; if (z > h) { h = z; s = x - c; } } return vec2(h, s); }
+vec2 knitting(vec2 p, bool cable, float px) {
+  float f = smoothstep(.0042, .0016, px), s = f * stitch(p); if (!cable) return vec2(1.1 * s, f * (1. - s) * .8);
+  float x = (fract(p.x / .078) - .5) * .078, g = smoothstep(.013, .004, px); vec2 r = rope(x, p.y, .0095, .0098, .105); float h = r.x * 4.6, w = .0205;
+  float y = .039 - abs(x); if (abs(x) > w) { r = rope(y, p.y, .0042, .0046, .042); h = r.x * 2.6; if (y > .0098) { r.x = .35; h = .3; } }
+  s = r.x > .02 ? f * stitch(vec2(r.y, p.y)) : 0.; return vec2((h + .7 * s) * g, g * (1. - smoothstep(0., .75, r.x)) + .35 * f * (1. - s));
+}
+vec2 ribbing(float t, float px) { float r = sqrt(abs(sin(3.14159 * t / uRib))), g = smoothstep(uRib * .6, uRib * .28, px); return vec2(uRib * 260. * r, 1. - smoothstep(.2, .85, r)) * g; }
 /** Shirt fronts: x = how far inside the placket's fold line, y = inside the edge of the chest pocket, in mm. */
 vec2 front(float side) {
   float x = vUv.x * side; vec2 r = vec2(uPlacket * 2000. - (x + uPlacket) * 1000., -99.);
@@ -144,10 +156,16 @@ void main() {
   vec3 p1 = dFdx(vP), p2 = dFdy(vP); vec2 u1 = dFdx(vUv), u2 = dFdy(vUv); vec3 q1 = cross(p2, N), q2 = cross(N, p1), T = q1 * u1.x + q2 * u2.x, B = q1 * u1.y + q2 * u2.y; float m = 1. / sqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= m; B *= m;
   float e = max(px * .5, .0002), k = uDepth * smoothstep(.0011, .00025, px), w0 = weave(vUv); vec2 dw = vec2(weave(vUv + vec2(e, 0)), weave(vUv + vec2(0, e))) - w0;
   vec3 Nd = N - (T * dw.x + B * dw.y) * k * .16 * min(1., .0003 / e);
+  // knitwear: ribbing on cuffs, hem and collar and in a band along the free edges, knitting everywhere else
+  vec2 kt = vec2(0.); bool body = vTrim > 6.5 && vTrim < 9.5, ribbed = vTrim > 5.5 && vTrim < 6.5 || body && vEdge.y < uBand;
+  if (body && uPockets > .5 && vTrim < 8.5) { vec2 q = vec2(abs(abs(vUv.x) - uPocket.x), uPocket.y - vUv.y) * 1000.; fr.y = min(min(uPocket.z * 1000. - q.x, q.y), uPocket.w * 1000. - q.y); if (fr.y > 0. && q.y < 30.) ribbed = true; }
+  float bd = vTrim > 5.5 && uSide > 0. ? body ? abs(vEdge.y - uBand) * 1000. : 99. : 99.;
+  if (ribbed) kt = ribbing(vTrim < 6.5 ? vTex.x : vEdge.y < uBand ? vEdge.y : vUv.x, px); else if (uWeave > 6) kt = knitting(vUv, uWeave == 8, px);
+  if (uWeave > 6 && !ribbed) kt *= uDepth; kt.x -= 1.2 * exp(-bd * bd / 1.5);
   // stitched relief, by screen differences of the seam distances
-  float r0 = relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y); vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
+  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y); vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
   Nd = normalize(Nd - g);
-  alb *= 1. + k * w0 * .07;
+  alb *= 1. + k * w0 * .07; alb *= 1. - .42 * kt.y; alb *= 1. - .3 * uCon * smoothstep(1.4 + aa0(px), .3, bd); if (body) alb *= 1. - .4 * uCon * smoothstep(1.1 + aa0(px), .2, abs(fr.y));
   float s = vEdge.x * 1000., h = E.y * 1000., aa = px * 1000.;
   alb *= 1. - .5 * uCon * smoothstep(.9 + aa * .5, .2, s); // the seam line itself
   // top-stitching: dashes 3 mm long

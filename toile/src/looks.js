@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=3662b9eec3';
-import { GARMENTS } from './garments.js?v=3662b9eec3';
-import { SHOES } from './shoes.js?v=3662b9eec3';
-import { HATS } from './hats.js?v=3662b9eec3';
+import { FABRICS } from './fabrics.js?v=96dc33064c';
+import { GARMENTS } from './garments.js?v=96dc33064c';
+import { SHOES } from './shoes.js?v=96dc33064c';
+import { HATS } from './hats.js?v=96dc33064c';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -19,7 +19,7 @@ export const ITEMS = [
   { key: 'top', name: 'Top', title: 'Tops', slot: 'top', has: k => !GARMENTS[k].dress, first: 'shirt', frame: ['neck', -.17, .68] },
   { key: 'skirt', name: 'Skirt', title: 'Skirts', slot: 'bottom', has: k => SKIRTS.has(k), first: 'circle', frame: ['pelvis', -.18, .84] },
   { key: 'trousers', name: 'Trousers', title: 'Trousers', slot: 'bottom', has: k => !SKIRTS.has(k), first: 'jeans', frame: ['pelvis', -.24, .86] },
-  { key: 'coat', name: 'Coat', title: 'Coats and capes', slot: 'over', has: all, first: 'coat', frame: ['pelvis', -.045, 1.14] },
+  { key: 'coat', name: 'Coat', title: 'Coats, cardigans and capes', slot: 'over', has: all, first: 'coat', frame: ['pelvis', -.045, 1.14] },
   { key: 'belt', name: 'Belt', title: 'Belts and aprons', slot: 'waist', has: all, first: 'belt', frame: ['pelvis', 0, .56] },
   { key: 'scarf', name: 'Scarf', title: 'Scarves', slot: 'neck', has: all, first: 'scarf', frame: ['neck', -.2, .86] },
   { key: 'hat', name: 'Hat', title: 'Hats', slot: 'hat', has: all, first: 'fedora', frame: ['head', .045, .34] },
@@ -35,6 +35,7 @@ export const wearing = S => { const v = itemOf(S); return v.slot ? { ...NONE, [v
 
 const base = { c1: '#8c93a0', c2: '#eef0f4', c3: '#b5404c', trim: '#8c93a0', thread: '#c8ccd6', print: 0, scale: .09, shift: 0, stitch: 1, hems: 0, hem: '#f4f3ee' };
 const dye = (c1, o = {}) => ({ ...base, c1, trim: c1, ...o });
+const WOOL = { stitch: 0 };
 const SKINS = {
   tee: dye('#f3f1ea', { print: 2, c2: '#2b3a63', thread: '#d2cec2' }), tank: dye('#c8473f', { thread: '#e08a80' }), shirt: dye('#f5f6f8', { c2: '#9fb2d6', thread: '#cdd2de', button: '#e9e4da' }), flannel: dye('#a8352c', { c2: '#25262e', c3: '#e9d9b8', print: 5, scale: .13, thread: '#d98f80', button: '#3a2c26' }), fitted: dye('#8fb4d9', { c2: '#f2f6fa', thread: '#c4daee', button: '#f6f7f9' }),
   camp: dye('#2f6a63', { c2: '#e9dcc0', thread: '#7fa9a2', button: '#d9c49a' }), grandad: dye('#e6dac2', { c2: '#a88f66', thread: '#c2b08e', button: '#7a5b3c' }), shirtdress: dye('#3f5f86', { c2: '#e9e4d6', thread: '#9cb3cd', button: '#efe9dc' }), sweater: dye('#d3a045', { c2: '#8a5a24', thread: '#e6c98f' }), hoodie: dye('#7e8794', { thread: '#aab1bb' }),
@@ -48,7 +49,7 @@ const SKINS = {
   kimono: dye('#33507f', { c2: '#e8e0cf', trim: '#efe7d6', thread: '#7f97bd' }), hanfu: dye('#c7d9d4', { c2: '#4f8076', trim: '#2f5f5a', thread: '#a3bfb8' }), kurta: dye('#e9dcc3', { c2: '#a9793c', thread: '#c9a873' }), chiton: dye('#f3efe5', { c2: '#b08d4c', thread: '#d8cfba' }), kaftan: dye('#d9793b', { c2: '#fbe6c6', thread: '#efb084' }),
   leggings: dye('#25272e', { c2: '#5b606d', thread: '#565b68' }), joggers: dye('#9aa1ac', { thread: '#c1c6ce' }), harem: dye('#7b2f4a', { c2: '#e2b659', thread: '#ab6a81' }), bell: dye('#5b7ca6', { thread: '#dca55a', stitch: 2 }), hakama: dye('#2c2f3c', { c2: '#6c7183', thread: '#555a6c' }),
   gathered: dye('#6d8f5f', { c2: '#eaf0dc', thread: '#a3bd97' }), tiers: dye('#c98a94', { c2: '#fbeeee', thread: '#e2b8be' }), points: dye('#4b3a72', { c2: '#b9a5dd', thread: '#8574ad' }), hilow: dye('#25584f', { c2: '#9cc7bb', thread: '#5e8f85' }),
-  blazer: dye('#39435c', { c2: '#8b96b3', thread: '#6a7593' }), waistcoat: dye('#6b5a48', { c2: '#b59f82', print: 3, thread: '#97836c' }), labcoat: dye('#f7f8fa', { c2: '#b6c2d6', thread: '#d3d9e4' }), puffer: dye('#d8582f', { c2: '#2b2f3c', trim: '#2f3340', thread: '#ee9474' }), cardigan: dye('#7d9272', { c2: '#e7e3cf', thread: '#a8b89f' }), trench: dye('#c9b189', { c2: '#8f7646', thread: '#a58d62', stitch: 2 }),
+  blazer: dye('#39435c', { c2: '#8b96b3', thread: '#6a7593' }), waistcoat: dye('#6b5a48', { c2: '#b59f82', print: 3, thread: '#97836c' }), labcoat: dye('#f7f8fa', { c2: '#b6c2d6', thread: '#d3d9e4' }), puffer: dye('#d8582f', { c2: '#2b2f3c', trim: '#2f3340', thread: '#ee9474' }), cardigan: dye('#7d9272', { c2: '#e7e3cf', thread: '#a8b89f', button: '#5d4a38', ...WOOL }), cropknit: dye('#e3a9ad', { c2: '#fbeee9', thread: '#f0cccd', button: '#f7f1e8', ...WOOL }), cableknit: dye('#e9dfc9', { c2: '#b59a6e', thread: '#cbbd9d', button: '#6b4a30', ...WOOL }), longknit: dye('#8a7f78', { c2: '#d9d0c6', thread: '#aca29b', ...WOOL }), shawlknit: dye('#3a4a63', { c2: '#c9b48a', thread: '#6c7d97', button: '#7a5636', ...WOOL }), trench: dye('#c9b189', { c2: '#8f7646', thread: '#a58d62', stitch: 2 }),
   gownrobe: dye('#4d6a93', { c2: '#dfe6f0', thread: '#8aa1c2' }), haori: dye('#6a3346', { c2: '#e6c47d', trim: '#4f2434', thread: '#a06a7e' }), poncho: dye('#b4552f', { c2: '#efd9ae', c3: '#2f4a5b', print: 1, thread: '#de9a78' }), tabard: dye('#2e4d85', { c2: '#e6bf5a', thread: '#6f8abb' }), tatters: dye('#54504c', { c2: '#8e877e', thread: '#7a746c' }),
   apron: dye('#d9c7a5', { c2: '#8c5a35', trim: '#c9b48d', thread: '#a88f66' }), scarf: dye('#b63a35', { c2: '#f0dfc0', c3: '#2b3a63', print: 5, thread: '#dc8f86' }),
   belt: dye('#6d452c', { thread: '#c79b6a' }), sash: dye('#d8a53f', { c2: '#8a4a2b', thread: '#f0cf85' }),
@@ -60,10 +61,10 @@ export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 const plain = (c, thread) => ({ c1: c, trim: c, thread, print: 0 });
 /** Ways to browse: what each kind of clothing is good for drawing, and the pieces in it. */
 export const KINDS = [
-  ['daily', 'Everyday', 'tee tank shirt flannel camp fitted grandad shirtdress sweater hoodie dress trousers jeans bell wide shorts circle pleats boxpleats invpleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt fitted shirtdress blazer waistcoat trousers pencil boxpleats invpleats trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
+  ['daily', 'Everyday', 'tee tank shirt flannel camp fitted grandad shirtdress sweater hoodie dress trousers jeans bell wide shorts circle pleats boxpleats invpleats cardigan cropknit cableknit longknit shawlknit belt scarf'], ['tailored', 'Tailored', 'shirt fitted shirtdress blazer waistcoat trousers pencil boxpleats invpleats trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
   ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow accordion cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao kurta sash'],
   ['past', 'Historical', 'chiton empire blouse tabard waistcoat cape tiers'], ['hoods', 'Hoods and scarves', 'hoodie scarf poncho cloak'], ['sport', 'Sport and stretch', 'tee tank leggings joggers shorts gi hoodie puffer'],
-  ['work', 'Workwear', 'labcoat apron shirt flannel trousers jeans jacket tee'], ['outer', 'Outerwear', 'coat trench puffer jacket poncho cape cloak cardigan scarf'], ['lounge', 'Sleep and lounge', 'gownrobe slip robe camp grandad wide kaftan joggers cardigan'], ['fantasy', 'Fantasy', 'tatters cloak tabard robe hanfu cape harem hilow sash belt'],
+  ['work', 'Workwear', 'labcoat apron shirt flannel trousers jeans jacket tee'], ['outer', 'Outerwear', 'coat trench puffer jacket poncho cape cloak cardigan cableknit longknit shawlknit scarf'], ['lounge', 'Sleep and lounge', 'gownrobe slip robe camp grandad wide kaftan joggers cardigan longknit shawlknit'], ['fantasy', 'Fantasy', 'tatters cloak tabard robe hanfu cape harem hilow sash belt'],
 ].map(([key, name, list]) => ({ key, name, has: new Set(list.split(' ')) }));
 
 export const OUTFITS = [
