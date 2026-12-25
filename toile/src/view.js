@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=1b76ca51bb';
-import { Shoe, SHOES } from './shoes.js?v=1b76ca51bb';
-import { Hat } from './hats.js?v=1b76ca51bb';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=1b76ca51bb';
+import { smooth, lerp } from './math.js?v=11bc4ecaf1';
+import { Shoe, SHOES } from './shoes.js?v=11bc4ecaf1';
+import { Hat } from './hats.js?v=11bc4ecaf1';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=11bc4ecaf1';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6, chunky: 7, cable: 8 };
@@ -47,9 +47,10 @@ export class View {
     this.compose.transparent = true; this.compose.blending = THREE.CustomBlending; this.compose.blendSrc = this.compose.blendSrcAlpha = THREE.ConstantAlphaFactor; this.compose.blendDst = this.compose.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
     this.show = this.pass(SHOW, { tAcc: null, tWas: null, uFade: 0, uSoft: 0, px: new THREE.Vector2() });
 
-    const g = this.bodyGeo = new THREE.BufferGeometry(), n = body.n, tex = new Float32Array(n * 2), part = new Float32Array(n);
-    for (let i = 0; i < n; i++) { tex[i * 2 + 1] = i >= body.meta.bodyVerts ? 1 : 0; tex[i * 2] = /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) && body.rest[i * 3 + 1] < .06 ? 1 : 0; part[i] = body.region[i] === 1 || /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) || body.region[i] === 5 ? -1 : 0; }
-    this.attr(g, 'position', new Float32Array(n * 3), 3, true); this.attr(g, 'normal', new Float32Array(n * 3), 3, true); this.attr(g, 'tex', tex, 2); this.attr(g, 'part', part, 1); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(body.tris), 1));
+    const g = this.bodyGeo = new THREE.BufferGeometry(), n = body.n, tex = new Float32Array(n * 2), part = new Float32Array(n), deep = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const b = body.meta.bones[body.a.skinIndex[i * 4]]; deep[i] = b.startsWith('finger') ? .009 : b.startsWith('wrist') ? .004 : 0; // most of the room cloth keeps from a hand (Cloth.pad): a fingertip may graze through, a hand in front stays in front
+       tex[i * 2 + 1] = i >= body.meta.bodyVerts ? 1 : 0; tex[i * 2] = /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) && body.rest[i * 3 + 1] < .06 ? 1 : 0; part[i] = body.region[i] === 1 || /foot|toes/.test(body.meta.bones[body.a.skinIndex[i * 4]]) || body.region[i] === 5 ? -1 : 0; }
+    this.attr(g, 'position', new Float32Array(n * 3), 3, true); this.attr(g, 'normal', new Float32Array(n * 3), 3, true); this.attr(g, 'tex', tex, 2); this.attr(g, 'part', part, 1); this.attr(g, 'deep', deep, 1); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(body.tris), 1));
     this.dollMat = this.mat(DOLL, { c1: rgb('#dcdfe6'), c3: rgb('#f2efe9'), uRough: .7, uSheen: .1, uBack: .006, uId: 1, uShod: 0 });
     this.doll = new THREE.Mesh(g, this.dollMat); this.doll.frustumCulled = false; this.figure = new THREE.Group().add(this.doll); this.scene.add(this.figure);
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(2, 48).rotateX(-Math.PI / 2), this.mat(FLOOR, { uId: 0 })); this.floor.material.depthWrite = false; this.floor.renderOrder = -1; this.scene.add(this.floor);

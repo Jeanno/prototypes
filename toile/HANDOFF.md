@@ -213,6 +213,15 @@ Korea and China: women in their early twenties, 479 Korean, [Chang and Sohn 2010
 - `pairUp()` looks up the cells round a point once per cell (`Grid.around()`), and lists triangles only at the end of a step. For a gown with a cape the search is a third of the time, posing and drawing a tenth, so workers of their own for those would gain little.
 - The page speeds in the table above were taken before this and are due another measurement on a quiet machine.
 
+## Arms and skirts
+
+A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 mm apart and a finger is 16 mm thick, so a finger slips between them, and once through, the far side of the arm pulls the rest of the cloth after it.
+
+- `digits()` in `cloth.js` looks at it from the other side: spots along each finger, across the palm and round the arm push the triangle nearest to them, and each remembers which side of the cloth it is on (`sideOf`, and `palm` for the hand as a whole). `faced()` leaves out a layer that a finger is behind and leaving, such as the back of a fold. `collide()` skips skin on the far side of an arm.
+- The two halves of a long step are not enough for it: cloth folds over the hand before the self-contact checks run. While cloth is at an arm (`nTip`), `tick()` runs two steps in full (`Cloth.pair()`), and poses the doll and draws once. In the gown this costs about a quarter more.
+- An outfit of more than 10,000 points at full size (`HEAVY`, such as a gown with a cape) that already needs long steps goes without all this (`Cloth.feel`): with it, the walk fell from full speed to 56% on a busy Mac.
+- `deep` in `view.js` draws fingers 9 mm and wrists 4 mm further back, for what is left. More cuts the fingers off a hand that is really in front.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
@@ -244,6 +253,8 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/hem.mjs` | Trousers on a walking doll: how often a cuff rides up over the ankle. Garments, cut scale, 1 for long steps. |
+| `node toile/tools/check/hands.mjs gown walk 1 1` | Arms of a moving doll against skirts: frames with cloth through a hand, and with a wrist inside. Garments, motion, cut scale, 1 for long steps, frames | all 0% |
+| `node toile/tools/check/reach.mjs gown,slip` | The same from pose to pose: how often each arm, left/right, passes through the cloth once it has settled | mostly 0/0 |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |

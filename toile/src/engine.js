@@ -1,14 +1,15 @@
-import { Body } from './body.js?v=1b76ca51bb';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=1b76ca51bb';
-import { MOTIONS } from './poses.js?v=1b76ca51bb';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=1b76ca51bb';
-import { transfer } from './pattern.js?v=1b76ca51bb';
-import { Cloth } from './cloth.js?v=1b76ca51bb';
-import { Surface } from './surface.js?v=1b76ca51bb';
-import { FABRICS } from './fabrics.js?v=1b76ca51bb';
-import { Shoe } from './shoes.js?v=1b76ca51bb';
-import { smooth, lerp, clamp } from './math.js?v=1b76ca51bb';
+import { Body } from './body.js?v=11bc4ecaf1';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=11bc4ecaf1';
+import { MOTIONS } from './poses.js?v=11bc4ecaf1';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=11bc4ecaf1';
+import { transfer } from './pattern.js?v=11bc4ecaf1';
+import { Cloth } from './cloth.js?v=11bc4ecaf1';
+import { Surface } from './surface.js?v=11bc4ecaf1';
+import { FABRICS } from './fabrics.js?v=11bc4ecaf1';
+import { Shoe } from './shoes.js?v=11bc4ecaf1';
+import { smooth, lerp, clamp } from './math.js?v=11bc4ecaf1';
 
+const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
 const BIND = { q: {}, offset: [0, 0, 0], curlL: .15, curlR: .15 };
@@ -238,6 +239,7 @@ export class Engine {
   tick() {
     const C = this.cloth; this.span = 1; this.aside = this.same = false; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++; if (this.morph) this.reform();
     else if (this.stale && ++this.hush > PAUSE && this.phase === 'live' && !this.target) { this.aside = true; if ((this.work ||= this.refit()).next().done) this.work = null; }
+    C.feel = !this.twice || C.n < HEAVY * this.scale;
     let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.stale && !this.refining && !C.grabs?.size && (this.motion ? !this.motion.quick : Math.hypot(...C.wind)) ? 2 : 1;
     if (this.phase === 'dress') {
       this.stageT++; C.damping = this.stageT < 10 ? 60 : 6; C.reach = this.stageT < 10 ? .0018 : .003;
@@ -264,7 +266,7 @@ export class Engine {
     C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
     if (this.quiet > 25 && this.detail && !this.refined && !this.stale && this.list.length && calm) {
       this.aside = true; if (!this.fineSurf && !(this.finer ||= this.fining()).next().done) return this.same = true; this.finer = null; this.remesh(true); return true; }
-    parts > 1 ? C.step(DT / parts, Math.ceil(8 / parts) + 1) : C.step(DT * span, (this.quality === 'fine' ? 12 : 8) * span, span);
+    const sub = this.quality === 'fine' ? 12 : 8; if (parts > 1) C.step(DT / parts, Math.ceil(8 / parts) + 1); else if (span > 1 && C.nTip) C.pair(DT, sub); else C.step(DT * span, sub * span, span);
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
     return true;
   }
