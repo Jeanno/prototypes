@@ -1,5 +1,5 @@
-import { GARMENTS } from './garments.js?v=4e41e5e534';
-import { HATS } from './hats.js?v=4e41e5e534';
+import { GARMENTS } from './garments.js?v=131138ebaa';
+import { HATS } from './hats.js?v=131138ebaa';
 
 /**
  * One-tap cuts. Each garment has a few rows, such as Fit, Length and Sleeves. A choice lists the Cut sliders it moves;
