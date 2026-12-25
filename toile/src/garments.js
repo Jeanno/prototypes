@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=4ea5ca5747';
-import { Draft, curve, polyLen } from './pattern.js?v=4ea5ca5747';
-import { flat, scarf, apron, along } from './draped.js?v=4ea5ca5747';
-import { creases } from './creases.js?v=4ea5ca5747';
-import { Near } from './flesh.js?v=4ea5ca5747';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=4f4eaaa20b';
+import { Draft, curve, polyLen } from './pattern.js?v=4f4eaaa20b';
+import { flat, scarf, apron, along } from './draped.js?v=4f4eaaa20b';
+import { creases } from './creases.js?v=4f4eaaa20b';
+import { Near } from './flesh.js?v=4f4eaaa20b';
 
 const PI = Math.PI;
 
@@ -448,11 +448,11 @@ export const PLEAT = .09;
 /** Waistband: a smooth stiff strip over the top edge, closed with a button. */
 function band(D, F, o, y) {
   const H = cm(o.band); if (!H) return;
-  const C = Math.max(F.circ(y), F.circ(y + H)) + .02, w = C / 2, at = .11, y0 = y - .006;
+  const C = Math.max(F.circ(y), F.circ(y + H)) + .02, w = C / 2, fly = o.riseAt !== undefined, at = fly ? -.022 / C : .25, y0 = y - .006; // trousers close in the middle, above the front seam; skirts at the side
   D.panel('Band', [['low', [[-w, 0], [w, 0]]], ['b', [[w, 0], [w, H]]], ['top', [[w, H], [-w, H]]], ['a', [[-w, H], [-w, 0]]]],
     (x, v, g) => { const L = F.loop(y0 + v), [X, Z] = L.at(x / C + .5 + at, Math.max(.003, (C - L.len) / (2 * PI) * .5) + .005 + g); return [X, y0 + v, Z]; }, (x, v) => [x / w, v / H], { stiff: 4, trim: 1, label: 'Waistband' });
   D.sew('Band.b', '-Band.a', 'join');
-  D.button('Band', -w + .022, H / 2, .009);
+  if (!o.tight && !o.cuff && !o.ties) D.button('Band', -w + .022, H / 2, .009); // not on elastic waists, nor on hakama, which tie
 }
 
 function trousers(D, F, o) {
@@ -608,7 +608,7 @@ export const GARMENTS = {
   joggers: { name: 'Joggers', slot: 'bottom', layer: 1, fabric: 'fleece', params: [R('length', 'Length', 60, 106, 1), R('ease', 'Ease', 4, 30, 1), R('hem', 'Leg width', 26, 60, 1)], def: { length: 95, ease: 14, hem: 40, cuff: 6, riseAt: .8, band: 5 } },
   harem: { name: 'Harem trousers', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 60, 108, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 40, 90, 1), R('dropCrotch', 'Crotch drop', 0, 30, 1)], def: { length: 101, ease: 34, hem: 66, cuff: 5, dropCrotch: 14, riseAt: .9, band: 5 } },
   bell: { name: 'Bell-bottoms', slot: 'bottom', layer: 1, fabric: 'denim', params: [R('length', 'Length', 80, 110, 1), R('ease', 'Ease', 0, 14, 1), R('hem', 'Hem', 40, 100, 1)], def: { length: 104, ease: 3, hem: 66, flareFrom: 'knee', riseAt: .7, band: 3.8 } },
-  hakama: { name: 'Hakama', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 70, 110, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 90, 190, 5)], def: { length: 97, ease: 30, hem: 140, riseAt: 1, band: 7 } },
+  hakama: { name: 'Hakama', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 70, 110, 1), R('ease', 'Ease', 14, 50, 1), R('hem', 'Leg width', 90, 190, 5)], def: { length: 97, ease: 30, hem: 140, riseAt: 1, band: 7, ties: true } },
   circle: { name: 'Circle skirt', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 25, 100, 1), R('turn', 'Fullness', .1, 1.75, .05, 'circle')], def: { length: 55, turn: 1, band: 3 } },
   pencil: { name: 'Pencil skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 35, 95, 1), R('ease', 'Ease', 1, 16, 1), R('flare', 'Flare', -6, 60, 1)], def: { length: 60, ease: 4, flare: 0, band: 3 } },
   pleats: { name: 'Pleated skirt', slot: 'bottom', layer: 1, fabric: 'wool', params: [R('length', 'Length', 28, 90, 1), R('pleats', 'Pleats', 12, 36, 2, ''), R('fullness', 'Fullness', 1.6, 4, .1, 'x')], def: { length: 44, fold: 'knife', pleats: 20, fullness: 3.2, band: 4.5 } },
@@ -715,7 +715,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(), f = M.edgeIds['Front.neck' + s] || M.edgeIds['Front' + s + '.neck'], near = f && (c[0] === f[0] ? f : f.slice().reverse()); return [...c.slice(0, 2), ...(near && near[0] === c[0] ? [near[1]] : [])]; }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
   if (o.buttons) M.shirt = { count: M.marks.filter(b => b.kind === 'hole' && /^(FrontL|Collar|RibL)$/.test(M.panels[b.panel].name)).length, placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
-  if (o.band) M.knit = { band: cm(o.band), rib: cm(o.ribs ?? .65), pocket: o.pockets ? [.105, F.m.hips.y + .1, .07, .15, 2] : null };
+  if (o.rib && o.band) M.knit = { band: cm(o.band), rib: cm(o.ribs ?? .65), pocket: o.pockets ? [.105, F.m.hips.y + .1, .07, .15, 2] : null };
   if (slant) M.slant = slant; if (o.piping) M.piping = o.piping; if (o.pressed) M.pressed = true;
   if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };
   M.type = type; M.tube = o.riseAt !== undefined; M.creases = (uv, panel) => creases(M, F, o, uv, panel);

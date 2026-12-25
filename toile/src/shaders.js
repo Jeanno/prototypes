@@ -157,7 +157,7 @@ float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSla
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
-  bool tr = vTrim > .5 && vTrim < 1.5, plk = vTrim > 1.5 && vTrim < 3.5; vec2 E = vEdge; float hw = vTrim > 1.5 && vTrim < 5.5 ? vTrim > 4.5 ? 5. : 7. : 18.; vec2 fr = vec2(-99.); if (plk) { E.y = vHem; fr = front(vTrim < 2.5 ? 1. : -1.); } // on shirt fronts only the bottom is a hem
+  bool tr = vTrim > .5 && vTrim < 1.5, plk = vTrim > 1.5 && vTrim < 3.5; vec2 E = vEdge; float hw = tr ? 4. : vTrim > 1.5 && vTrim < 5.5 ? vTrim > 4.5 ? 5. : 7. : 18.; vec2 fr = vec2(-99.); if (plk) { E.y = vHem; fr = front(vTrim < 2.5 ? 1. : -1.); } // on shirt fronts only the bottom is a hem
   float sl = vTrim > 5.5 && vTrim < 6.5 && uSide > 0. ? slant() : 99.;
   vec3 alb = tr ? cTrim : print(vTex);
   // flat braid sewn on along the hem: stripes 7 mm wide, 14 mm apart, the lowest 26 mm up
@@ -183,8 +183,8 @@ void main() {
   alb *= 1. - .5 * uCon * smoothstep(.9 + aa * .5, .2, s); // the seam line itself
   // top-stitching: dashes 3 mm long
   float along = dot(vUv, normalize(vec2(-dFdy(vEdge.x + vEdge.y) * 0. + 1., 1.))) * 1000., dash = smoothstep(.12, .2, abs(fract(along / 3.4) - .5));
-  float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - (tr ? 4. : hw))));
-  if (tr) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - 4.)));
+  float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - hw)));
+  if (tr) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - hw)));
   // sewn twice: a second row along every free edge, and two along the slanted opening
   if (uPressed > .5 && uStitch > .5) { float w = .5 + aa * .5; line = max(line, smoothstep(w, .2, abs(h - (hw < 6. ? 1.8 : hw - 6.)))); line = max(line, max(smoothstep(w, .2, abs(sl - 3.)), smoothstep(w, .2, abs(sl - 9.)))); }
   float dn = smoothstep(.12, .2, abs(fract(vUv.y * 1000. / 3.4) - .5));

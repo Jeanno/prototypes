@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=4ea5ca5747';
-import { normals } from './body.js?v=4ea5ca5747';
-import { Flesh, Grid, Pairs } from './flesh.js?v=4ea5ca5747';
-import { Wind } from './wind.js?v=4ea5ca5747';
+import { smooth, clamp } from './math.js?v=4f4eaaa20b';
+import { normals } from './body.js?v=4f4eaaa20b';
+import { Flesh, Grid, Pairs } from './flesh.js?v=4f4eaaa20b';
+import { Wind } from './wind.js?v=4f4eaaa20b';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 /** The stool: thickness of the seat, and how far its edge is rounded. */
@@ -838,10 +838,10 @@ export class Cloth {
   }
 }
 
-const R = { u: 0, v: 0, w: 0, x: 0, y: 0, z: 0 };
+export const R = { u: 0, v: 0, w: 0, x: 0, y: 0, z: 0 };
 const F = { a: 0, b: 0, c: 0, u: 0, v: 0, w: 0, x: 0, y: 0, z: 0, d: 0, side: 0 };
 /** Closest point on a triangle (Ericson); squared distance, barycentrics in R. */
-function triPoint(px, py, pz, B, i, j, k) {
+export function triPoint(px, py, pz, B, i, j, k) {
   i *= 3; j *= 3; k *= 3;
   const ax = B[i], ay = B[i + 1], az = B[i + 2], abx = B[j] - ax, aby = B[j + 1] - ay, abz = B[j + 2] - az, acx = B[k] - ax, acy = B[k + 1] - ay, acz = B[k + 2] - az;
   const apx = px - ax, apy = py - ay, apz = pz - az, d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz; let v = 0, w = 0;

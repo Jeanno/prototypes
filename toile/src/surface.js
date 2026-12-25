@@ -1,7 +1,8 @@
-import { smooth } from './math.js?v=4ea5ca5747';
-import { Border } from './pattern.js?v=4ea5ca5747';
+import { smooth } from './math.js?v=4f4eaaa20b';
+import { Border } from './pattern.js?v=4f4eaaa20b';
+import { triPoint, R as At } from './cloth.js?v=4f4eaaa20b';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
-const CLEAR = .002, LIFT = .008, SHOD = .014, LACE = .005; // m off the skin, and the most a drawn point is moved for it
+const CLEAR = .002, LIFT = .008, SHOD = .014, LACE = .005, LAP = .0015, OVER = .012, HEM = .01; // m off the skin, and the most a drawn point is moved for it; the same for cloth behind its waistband, and how far below the band it starts
 
 /** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
 const away = (p, q, hem) => p.rim.away(q[0], q[1], hem ? Border.HEM : Border.SEAM, .05);
@@ -88,7 +89,24 @@ export class Surface {
       for (let i = 0; i < src.length; i++) { const e = Math.min(1, dH[i] / .045); W[src[i]] += f[i] * e * e * (3 - 2 * e); c[src[i]]++; } for (let i = 0; i < n + ne; i++) W[i] /= c[i] || 1;
     }
     this.P = new Float32Array((n + ne) * 3); this.X = new Float32Array(n + ne); this.V = new Float32Array(n + ne);
-    this.marks = m.marks.map(k => this.locate(k)).filter(Boolean);
+    this.marks = m.marks.map(k => this.locate(k)).filter(Boolean); this.lap = m.x ? this.lapped(m, src, pn) : null;
+  }
+
+  /** A waistband lies over the cloth sewn into it: for each drawn point of that cloth near the band's bottom edge, the spot of the band before it and how firmly it is tucked in. */
+  lapped(m, src, pn) {
+    const B = m.panels.findIndex(p => p.name === 'Band'); if (B < 0 || m.panels.length < 2) return null;
+    const { n, ne, ends, tri } = this, X = new Float32Array((n + ne) * 3), own = new Uint8Array(n + ne), low = [], at = [], w = []; X.set(m.x);
+    for (let e = 0; e < ne; e++) for (let k = 0; k < 3; k++) X[(n + e) * 3 + k] = (m.x[ends[e * 2] * 3 + k] + m.x[ends[e * 2 + 1] * 3 + k]) / 2;
+    for (let i = 0; i < src.length; i++) own[src[i]] |= pn[i] === B ? 1 : 2;
+    let y0 = 9; for (let i = 0; i < n + ne; i++) if (own[i] === 1) y0 = Math.min(y0, X[i * 3 + 1]);
+    for (let t = 0; t < tri.length; t += 3) if (own[tri[t]] === 1 && own[tri[t + 1]] === 1 && own[tri[t + 2]] === 1 && Math.min(X[tri[t] * 3 + 1], X[tri[t + 1] * 3 + 1], X[tri[t + 2] * 3 + 1]) < y0 + .02) low.push(t);
+    for (let i = 0; i < n + ne; i++) if (own[i] === 2 && X[i * 3 + 1] > y0 - HEM) {
+      const x = X[i * 3], y = X[i * 3 + 1], z = X[i * 3 + 2]; let d = 9, a, b, c, u, v, q;
+      for (const t of low) { const l = triPoint(x, y, z, X, tri[t], tri[t + 1], tri[t + 2]); if (l < d) { d = l; a = tri[t]; b = tri[t + 1]; c = tri[t + 2]; u = At.u; v = At.v; q = At.w; } }
+      at.push(i, a, b, c); w.push(u, v, q, smooth(y0 - HEM, y0 - .002, y));
+    }
+    for (let i = 0; i < src.length; i++) if (own[src[i]] === 2 && X[src[i] * 3 + 1] > y0 - .045) this.edge[i * 2 + 1] = .05; // sewn in, so not hemmed there
+    return at.length ? { at: Uint32Array.from(at), w: Float32Array.from(w) } : null;
   }
 
   locate(k) {
@@ -164,6 +182,11 @@ export class Surface {
       for (let i = 0; i < n + ne; i++) { const q = i * 3, L = Math.sqrt(PN[q] * PN[q] + PN[q + 1] * PN[q + 1] + PN[q + 2] * PN[q + 2]) || 1; PN[q] /= L; PN[q + 1] /= L; PN[q + 2] /= L; PA[i] = smooth(.86, .985, L / (PA[i] || 1)); }
       for (let r = 0; r < 2; r++) for (let k = 0; k < tri.length; k += 3) { const t = r ? tri.length - 3 - k : k, a = tri[t], b = tri[t + 1], c = tri[t + 2], m = Math.min(PA[a], PA[b], PA[c]) + NEAR; if (PA[a] > m) PA[a] = m; if (PA[b] > m) PA[b] = m; if (PA[c] > m) PA[c] = m; }
       for (let i = 0; i < n + ne; i++) { const q = i * 3, l = D[i] * PA[i]; P[q] += PN[q] * l; P[q + 1] += PN[q + 1] * l; P[q + 2] += PN[q + 2] * l; }
+    }
+    if (this.lap) for (let k = 0, { at: L, w } = this.lap; k < L.length; k += 4) {
+      const i = L[k] * 3, a = L[k + 1] * 3, b = L[k + 2] * 3, c = L[k + 3] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1), u = w[k], v = w[k + 1], q = w[k + 2];
+      const d = LAP + ((P[i] - P[a] * u - P[b] * v - P[c] * q) * nx + (P[i + 1] - P[a + 1] * u - P[b + 1] * v - P[c + 1] * q) * ny + (P[i + 2] - P[a + 2] * u - P[b + 2] * v - P[c + 2] * q) * nz) * l;
+      if (d > 0) { const f = Math.min(d, OVER) * w[k + 3] * l; P[i] -= nx * f; P[i + 1] -= ny * f; P[i + 2] -= nz * f; }
     }
     NG.fill(0);
     for (let t = 0; t < tri.length; t += 3) {
