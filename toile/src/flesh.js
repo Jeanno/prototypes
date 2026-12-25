@@ -1,4 +1,4 @@
-import { normals } from './body.js?v=3662b9eec3';
+import { normals } from './body.js?v=c1bb1e8cb6';
 
 /** Hash grid over points. */
 export class Grid {
