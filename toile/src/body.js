@@ -1,6 +1,6 @@
-import { lerp, smooth, clamp } from './math.js?v=6e0b4f23d3';
+import { lerp, smooth, clamp } from './math.js?v=b9e3af7e44';
 
-const TYPES = { int16: Int16Array, uint16: Uint16Array, float32: Float32Array, uint8: Uint8Array, int8: Int8Array };
+const LEVEL = .01, TYPES = { int16: Int16Array, uint16: Uint16Array, float32: Float32Array, uint8: Uint8Array, int8: Int8Array };
 
 export class Body {
   constructor(meta, buf) {
@@ -65,7 +65,7 @@ export class Body {
     for (let v = 0; v < this.n; v++) rest[v * 3 + 1] -= lo;
     for (let b = 0; b < this.nb; b++) joints[b * 3 + 1] -= lo;
     this.height = hi - lo;
-    this._slices = new Map();
+    this._slices = new Map(); this._levels = null;
     normals(rest, this.tris, this.restNrm ||= new Float32Array(this.n * 3));
     return this;
   }
@@ -96,6 +96,14 @@ export class Body {
     normals(pos, this.tris, nrm);
   }
 
+  /** The triangles that reach into each centimetre of height, so that a slice looks at those alone. */
+  levels() {
+    if (this._levels) return this._levels; const { rest, tris } = this, n = Math.ceil(this.height / LEVEL) + 2, from = new Uint32Array(n + 1), lo = new Uint16Array(tris.length / 3), hi = new Uint16Array(tris.length / 3), at = y => Math.max(0, Math.min(n - 1, Math.floor(y / LEVEL)));
+    for (let t = 0, k = 0; t < tris.length; t += 3, k++) { const a = rest[tris[t] * 3 + 1], b = rest[tris[t + 1] * 3 + 1], c = rest[tris[t + 2] * 3 + 1]; lo[k] = at(Math.min(a, b, c)); hi[k] = at(Math.max(a, b, c)); for (let l = lo[k]; l <= hi[k]; l++) from[l + 1]++; }
+    for (let l = 0; l < n; l++) from[l + 1] += from[l]; const next = from.slice(), list = new Uint32Array(from[n]); for (let k = 0; k < lo.length; k++) for (let l = lo[k]; l <= hi[k]; l++) list[next[l]++] = k * 3;
+    return this._levels = { from, list };
+  }
+
   /**
    * Horizontal slice of the rest body as a tape would go round it: the convex
    * hull of the crossing points, as a closed polyline with arc length.
@@ -106,9 +114,9 @@ export class Body {
     let s = this._slices.get(key);
     if (s) return s;
     const want = part === 'torso' ? r => r === 0 || r === 3 || r === 4 : part === 'neck' ? r => r === 5 || r === 0 : part === 'legL' ? r => r === 3 : r => r === 4;
-    const pts = [], { rest, tris, region } = this;
-    for (let t = 0; t < tris.length; t += 3) {
-      if (!want(region[tris[t]]) || !want(region[tris[t + 1]]) || !want(region[tris[t + 2]])) continue;
+    const pts = [], { rest, tris, region } = this, { from, list } = this.levels(), l = Math.floor(y / LEVEL);
+    for (let i = from[l] ?? 0, z = from[l + 1] ?? 0; i < z; i++) {
+      const t = list[i]; if (!want(region[tris[t]]) || !want(region[tris[t + 1]]) || !want(region[tris[t + 2]])) continue;
       for (let e = 0; e < 3; e++) {
         const a = tris[t + e] * 3, b = tris[t + (e + 1) % 3] * 3, ya = rest[a + 1] - y, yb = rest[b + 1] - y;
         if (ya * yb < 0) { const k = ya / (ya - yb); pts.push([lerp(rest[a], rest[b], k), lerp(rest[a + 2], rest[b + 2], k)]); }
@@ -182,14 +190,14 @@ export class Loop {
   constructor(h) {
     let cx = 0, cz = 0; for (const [x, z] of h) { cx += x; cz += z; }
     this.cx = cx / h.length; this.cz = cz / h.length;
-    const N = 96, R = [];
+    const N = 96, R = [], H = h.length, X = Float64Array.from(h, p => p[0] - this.cx), Z = Float64Array.from(h, p => p[1] - this.cz), EX = X.map((_, j) => h[(j + 1) % H][0] - h[j][0]), EZ = Z.map((_, j) => h[(j + 1) % H][1] - h[j][1]);
     for (let i = 0; i < N; i++) {
       const a = i / N * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a); let r = 0;
-      for (let j = 0; j < h.length; j++) {
-        const [ax, az] = h[j], [bx, bz] = h[(j + 1) % h.length], ex = bx - ax, ez = bz - az, det = dx * -ez + ex * dz;
+      for (let j = 0; j < H; j++) {
+        const ex = EX[j], ez = EZ[j], det = dx * -ez + ex * dz;
         if (Math.abs(det) < 1e-12) continue;
-        const px = ax - this.cx, pz = az - this.cz, t = (px * -ez + ex * pz) / det, u = (dx * pz - dz * px) / det;
-        if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) r = Math.max(r, t);
+        const px = X[j], pz = Z[j], t = (px * -ez + ex * pz) / det, u = (dx * pz - dz * px) / det;
+        if (t > r && u >= -1e-6 && u <= 1 + 1e-6) r = t;
       }
       R.push(r);
     }

@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=6e0b4f23d3';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=6e0b4f23d3';
-import { POSES, MOTIONS } from './poses.js?v=6e0b4f23d3';
-import { GARMENTS } from './garments.js?v=6e0b4f23d3';
-import { FABRICS } from './fabrics.js?v=6e0b4f23d3';
-import { SHOES } from './shoes.js?v=6e0b4f23d3';
-import { HATS } from './hats.js?v=6e0b4f23d3';
-import { View, PRINTS } from './view.js?v=6e0b4f23d3';
-import { Playback } from './playback.js?v=6e0b4f23d3';
-import { Stage, LENSES, VIEWS } from './stage.js?v=6e0b4f23d3';
-import { Posing, GRIPS } from './posing.js?v=6e0b4f23d3';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=6e0b4f23d3';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=6e0b4f23d3';
-import { h, icon, chips } from './ui.js?v=6e0b4f23d3';
-import { clamp } from './math.js?v=6e0b4f23d3';
+import { Body } from './body.js?v=b9e3af7e44';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=b9e3af7e44';
+import { POSES, MOTIONS } from './poses.js?v=b9e3af7e44';
+import { GARMENTS } from './garments.js?v=b9e3af7e44';
+import { FABRICS } from './fabrics.js?v=b9e3af7e44';
+import { SHOES } from './shoes.js?v=b9e3af7e44';
+import { HATS } from './hats.js?v=b9e3af7e44';
+import { View, PRINTS } from './view.js?v=b9e3af7e44';
+import { Playback } from './playback.js?v=b9e3af7e44';
+import { Stage, LENSES, VIEWS } from './stage.js?v=b9e3af7e44';
+import { Posing, GRIPS } from './posing.js?v=b9e3af7e44';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=b9e3af7e44';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=b9e3af7e44';
+import { h, icon, chips } from './ui.js?v=b9e3af7e44';
+import { clamp } from './math.js?v=b9e3af7e44';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -109,8 +109,8 @@ const app = {
 const alike = (a, b) => { const near = (x, y) => x === y || Math.abs((x ?? 0) - (y ?? 0)) < 1e-4; return Object.keys({ ...a.q, ...b.q }).every(k => a.q[k] && b.q[k] && a.q[k].every((x, i) => near(x, b.q[k][i]))) && ['curlL', 'curlR'].every(k => near(a[k], b[k])); };
 const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clonePose(s.pose);
 
-/** Sends the worker at most one message of a kind every 90 ms while a slider moves. */
-const queue = {}; function send(kind, f) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + 90 - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
+/** Sends the worker at most one message of a kind every 90 ms while a slider moves, or as often as every says. */
+const queue = {}; function send(kind, f, every = 90) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + every - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
 const drop = kind => clearTimeout(queue[kind]?.id);
 
 const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => wearing(s)[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
@@ -123,7 +123,7 @@ function sync(jump) {
   if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
   if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: W.shoes }); shoe(); }
   else {
-    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) })); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
+    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) }), 16); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
     if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck || jump && !same(list.map(i => i.params), o.list.map(i => i.params))) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
     if (W.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: W.shoes }); shoe(); } else if (W.hat !== o.wear.hat || !same(hatOf(W), o.hat)) hat();
     if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });
@@ -249,8 +249,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=6e0b4f23d3'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=6e0b4f23d3', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=b9e3af7e44'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=b9e3af7e44', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');

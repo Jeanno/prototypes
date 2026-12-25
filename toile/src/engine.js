@@ -1,16 +1,16 @@
-import { Body } from './body.js?v=6e0b4f23d3';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=6e0b4f23d3';
-import { MOTIONS } from './poses.js?v=6e0b4f23d3';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=6e0b4f23d3';
-import { transfer } from './pattern.js?v=6e0b4f23d3';
-import { Cloth } from './cloth.js?v=6e0b4f23d3';
-import { Surface } from './surface.js?v=6e0b4f23d3';
-import { FABRICS } from './fabrics.js?v=6e0b4f23d3';
-import { Shoe } from './shoes.js?v=6e0b4f23d3';
-import { smooth, lerp, clamp } from './math.js?v=6e0b4f23d3';
+import { Body } from './body.js?v=b9e3af7e44';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=b9e3af7e44';
+import { MOTIONS } from './poses.js?v=b9e3af7e44';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=b9e3af7e44';
+import { transfer } from './pattern.js?v=b9e3af7e44';
+import { Cloth } from './cloth.js?v=b9e3af7e44';
+import { Surface } from './surface.js?v=b9e3af7e44';
+import { FABRICS } from './fabrics.js?v=b9e3af7e44';
+import { Shoe } from './shoes.js?v=b9e3af7e44';
+import { smooth, lerp, clamp } from './math.js?v=b9e3af7e44';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
-const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
+const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
 const BIND = { q: {}, offset: [0, 0, 0], curlL: .15, curlR: .15 };
 
 /** Body, wardrobe and solver behind one small interface; runs in a worker or in a test. */
@@ -21,11 +21,30 @@ export class Engine {
     this.scale = 1; this.span = 1; this.twice = false; this.t = 0; this.quiet = 0; this.frozen = false; this.version = 0; this.ticks = 0;
   }
 
-  setShape(s) { this.shape = s; this.body.shape(s); this.rig ? this.rig.refresh() : this.rig = new Rig(this.body); this.fit = new Fit(this.body); this.sk = this.ride = null; this.lace(); }
+  setShape(s) { this.shape = s; this.morph = this.work = null; this.stale = false; this.body.shape(s); this.rig ? this.rig.refresh() : this.rig = new Rig(this.body); this.fit = new Fit(this.body); this.sk = this.ride = null; this.lace(); }
 
   /** Shoes lift the doll and give the cloth something thicker than a foot to land on. */
   setShoes(type) { this.shoeType = type; this.lace(); if (this.want) this.ground(this.want); if (this.phase !== 'live') return; if (this.want && !this.motion) this.go(this.want); this.wake(); }
-  lace() { const t = this.shoeType; this.shoes = t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(this.shoes); }
+  lace(made) { const t = this.shoeType; this.shoes = made ? made.length ? made : null : t && this.rig ? ['L', 'R'].map(s => new Shoe(this.body, s, t)) : null; this.cloth.shod(this.shoes); }
+
+  /**
+   * The doll takes a new shape at once and its clothes go along with it, as if they had been cut for it. While a slider
+   * moves this happens every frame. Cutting the clothes to the new sizes takes far longer, so it waits for a pause: refit().
+   */
+  reform() {
+    const C = this.cloth, old = C.b1.slice(), s = this.shape = this.morph; this.morph = this.work = null; this.stale = this.anew = true; this.hush = 0; this.trail = null; // shown at once, not eased in
+    const height = P => this.ground(clonePose(P)).offset[1], low = this.ride && height(this.pose); this.body.shape(s); this.rig.refresh();
+    if (this.ride) { const d = height(this.pose) - low; this.ride.y = this.ride.y.map(y => y + d); this.pose.offset[1] += d; } else if (this.phase !== 'dress') this.ground(this.pose);
+    if (C.stool && this.stool) C.stool = this.stool; if (this.target) { this.ground(this.from); this.ground(this.target); } this.place(this.pose, true); C.carry(old);
+  }
+  /** Measures the new doll and cuts its clothes, a piece each frame, so that nothing on screen waits for it. A new shape drops the work and starts it again. */
+  *refit() {
+    this.fit = new Fit(this.body); yield; const S = []; if (this.shoeType) for (const s of ['L', 'R']) { S.push(new Shoe(this.body, s, this.shoeType)); yield; } this.lace(S); if (this.want) this.ground(this.want); this.ride = null; yield;
+    if (this.cloth.nHit > this.cloth.n * .03) { this.stale = false; return this.dress(this.items, this.tuck); } // tangled by now: put on afresh
+    const cut = this.list.length ? yield* this.cutting(this.h) : null; this.stale = false; if (!cut) return; const old = this.list; this.hang(cut); if (!this.carryOver(old)) return this.dress(this.items, this.tuck); this.reload(); this.cloth.easeIn();
+  }
+  /** The same without waiting, for a change that needs the clothes cut now. */
+  settle() { if (!this.stale) return; this.stale = false; this.work = null; this.recut = true; this.sk = this.ride = null; this.fit = new Fit(this.body); this.lace(); if (this.want) this.ground(this.want); }
 
   /** First call: everything at once, already in the wanted pose. */
   configure({ shape, items, tuck, quality, pose, motion, wind, detail, shoes }) {
@@ -36,7 +55,7 @@ export class Engine {
 
   /** items: [{type, params, fabric, mat}], tuck: tops go under the waistband. */
   dress(items, tuck, quality = this.quality) {
-    this.items = items; this.tuck = tuck; this.quality = quality;
+    this.settle(); this.recut = false; this.items = items; this.tuck = tuck; this.quality = quality;
     this.pose = clonePose(BIND); this.place(this.pose, true);
     this.cutAll(); const C = this.cloth;
     C.load(this.list).bind(this.body.rest, this.body.restNrm);
@@ -47,36 +66,46 @@ export class Engine {
   /** The garment's fabric with the user's own adjustments on top. */
   stuff(it) { return { ...FABRICS[it.fabric || GARMENTS[it.type].fabric], ...it.mat }; }
 
-  cutAll() {
-    this.fineCut = this.fineSurf = this.live = null; this.refining = this.refined = this.hidden = false;
+  cutAll() { const w = this.cutting(); let r; do r = w.next(); while (!r.done); this.hang(r.value); }
+  /** Puts newly cut clothes in place of the old ones. */
+  hang({ make, h, list, surfaces }) { this.fineCut = this.fineSurf = this.finer = this.live = null; this.refining = this.refined = this.hidden = false; this.part = null; this.make = make; this.h = h ?? this.h; this.list = list; this.surfaces = surfaces; this.creased(); }
+  /** Cuts all that is worn, one garment at a time. h: the size of the pieces, when that is to stay as it was. */
+  *cutting(h) {
     const low = this.tuck && this.items.find(it => GARMENTS[it.type].slot === 'bottom'), belt = low && waistline(low.type, low.params || {}, this.fit), over = low && belt - (low.params?.band ?? GARMENTS[low.type].def.band ?? 0) / 200;
-    const make = this.make = h => this.items.map(it => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' && !G.block ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt, it.type === 'belt' && over) }; });
+    const items = this.items, one = (it, h) => { const G = GARMENTS[it.type], layer = G.layer, hh = G.slot === 'waist' && !G.block ? Math.min(h, .013) : h; return { type: it.type, fabric: this.stuff(it), layer, h: hh, mesh: cut(it.type, it.params || {}, this.fit, hh, .004 + layer * .0035, G.slot === 'top' && !G.dress && !G.loose && belt, it.type === 'belt' && over) }; }, make = function* (h) { const l = []; for (const it of items) { l.push(one(it, h)); yield; } return l; };
     // coarse cut first, to learn how much cloth there is, then size the mesh to the budget
-    if (!this.items.length) { this.list = []; this.surfaces = []; return; }
-    const probe = make(.045), n = probe.reduce((s, g) => s + g.mesh.n, 0);
-    this.h = clamp(.045 * Math.sqrt(n * .86 / (BUDGET[this.quality] * this.scale)), .0125, .027 / Math.sqrt(this.scale));
-    this.list = make(this.h); this.surfaces = this.list.map(g => new Surface(g.mesh)); this.creased();
+    if (!items.length) return { make, list: [], surfaces: [] };
+    if (!h) { const n = (yield* make(.045)).reduce((s, g) => s + g.mesh.n, 0); h = clamp(.045 * Math.sqrt(n * .86 / (BUDGET[this.quality] * this.scale)), .0125, .027 / Math.sqrt(this.scale)); }
+    const list = yield* make(h), surfaces = yield* this.faces(list); return { make, h, list, surfaces };
   }
+  *faces(list) { const l = []; for (const g of list) { l.push(new Surface(g.mesh)); yield; } return l; }
+  /** Cuts the detailed clothes ahead of remesh(true). */
+  *fining() { const h = this.fineH(), list = yield* this.make(h), surfaces = yield* this.faces(list); this.fineCut = list; this.fineSurf = surfaces; }
+  fineH() { return clamp(this.h * Math.sqrt(this.cloth.n / DETAIL), .0075, this.h); }
 
   /** New sizes or fabrics on the same garments: keeps the current drape. */
   alter(items) {
-    const old = this.list, C = this.cloth;
+    this.settle(); const old = this.list, C = this.cloth;
     if (this.phase === 'dress' || old.length !== items.length || items.some((it, i) => it.type !== old[i].type)) return this.dress(items, this.tuck);
     const sizes = JSON.stringify(items.map(i => i.params)) !== JSON.stringify(this.items.map(i => i.params)) || this.recut;
     this.items = items; this.recut = false;
-    const x = C.x, v = C.v;
     if (sizes) this.cutAll(); else this.list = old.map((g, i) => ({ ...g, fabric: this.stuff(items[i]) }));
+    if (!this.carryOver(old)) return this.dress(items, this.tuck); this.reload();
+  }
+  /** Hands the drape of the clothes in the solver over to the new list. */
+  carryOver(old) {
+    const { x, v } = this.cloth;
     for (let i = 0; i < old.length; i++) {
       const o = old[i], a = o.at * 3, b = (o.at + o.mesh.n) * 3, g = this.list[i];
       if (g.mesh === o.mesh) { g.x = x.slice(a, b); g.v = v.slice(a, b); continue; }
-      const t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), g.mesh); if (!t) return this.dress(items, this.tuck);
+      const t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), g.mesh); if (!t) return false;
       g.x = t.x; g.v = t.v;
     }
-    this.reload();
+    return true;
   }
   /** Cuts the same clothes from fewer, larger pieces when a frame takes longer than it lasts. Returns false when it cannot help. */
   lighten(ms) {
-    if (this.phase !== 'live' || this.target || this.morph || this.refining || this.refined || !this.list.length || this.scale < .5 || this.cloth.grabs?.size) return false;
+    if (this.phase !== 'live' || this.target || this.morph || this.stale || this.refining || this.refined || !this.list.length || this.scale < .5 || this.cloth.grabs?.size) return false;
     this.scale = Math.max(.45, this.scale * clamp(13 / ms, .55, .85)); this.recut = true; this.alter(this.items); return true;
   }
   creased() { this.list.forEach((g, i) => { g.fabric = this.stuff(this.items[i]); this.surfaces[i].crease = g.fabric.crease || 0; }); }
@@ -85,18 +114,16 @@ export class Engine {
   /** Swaps the live mesh for one several times finer, or back, without losing the drape. */
   remesh(fine) {
     const C = this.cloth, old = this.list, x = C.x, v = C.v, h = this.h;
-    if (fine) { this.live = { list: old, surfaces: this.surfaces, h, x: x.slice(), version: this.version }; this.h = clamp(h * Math.sqrt(C.n / DETAIL), .0075, h); this.list = this.fineCut ||= this.make(this.h); this.surfaces = this.fineSurf ||= this.list.map(g => new Surface(g.mesh)); }
+    if (fine) { this.live = { list: old, surfaces: this.surfaces, h, x: x.slice(), version: this.version }; if (!this.fineSurf) for (const _ of this.fining()); this.h = this.fineH(); this.list = this.fineCut; this.surfaces = this.fineSurf; }
     else { this.list = this.live.list; this.surfaces = this.live.surfaces; this.h = this.live.h; }
     const back = this.hidden && this.live.version; // nobody saw the fine cloth, so the cloth on screen goes on from where it was
     if (back) this.list.forEach(g => { g.x = this.live.x.slice(g.at * 3, (g.at + g.mesh.n) * 3); g.v = new Float64Array(g.mesh.n * 3); });
     else old.forEach((o, i) => { const a = o.at * 3, b = (o.at + o.mesh.n) * 3, t = transfer(o.mesh, x.subarray(a, b), v.subarray(a, b), this.list[i].mesh, true); this.list[i].x = t.x; this.list[i].v = t.v.fill(0); });
-    this.refined = this.refining = false; this.reload(); if (back) this.version = back; this.hidden = fine; this.refining = fine; this.fineT = 0;
+    this.refined = this.refining = false; this.part = null; this.reload(); if (back) this.version = back; this.hidden = fine; this.refining = fine; this.fineT = 0;
   }
 
-  /** Reshapes the doll in place, then lets the clothes be re-cut round it. */
-  reshape(s) {
-    this.morph = { a: { ...(this.morph?.now || this.shape) }, b: s, t: 0 }; this.wake();
-  }
+  /** Asks for another shape; the next frame shows it. */
+  reshape(s) { this.wake(); this.morph = s; }
 
   nextStage() {
     const L = this.stages[++this.stage]; this.stageT = 0;
@@ -178,7 +205,7 @@ export class Engine {
   setWind(w, gust) { this.cloth.wind = w; this.cloth.gust = gust ?? .5; this.wake(); }
   wake() { if (this.refining) return this.remesh(false); this.quiet = 0; this.cloth.damping = this.drag(); this.since = 0; }
 
-  get idle() { return this.refined || this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
+  get idle() { return this.refined || !this.stale && this.quiet > 25 && (!this.detail || this.refined || !this.list.length); }
 
   jointPositions(M = this.lastM) {
     const o = {}; if (!M) return o; const { bi } = this.body;
@@ -209,12 +236,10 @@ export class Engine {
    * but contacts, body and surface only once. Returns false when nothing is moving any more.
    */
   tick() {
-    const C = this.cloth; this.span = 1; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++; let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.morph && !this.refining && !C.grabs?.size && (this.motion ? !this.motion.quick : Math.hypot(...C.wind)) ? 2 : 1;
-    if (this.morph) {
-      const m = this.morph; m.t = Math.min(1, m.t + 1 / 22); const s = {}; for (const k of ['sex', 'weight', 'muscle', 'legs', 'head']) s[k] = lerp(m.a[k] ?? (k === 'legs' || k === 'head' ? 1 : 0), m.b[k] ?? (k === 'legs' || k === 'head' ? 1 : 0), smooth(0, 1, m.t));
-      m.now = s; this.body.shape(s); this.rig.refresh(); this.ground(this.pose); this.place(this.pose);
-      if (m.t >= 1) { this.morph = null; this.setShape(m.b); if (this.want && this.phase !== 'dress') this.ground(this.want); this.recut = true; this.alter(this.items); }
-    } else if (this.phase === 'dress') {
+    const C = this.cloth; this.span = 1; this.aside = this.same = false; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++; if (this.morph) this.reform();
+    else if (this.stale && ++this.hush > PAUSE && this.phase === 'live' && !this.target) { this.aside = true; if ((this.work ||= this.refit()).next().done) this.work = null; }
+    let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.stale && !this.refining && !C.grabs?.size && (this.motion ? !this.motion.quick : Math.hypot(...C.wind)) ? 2 : 1;
+    if (this.phase === 'dress') {
       this.stageT++; C.damping = this.stageT < 10 ? 60 : 6; C.reach = this.stageT < 10 ? .0018 : .003;
       if (this.stageT > (this.list.length ? 30 : 2) && !this.nextStage()) { this.phase = 'live'; C.reach = 0; C.wear(() => true); C.damping = this.drag(); if (this.motion) { this.mt = 0; this.go(this.step(0)); } else if (this.want) this.go(this.want); }
     } else if (this.target && this.chase) {
@@ -232,11 +257,14 @@ export class Engine {
     }
     this.since++;
     C.threads = this.refining ? 20 : 80; // the hidden stage has only 1.4 s: at 80 the small folds are held back before they form
-    if (this.refining) { C.damping = 7; C.cool = 1 - smooth(50, 85, this.fineT); C.step(DT, 26); if (++this.fineT > 85) { this.refined = true; this.hidden = false; } return true; }
+    if (this.refining) {
+      C.damping = 7; C.cool = 1 - smooth(50, 85, this.fineT); if (!(this.part ||= C.steps(DT, 26)).next().done) return true; this.part = null; if (++this.fineT > 85) { this.refined = true; this.hidden = false; } return true;
+    }
     const calm = !this.motion && !Math.hypot(...C.wind) && this.phase === 'live' && !this.target;
     C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
+    if (this.quiet > 25 && this.detail && !this.refined && !this.stale && this.list.length && calm) {
+      this.aside = true; if (!this.fineSurf && !(this.finer ||= this.fining()).next().done) return this.same = true; this.finer = null; this.remesh(true); return true; }
     parts > 1 ? C.step(DT / parts, Math.ceil(8 / parts) + 1) : C.step(DT * span, (this.quality === 'fine' ? 12 : 8) * span);
-    if (this.quiet > 25 && this.detail && !this.refined && this.list.length && calm) { this.remesh(true); return true; }
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
     return true;
   }

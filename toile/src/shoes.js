@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=6e0b4f23d3';
-import { hull, normals } from './body.js?v=6e0b4f23d3';
+import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=b9e3af7e44';
+import { hull, normals } from './body.js?v=b9e3af7e44';
 
 /** Lengths in metres. crisp: width of a crease; wear: creasing that stays when the shoe is flat. */
 export const SHOES = {
@@ -19,9 +19,9 @@ const bez = (a, b, c, d, t) => { const s = 1 - t, x = s * s * s, y = 3 * s * s *
  */
 export class Shoe {
   constructor(body, side, type) {
-    const S = this.S = SHOES[type], m = this.m = side === 'L' ? 1 : -1, { rest, a, meta } = body, F = this.foot = body.joint('foot.' + side), J = this.ball = body.joint('toes.' + side), V = [];
+    const S = this.S = SHOES[type], m = this.m = side === 'L' ? 1 : -1, { rest, a, meta } = body, F = this.foot = body.joint('foot.' + side), J = this.ball = body.joint('toes.' + side), V = [], own = new RegExp(`^(foot|toes|lowerleg02)\\.${side}$`), mine = meta.bones.map(b => own.test(b));
     this.fi = body.bi['foot.' + side]; this.ti = body.bi['toes.' + side];
-    for (let v = 0; v < meta.bodyVerts; v++) if (new RegExp(`^(foot|toes|lowerleg02)\\.${side}$`).test(meta.bones[a.skinIndex[v * 4]]) && rest[v * 3 + 1] < .14) V.push([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]]);
+    for (let v = 0; v < meta.bodyVerts; v++) if (mine[a.skinIndex[v * 4]] && rest[v * 3 + 1] < .14) V.push([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]]);
     const low = V.filter(p => p[1] < .06), z0 = Math.min(...low.map(p => p[2])), z1 = Math.max(...low.map(p => p[2])), L = z1 - z0; this.L = L;
     // hinge runs obliquely across the ball: its outer end lies further back
     const k = .26 * m, gl = Math.hypot(k, 1), g = this.g = [k / gl, 0, 1 / gl], ax = this.ax = [g[2], 0, -g[0]], w = this.w = .03; this.yn = .012;

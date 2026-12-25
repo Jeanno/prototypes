@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=6e0b4f23d3';
+import { Engine } from './engine.js?v=b9e3af7e44';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
@@ -10,13 +10,14 @@ export function host(post) {
     let f = spare.pop(); while (f && f.length !== N) f = spare.pop(); f ||= new Float32Array(N);
     let at = 0; for (const a of [o.pos, o.nrm, o.str, o.body.pos, o.body.nrm]) { f.set(a, at); at += a.length; }
     E.surfaces.forEach(s => { for (const m of s.marks) { for (const [a, k] of [[o.pos, 0], [o.nrm, 0], [o.pos, 1]]) for (let c = 0; c < 3; c++) f[at++] = m.v.reduce((q, v, i) => q + a[(s.at + v) * 3 + c] * (k ? m.up : m.w)[i], 0); } });
-    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, span: E.span, joints: E.jointPositions(o.body.M), grabs: E.grabPoints(), feet: E.feet(o.body.M), head: E.head(o.body.M), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
+    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.stale, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, span: E.span, joints: E.jointPositions(o.body.M), grabs: E.grabPoints(), feet: E.feet(o.body.M), head: E.head(o.body.M), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
     if (E.cloth.stool) info.stool = E.cloth.stool;
+    if (E.anew) { info.anew = true; E.anew = false; }
     post(info, [f.buffer]); sent++;
   }
 
   function layout(fade) {
-    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
+    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.slant && P.name === 'Front' ? 6 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, slant: q.mesh.slant, piping: q.mesh.piping, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
     post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 
@@ -33,10 +34,10 @@ export function host(post) {
     // the detailed mesh settles out of sight; the page dissolves into it once it is still
     if (E.hidden) { if (!quiet) { quiet = true; post({ t: 'detail' }); } }
     else if (quiet = false, shown !== E.version) { const fade = E.refined ? 450 : fine && E.phase !== 'dress' ? 180 : 0; shown = E.version; fine = !!E.refined; layout(fade); send(); }
-    else if (live || E.dirty) { E.dirty = false; send(); }
-    const d = (performance.now() - t) / E.span; if (live) cost = cost ? cost * .9 + d * .1 : d;
+    else if (live && !E.same || E.dirty) { E.dirty = false; send(); }
+    const d = (performance.now() - t) / E.span; if (live && !E.aside && !E.refining) cost = cost ? cost * .9 + d * .1 : d; // neither the hidden stage nor cutting says how fast the clothes can move
     if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
-    const now = performance.now(); due = now - due > 60 ? now : due + E.span * 1000 / 60; timer = soon(due - now); // by the clock, so that late frames do not add up
+    const now = performance.now(); due = now - due > 60 ? now : due + E.span * 1000 / 60; timer = soon(E.hidden || E.same ? 5 : due - now); // out of sight nothing has to keep time // by the clock, so that late frames do not add up
     // too slow: first longer steps, which cannot be seen, then clothes cut from larger pieces
     tried = live && !E.quiet && cost > (E.twice ? 15.5 : 11) ? tried + E.span : 0; if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) tried = cost = 0;
   }
