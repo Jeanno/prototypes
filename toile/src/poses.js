@@ -1,4 +1,4 @@
-import { lerp } from './math.js?v=bde93bc2ff';
+import { lerp } from './math.js?v=6e0b4f23d3';
 
 // arm: [upper arm, forearm], leg: [thigh, shin]. Directions, see Rig.build.
 const down = [[.24, -1, -.04], [.16, -1, .2]], stand = [[.1, -1, .02], [.04, -1, -.05]];

@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=bde93bc2ff';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=bde93bc2ff';
-import { POSES, MOTIONS } from './poses.js?v=bde93bc2ff';
-import { GARMENTS } from './garments.js?v=bde93bc2ff';
-import { FABRICS } from './fabrics.js?v=bde93bc2ff';
-import { SHOES } from './shoes.js?v=bde93bc2ff';
-import { HATS } from './hats.js?v=bde93bc2ff';
-import { View, PRINTS } from './view.js?v=bde93bc2ff';
-import { Playback } from './playback.js?v=bde93bc2ff';
-import { Stage, LENSES, VIEWS } from './stage.js?v=bde93bc2ff';
-import { Posing, GRIPS } from './posing.js?v=bde93bc2ff';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=bde93bc2ff';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=bde93bc2ff';
-import { h, icon, chips } from './ui.js?v=bde93bc2ff';
-import { clamp } from './math.js?v=bde93bc2ff';
+import { Body } from './body.js?v=6e0b4f23d3';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=6e0b4f23d3';
+import { POSES, MOTIONS } from './poses.js?v=6e0b4f23d3';
+import { GARMENTS } from './garments.js?v=6e0b4f23d3';
+import { FABRICS } from './fabrics.js?v=6e0b4f23d3';
+import { SHOES } from './shoes.js?v=6e0b4f23d3';
+import { HATS } from './hats.js?v=6e0b4f23d3';
+import { View, PRINTS } from './view.js?v=6e0b4f23d3';
+import { Playback } from './playback.js?v=6e0b4f23d3';
+import { Stage, LENSES, VIEWS } from './stage.js?v=6e0b4f23d3';
+import { Posing, GRIPS } from './posing.js?v=6e0b4f23d3';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=6e0b4f23d3';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=6e0b4f23d3';
+import { h, icon, chips } from './ui.js?v=6e0b4f23d3';
+import { clamp } from './math.js?v=6e0b4f23d3';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -249,8 +249,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=bde93bc2ff'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=bde93bc2ff', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=6e0b4f23d3'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=6e0b4f23d3', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');
@@ -267,6 +267,13 @@ let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size'
 for (const [k, t, d] of [['png', 'Picture', 'What you see, with the backdrop'], ['clear', 'No background', 'Doll and clothes on transparency'], ['sheet', 'Turnaround', 'Front, three-quarter, side and back']]) $('save-list').append(h('button', { type: 'button', id: 'save-' + k, onclick: () => picture(k, size) }, h('b', {}, t), h('span', {}, d)));
 document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('save-menu').hidden) menu(false, true); if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
+// Safari zooms on a double tap over some elements in spite of touch-action, so the second tap is stopped here; controls keep their taps
+{
+  let last = { t: -1e4 }; document.addEventListener('touchend', e => {
+    const p = e.changedTouches[0], near = e.timeStamp - last.t < 400 && Math.hypot(p.clientX - last.x, p.clientY - last.y) < 40; last = { t: e.timeStamp, x: p.clientX, y: p.clientY };
+    if (near && e.cancelable && !e.touches.length && !e.target.closest('button,input,label,a')) e.preventDefault();
+  }, { passive: false });
+}
 function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
 $('shot-close').onclick = () => $('shot').close();
 const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'; });

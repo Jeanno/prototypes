@@ -23,7 +23,7 @@ h1,h2,h3,p{margin:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;str
 .dot.joint::before{width:14px;height:14px;background:#2f5fd0}.dot.joint.sel::before{background:var(--tape);width:18px;height:18px}.dot:active::before{transform:scale(1.25)}
 
 #stage header{position:absolute;inset:0 0 auto;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
-#stage header>*,#stage footer>*{pointer-events:auto}
+#stage header>:not(h1),#stage footer>*{pointer-events:auto}
 h1{font-size:34px;line-height:1;font-weight:600;letter-spacing:-.02em}[data-ground=dark] h1,[data-ground=dark] #notes{color:#fff}
 .group{display:flex;background:var(--glass);color:var(--ink);border-radius:12px;box-shadow:0 1px 2px rgb(27 33 51/.18),0 6px 18px rgb(27 33 51/.1);overflow:hidden}
 .group button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:46px;height:46px;padding:0 13px;font-weight:500;font-size:15px;white-space:nowrap}
@@ -54,7 +54,7 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:500;margin:6px 0 10px}.wide:hover:not(:disabled){background:var(--well)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .tile{display:grid;gap:3px;font-size:13px;line-height:1.2;text-align:center;align-content:start;padding-bottom:4px}
-.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=bde93bc2ff) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
+.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=6e0b4f23d3) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
 .tile[aria-pressed=true]{font-weight:600}.tile[aria-pressed=true] i{background-color:var(--tape);box-shadow:0 0 0 2.5px var(--ink)}
 
 .back{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}.back:hover{background:var(--well);color:var(--ink)}.back.off{visibility:hidden}.back svg{width:17px;height:17px}
