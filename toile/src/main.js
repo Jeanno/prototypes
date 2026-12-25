@@ -1,18 +1,19 @@
-import { Body } from './body.js?v=f7fc8982bb';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=f7fc8982bb';
-import { POSES, MOTIONS } from './poses.js?v=f7fc8982bb';
-import { GARMENTS } from './garments.js?v=f7fc8982bb';
-import { FABRICS } from './fabrics.js?v=f7fc8982bb';
-import { SHOES } from './shoes.js?v=f7fc8982bb';
-import { HATS } from './hats.js?v=f7fc8982bb';
-import { View, PRINTS } from './view.js?v=f7fc8982bb';
-import { Playback } from './playback.js?v=f7fc8982bb';
-import { Stage, LENSES, VIEWS } from './stage.js?v=f7fc8982bb';
-import { Posing, GRIPS } from './posing.js?v=f7fc8982bb';
-import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=f7fc8982bb';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=f7fc8982bb';
-import { h, icon, chips, off } from './ui.js?v=f7fc8982bb';
-import { clamp } from './math.js?v=f7fc8982bb';
+import { Body } from './body.js?v=e0f1a43ddc';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=e0f1a43ddc';
+import { POSES, MOTIONS } from './poses.js?v=e0f1a43ddc';
+import { GARMENTS } from './garments.js?v=e0f1a43ddc';
+import { FABRICS } from './fabrics.js?v=e0f1a43ddc';
+import { SHOES } from './shoes.js?v=e0f1a43ddc';
+import { HATS } from './hats.js?v=e0f1a43ddc';
+import { View, PRINTS } from './view.js?v=e0f1a43ddc';
+import { Playback } from './playback.js?v=e0f1a43ddc';
+import { Stage, LENSES, VIEWS } from './stage.js?v=e0f1a43ddc';
+import { Posing, GRIPS } from './posing.js?v=e0f1a43ddc';
+import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=e0f1a43ddc';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=e0f1a43ddc';
+import { h, icon, chips, off } from './ui.js?v=e0f1a43ddc';
+import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=e0f1a43ddc';
+import { clamp } from './math.js?v=e0f1a43ddc';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -87,7 +88,7 @@ const app = {
     app.sel = list[0]; app.change(() => {});
   },
   shuffle: () => app.outfit(shuffle()),
-  heads() { return `${(body.height * 100).toFixed(0)} cm tall, ${(body.height / headUnit()).toFixed(1)} heads.`; },
+  heads() { return fill('{cm} cm tall, {n} heads.', { cm: (body.height * 100).toFixed(0), n: (body.height / headUnit()).toFixed(1) }); },
   view(k) { stage.look(k); },
 
   // ---- posing
@@ -164,19 +165,19 @@ function drawPanel() {
 }
 function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel), n = pieceLists[i]?.shirt?.count; if (n) $('p-undone')?.limit(n); // no more to undo than there are buttons
   if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
-function bar() { off($('undo'), past.length < 2); off($('redo'), !future.length); const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
+function bar() { off($('undo'), past.length < 2); off($('redo'), !future.length); const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); attribute(f, 'title', frozen ? 'Play' : 'Freeze'); f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
 function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; const was = app.S.view; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(true); const moved = app.S.view !== was; if (moved) { app.sel = app.worn()[0] || null; aim(); } keep(); app.draw(); if (moved) shelf(); }
-function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
+function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = t({ look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]); stage.moved = true; }
 
 const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion || app.S.wind.w ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
 function dots() {
-  const m = last, list = []; if (!m || !stage) return; for (const [id, x, y, z] of m.grabs) list.push({ id: 'g' + id, p: [x, y, z], kind: 'pin', label: 'Pulled point. Drag to move, tap to let go.' });
-  if (stage.mode === 'pose') { const J = m.joints, up = (a, b, d) => { const v = a.map((x, k) => x - b[k]), l = Math.hypot(...v) || 1; return a.map((x, k) => x + v[k] / l * d); }; for (const k in GRIPS) list.push({ id: k, p: k === 'head' ? up(J.head, J.neck, .1) : k === 'chest' ? J.neck : J[k], kind: 'joint', label: GRIPS[k][0], sel: app.joint?.key === k }); }
+  const m = last, list = []; if (!m || !stage) return; for (const [id, x, y, z] of m.grabs) list.push({ id: 'g' + id, p: [x, y, z], kind: 'pin', label: t('Pulled point. Drag to move, tap to let go.') });
+  if (stage.mode === 'pose') { const J = m.joints, up = (a, b, d) => { const v = a.map((x, k) => x - b[k]), l = Math.hypot(...v) || 1; return a.map((x, k) => x + v[k] / l * d); }; for (const k in GRIPS) list.push({ id: k, p: k === 'head' ? up(J.head, J.neck, .1) : k === 'chest' ? J.neck : J[k], kind: 'joint', label: t(GRIPS[k][0], 'joint'), sel: app.joint?.key === k }); }
   stage.handles(list); guides();
 }
 function guides() {
   const g = $('guides'), on = app.S.guides; g.style.display = on ? '' : 'none'; if (!on) return; const u = headUnit(), H = body.height, c = view.cam, W = view.canvas.clientWidth, T = view.canvas.clientHeight, m = c.matrixWorld.elements, L = [m[0], m[2]].map(x => x / Math.hypot(m[0], m[2])), p = (s, y) => { const v = c.position.clone().set(L[0] * s, y, L[1] * s).project(c); return [+((v.x + 1) / 2 * W).toFixed(1), +((1 - v.y) / 2 * T).toFixed(1)]; };
-  let s = '', low = -99; for (let k = 0; H - k * u > -.02 * u; k++) { const a = p(-.62, H - k * u), b = p(.62, H - k * u); s += `<path d="M${a} L${b}"/>`; if (b[1] - low > 17) { low = b[1]; s += `<text x="${Math.min(W - 8, b[0])}" y="${b[1] - 5}">${k ? k + (k > 1 ? ' heads' : ' head') : 'Crown'}</text>`; } } if ((H / u) % 1 > .03) { const a = p(-.62, 0), b = p(.62, 0); s += `<path d="M${a} L${b}"/>`; } g.innerHTML = s;
+  let s = '', low = -99; for (let k = 0; H - k * u > -.02 * u; k++) { const a = p(-.62, H - k * u), b = p(.62, H - k * u); s += `<path d="M${a} L${b}"/>`; if (b[1] - low > 17) { low = b[1]; s += `<text x="${Math.min(W - 8, b[0])}" y="${b[1] - 5}">${k ? fill(k > 1 ? '{n} heads' : '{n} head', { n: k }) : t('Crown', 'guides')}</text>`; } } if ((H / u) % 1 > .03) { const a = p(-.62, 0), b = p(.62, 0); s += `<path d="M${a} L${b}"/>`; } g.innerHTML = s;
 }
 
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
@@ -189,19 +190,19 @@ function pace(gap) {
   if (tried) { const helped = slow < tried * .92; if (!helped) { level = before; stuck = true; } tried = 0; steady = 0; return; }
   if (slow > 22 && level > .56 && !stuck) { tried = slow; before = level; level = Math.max(.55, level * .8); steady = 0; }
 }
-function loop(t) {
-  requestAnimationFrame(loop); if (busy) return; const gap = t - tick; tick = t; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
+function loop(time) {
+  requestAnimationFrame(loop); if (busy) return; const gap = time - tick; tick = time; let live = stage.tick() || stage.ptr.size > 0 || stage.moved;
   const m = play.next(gap);
   if (m) {
     const { lay } = m; if (lay) { if (lay.fade) view.dissolve(lay.fade); view.layout(lay.g); pieceLists = lay.g; paint(); if (tab === 'fit') cutting(); } m.worn.forEach((w, i) => { if (view.G[i]) view.G[i].group.visible = w; }); view.frame(m.f, m);
-    const was = last?.busy, now = last !== play.b; last = play.b; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); if (now) $('status').textContent = status(last); stage.moved = true; live = true;
+    const was = last?.busy, now = last !== play.b; last = play.b; if (was && !m.busy && stage.follow && itemOf(app.S).slot) aim(true); if (now) $('status').textContent = t(status(last)); stage.moved = true; live = true;
   }
-  if (live) { moved = t; pace(m?.lay ? 0 : gap); }
-  const hold = !last?.idle || play.due || t - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
+  if (live) { moved = time; pace(m?.lay ? 0 : gap); }
+  const hold = !last?.idle || play.due || time - moved < 160; fit(hold ? level : 1); view.render(hold); if (stage.moved) { stage.moved = false; dots(); }
 }
 function receive(m) {
-  if (m.t === 'layout') { laid = m; return; } if (m.t === 'detail') { const q = play.newest; if (q) { q.idle = true; q.detail = 1; $('status').textContent = status(q); } return; }
-  if (m.t === 'rest') { const q = play.newest; if (q) { q.idle = true; $('status').textContent = status(q); } return; }
+  if (m.t === 'layout') { laid = m; return; } if (m.t === 'detail') { const q = play.newest; if (q) { q.idle = true; q.detail = 1; $('status').textContent = t(status(q)); } return; }
+  if (m.t === 'rest') { const q = play.newest; if (q) { q.idle = true; $('status').textContent = t(status(q)); } return; }
   const lay = laid && laid.v === m.v ? laid : null; if (lay) { laid = null; shown = m.v; } if (m.v !== shown) { post({ t: 'back', f: m.f }, [m.f.buffer]); return; } play.push(m, lay);
 }
 
@@ -213,8 +214,8 @@ async function picture(kind, long) {
   try {
     let out; if (kind === 'sheet') {
       const V = ['front', 'three', 'side', 'back'], H = Math.round(long / 4 / .5), W = Math.round(long / 4), ctx = (out = Object.assign(document.createElement('canvas'), { width: W * 4, height: H })).getContext('2d'), [a, b] = PAPER[app.S.ground], g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, b); g.addColorStop(1, a); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 4, H);
-      const P = last?.joints.pelvis || [0, .9, 0], span = Math.max(1.95, view.radius * 2.05, reach(P) * 4.1); for (const [i, k] of V.entries()) { $('veil-text').textContent = `Drawing ${VIEWS[k][0].toLowerCase()} view, ${i + 1} of 4`; Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
-    } else { $('veil-text').textContent = 'Drawing your picture'; const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); out = await view.still(W, H, 64, kind === 'clear'); }
+      const P = last?.joints.pelvis || [0, .9, 0], span = Math.max(1.95, view.radius * 2.05, reach(P) * 4.1); for (const [i, k] of V.entries()) { $('veil-text').textContent = fill('Drawing {view} view, {n} of 4', { view: inside(t(VIEWS[k][0], 'view')), n: i + 1 }); Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
+    } else { $('veil-text').textContent = t('Drawing your picture'); const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); out = await view.still(W, H, 64, kind === 'clear'); }
     await deliver(out, { png: 'toile.png', clear: 'toile-no-background.png', sheet: 'toile-turnaround.png' }[kind]);
   } catch (e) { console.error(e); say('The picture could not be made. Try a smaller size.'); }
   finally { Object.assign(stage.cam, cam); view.w = 0; busy = false; fit(1); stage.apply(); $('veil').hidden = true; }
@@ -226,7 +227,7 @@ async function deliver(canvas, filename) {
   const img = $('shot-img'); URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); $('shot').showModal();
 }
 const saver = (async () => { try { return await window.claude?.use?.('downloads'); } catch { return null; } })();
-let hush; function say(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(hush); hush = setTimeout(() => { e.hidden = true; }, 3200); }
+let hush; function say(text) { const e = $('toast'); e.textContent = t(text); e.hidden = false; clearTimeout(hush); hush = setTimeout(() => { e.hidden = true; }, 3200); }
 
 // ---- start
 async function bytes(url, on) {
@@ -234,8 +235,8 @@ async function bytes(url, on) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; on(n); } const o = new Uint8Array(n); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o.buffer;
 }
 async function start(hot) {
-  const old = hot?.S ? hot : load(), meta = await (await fetch('data/body.json' + V)).json(), total = 1103292, buf = await bytes('data/body.bin' + V, n => { $('load-bar').style.width = Math.min(100, n / total * 100) + '%'; $('load-text').textContent = `Fetching the doll, ${(n / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
-  $('load-text').textContent = 'Cutting the cloth'; await new Promise(f => setTimeout(f, 30));
+  const old = hot?.S ? hot : load(), meta = await (await fetch('data/body.json' + V)).json(), total = 1103292, buf = await bytes('data/body.bin' + V, n => { $('load-bar').style.width = Math.min(100, n / total * 100) + '%'; $('load-text').textContent = fill('Fetching the doll, {n} of {all} MB', { n: (n / 1e6).toFixed(1), all: (total / 1e6).toFixed(1) }); });
+  $('load-text').textContent = t('Cutting the cloth'); await new Promise(f => setTimeout(f, 30));
   body = new Body(meta, buf); app.S = mend(hot?.S || old); body.shape(app.S.shape); view = new View($('view'), body);
   let id = 0; stage = new Stage($('stage'), view, {
     camera: keep, grab(garment, at) { thaw(); post({ t: 'grab', id: ++id, garment, at }); return id; }, pull(i, to) { send('pull', () => post({ t: 'pull', id: i, to })); }, held() {}, drop(i) { drop('pull'); post({ t: 'drop', id: i }); },
@@ -252,9 +253,18 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=f7fc8982bb'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=f7fc8982bb', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=e0f1a43ddc'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=e0f1a43ddc', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
+
+// ---- language: the page is written in English and put into the chosen language, see i18n.js
+adopt(document.body); $('lang').append(...LANGS.map(([k, name]) => Object.assign(document.createElement('option'), { value: k, lang: k, textContent: name })));
+$('lang-name').before(icon('globe')); $('lang').onchange = e => { remember(e.target.value); speak(e.target.value); };
+function speak(k) {
+  setLanguage(k); document.documentElement.lang = $('lang').value = language(); $('lang-name').textContent = LANGS.find(l => l[0] === language())[1]; relabel(document.body);
+  if (last) { setMode(stage.mode); $('status').textContent = t(status(last)); app.draw(); $('kinds').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+}
+speak(preferred());
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');
 $('kinds').append(...ITEMS.filter(v => v.slot).map(v => h('button', { type: 'button', id: 'view-' + v.key, onclick: () => app.open(v.key) }, v.name)));
@@ -264,14 +274,14 @@ $('tabs').onkeydown = e => { const n = TABS.length, i = TABS.findIndex(t => t[0]
 $('modes').append(...[['look', 'turn', 'Turn'], ['pull', 'pull', 'Pull cloth'], ['pose', 'pose', 'Pose']].map(([k, i, l]) => h('button', { type: 'button', id: 'mode-' + k, onclick: () => setMode(k) }, icon(i), h('span', {}, l))));
 for (const [k, f] of [['undo', () => step(past, future)], ['redo', () => step(future, past)]]) { $(k).append(icon(k)); $(k).onclick = f; }
 $('gust').append(icon('wind'), h('span', {}, 'Wind')); $('gust').onclick = () => app.change(() => { app.S.wind.w = app.S.wind.w ? 0 : gale.last || 5; });
-$('freeze').onclick = () => { frozen = !frozen; post({ t: 'freeze', on: frozen }); if (last) $('status').textContent = status(last); bar(); }; $('shake').append(icon('shake'), h('span', {}, 'Shake out')); $('shake').onclick = () => { thaw(); post({ t: 'shake' }); };
+$('freeze').onclick = () => { frozen = !frozen; post({ t: 'freeze', on: frozen }); if (last) $('status').textContent = t(status(last)); bar(); }; $('shake').append(icon('shake'), h('span', {}, 'Shake out')); $('shake').onclick = () => { thaw(); post({ t: 'shake' }); };
 $('save').prepend(icon('save')); $('save').onclick = () => menu($('save-menu').hidden);
 function menu(on, back) { const m = $('save-menu'); m.hidden = !on; $('save').setAttribute('aria-expanded', String(on)); if (on) m.querySelector('button').focus(); else if (back) $('save').focus(); }
 let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size', [[1200, 'Small'], [2000, 'Medium'], [3600, 'Large']], size, k => { size = k; sizes(); $('size-' + k).focus(); })); sizes();
 for (const [k, t, d] of [['png', 'Picture', 'What you see, with the backdrop'], ['clear', 'No background', 'Doll and clothes on transparency'], ['sheet', 'Turnaround', 'Front, three-quarter, side and back']]) $('save-list').append(h('button', { type: 'button', id: 'save-' + k, onclick: () => picture(k, size) }, h('b', {}, t), h('span', {}, d)));
 document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('save-menu').hidden) menu(false, true); if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
-function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
+function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); attribute($('fold'), 'aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
 $('shot-close').onclick = () => $('shot').close();
-const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'; });
+const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = t(document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'); });
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
