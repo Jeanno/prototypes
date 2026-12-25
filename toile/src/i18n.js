@@ -1,4 +1,4 @@
-import { WORDS } from './words.js?v=d4bf8e8cf0';
+import { WORDS } from './words.js?v=c98449de41';
 
 /** The languages of the page, each named in itself. Every entry in words.js lists its translations in this order, without English. */
 export const LANGS = [['en', 'English'], ['zh-Hant', '繁體中文'], ['zh-Hans', '简体中文'], ['ja', '日本語'], ['ko', '한국어'], ['es', 'Español']];

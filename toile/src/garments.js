@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=d4bf8e8cf0';
-import { Draft, curve, polyLen } from './pattern.js?v=d4bf8e8cf0';
-import { flat, scarf, apron, along } from './draped.js?v=d4bf8e8cf0';
-import { creases } from './creases.js?v=d4bf8e8cf0';
-import { Near } from './flesh.js?v=d4bf8e8cf0';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=c98449de41';
+import { Draft, curve, polyLen } from './pattern.js?v=c98449de41';
+import { flat, scarf, apron, along } from './draped.js?v=c98449de41';
+import { creases } from './creases.js?v=c98449de41';
+import { Near } from './flesh.js?v=c98449de41';
 
 const PI = Math.PI;
 
@@ -673,7 +673,7 @@ export const GARMENTS = {
   blazer: { name: 'Blazer', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 55, 95, 1), FITS, R('sleeve', 'Sleeve', 40, 64, 1), R('lapel', 'Lapel width', 4, 11, .5)],
     def: { length: 62, ease: 15, shape: .9, sleeve: 57, sleeveEase: 9, cap: .95, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 2.5, wrapAt: 0, lapel: 7.5 } },
   waistcoat: { name: 'Waistcoat', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 48, 75, 1), FITS],
-    def: { length: 57, ease: 12, shape: .9, sleeve: 0, drop: 5, neckWide: 1.4, neckBack: 1, shoulder: -2.6, open: true, wrap: 2, wrapAt: 7, neck: 20 } },
+    def: { length: 57, ease: 12, shape: .9, sleeve: 0, drop: 5, neckFall: 2, neckWide: 1.4, neckBack: 1, shoulder: -2.6, open: true, wrap: 2, wrapAt: 7, neck: 20 } },
   labcoat: { name: 'Lab coat', slot: 'over', layer: 4, fabric: 'cotton', params: [R('length', 'Length', 70, 125, 1), FITS, R('sleeve', 'Sleeve', 30, 64, 1), R('lapel', 'Lapel width', 4, 10, .5)],
     def: { length: 98, ease: 24, shape: .3, flare: 12, sleeve: 57, sleeveEase: 13, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 3.5, wrapAt: 4, lapel: 7 } },
   puffer: { name: 'Puffer jacket', slot: 'over', layer: 4, fabric: 'nylon', params: [R('length', 'Length', 45, 110, 1), FITS, R('sleeve', 'Sleeve', 0, 64, 1), R('pitch', 'Channel height', 4, 16, .5), R('loft', 'Filling', .4, 3.5, .1)],
