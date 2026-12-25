@@ -10,6 +10,8 @@ The last two requests were "I can still see wobble" (twice) and "separate the it
 
 **One garment is the main mode.** The owner asked for it: "how do i focus on one garment? i want this to be the main mode". The page always opens on one garment, even if the last visit ended in the outfit. In that mode the Clothes tab lists everything by kind, and a tap shows that garment alone with the camera on it. The bar at the top switches between "One garment" and "Full outfit" and jumps between kinds. The state keeps the outfit in `wear`, each kind's garment in `solo`, the open view in `view`, and the kind to return to from the outfit in `alone`; `wearing(S)` in `looks.js` gives what the doll has on now. Fabric, cut and colours belong to the garment, so a change made on its own also shows in the outfit.
 
+**Fabric and Fit are inside the Clothes tab.** The owner asked for it. `PARTS` in `panels.js` lists the three parts, Choose, Fabric and Fit. Their switch (`#parts`) sits above the scrolling panel, so a garment's settings are one tap away from anywhere in the list. `tab` in `main.js` holds the open part itself, so states stored by the older six tabs still open in the right place; coming back to Clothes from another tab opens the part it was left on. The Drawing tab is now "Light & style" (key still `draw`), also at the owner's request to rename it.
+
 **Wobble.** Commit `06c30c4` made cloth come to rest. It still shook while the doll moved: in the walk, 3.4% of drawn points jumped back and forth by more than 1 mm from one frame to the next. Now it is about 0.3%:
 
 | Fix | Where |
@@ -62,7 +64,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
-**Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
+**Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Clothes, Fabric; `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
 
 **Button-up shirts.** Six styles share one front (`BUTTONED`, `fasten()` and `rows()` in `garments.js`): `shirt`, `flannel`, `fitted`, `camp`, `grandad` (band collar) and `shirtdress`. What to know:
 - The two fronts overlap by 1.7 cm past the middle. Each done-up button is a `pin`: the solver keeps those two points together, one cloth thickness apart. `undone` opens buttons from the top down.
@@ -88,7 +90,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 The closing is drawn, not cut: `slant()` in `shaders.js` and `frog()` in `garments.js` share one curve, so change both. `hook` is the share of the collar's height that is sewn shut. The front neckline has to be 6 to 7 cm deep: at 4.5 the front rides up in a fold under the collar.
 
-**Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
+**Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already under Clothes, Fit, headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
 
 **A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.
 
