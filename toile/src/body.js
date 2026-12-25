@@ -1,6 +1,12 @@
-import { lerp, smooth, clamp } from './math.js?v=f7fc8982bb';
+import { lerp, smooth, clamp } from './math.js?v=9edaccc82b';
 
 const LEVEL = .01, TYPES = { int16: Int16Array, uint16: Uint16Array, float32: Float32Array, uint8: Uint8Array, int8: Int8Array };
+
+/**
+ * How the feminine figure differs from MakeHuman's, whose shoulders are wider and higher and whose hips are wider than those of the women measured
+ * in Japan, Korea, China and Hong Kong (HANDOFF, "Shoulders and hips"). Shares of the width across the upper arms and the hips; drop in metres.
+ */
+const NATURAL = { shoulders: .92, hips: .945, drop: .016 };
 
 export class Body {
   constructor(meta, buf) {
@@ -27,12 +33,16 @@ export class Body {
     this.torsoW = Float32Array.from({ length: this.n }, (_, i) => {
       let w = 0; for (let k = 0; k < 4; k++) if (seg[this.a.skinIndex[i * 4 + k]] === 0) w += this.a.skinWeight[i * 4 + k]; return w / 255;
     });
+    // how much each point belongs to the arms, and to the trunk: what is left is head and legs
+    this.isArm = meta.bones.map(b => /^(upperarm|lowerarm|wrist|finger)/.test(b)); const trunk = meta.bones.map(b => /^(root|spine|clavicle|shoulder)/.test(b));
+    const share = set => Float32Array.from({ length: this.n }, (_, i) => { let w = 0; for (let k = 0; k < 4; k++) if (set[this.a.skinIndex[i * 4 + k]]) w += this.a.skinWeight[i * 4 + k]; return w / 255; });
+    this.armW = share(this.isArm); this.trunkW = share(trunk);
   }
 
   joint(name, out = this.joints) { const i = this.bi[name] * 3; return [out[i], out[i + 1], out[i + 2]]; }
 
-  /** sex 0 feminine .. 1 masculine; weight, muscle -1..1; legs, head are scale factors */
-  shape({ sex = 0, weight = 0, muscle = 0, legs = 1, head = 1 } = {}) {
+  /** sex 0 feminine .. 1 masculine; weight, muscle -1..1; legs, head, shoulders are scale factors */
+  shape({ sex = 0, weight = 0, muscle = 0, legs = 1, head = 1, shoulders = 1 } = {}) {
     const { a, rest, joints } = this, S = this.meta.scale;
     const w = [];
     for (const [g, k] of [['f', 1 - sex], ['m', sex]])
@@ -45,6 +55,7 @@ export class Body {
       for (let i = 0; i < p.length; i++) rest[i] += p[i] * x / S;
       for (let i = 0; i < j.length; i++) joints[i] += j[i] * x;
     }
+    this.widths(shoulders * lerp(NATURAL.shoulders, 1, sex), lerp(NATURAL.hips, 1, sex), NATURAL.drop * (1 - sex));
     const hip = this.joint('upperleg01.L')[1], [hx, hy, hz] = this.joint('neck03');
     const hb = this.bi.head, nb = this.bi.neck03;
     const stretch = (arr, i, hw) => {
@@ -68,6 +79,24 @@ export class Body {
     this._slices = new Map(); this._levels = null;
     normals(rest, this.tris, this.restNrm ||= new Float32Array(this.n * 3));
     return this;
+  }
+
+  /**
+   * Sets the width across the upper arms and the hips, and lowers the shoulders by drop. The arms move sideways whole, so they keep their thickness, and the
+   * trunk gives way evenly between the neck and the arm, fading out down the ribs. The leg joints stay, so the feet do too.
+   */
+  widths(shoulders, hips, drop) {
+    const { rest, joints, armW, trunkW, isArm } = this, S = this.joint('upperarm01.L'), hip = this.joint('upperleg01.L')[1], knee = this.joint('lowerleg01.L')[1], NECK = .04;
+    const move = this.spread = S[0] * 1.37 * (shoulders - 1); // from the joint to the outside of the arm is another 37%
+    const pull = (x, y) => clamp((Math.abs(x) - NECK) / (S[0] - NECK), 0, 1) * smooth(S[1] - .15, S[1] - .02, y);
+    for (let v = 0, i = 0; v < this.n; v++, i += 3) {
+      const x = rest[i], y = rest[i + 1], at = hips === 1 ? 0 : smooth(knee, hip - .08, y) * smooth(hip + .16, hip - .02, y) * (1 - armW[v]);
+      const go = armW[v] + trunkW[v] * pull(x, y); rest[i] = x * (1 + (hips - 1) * at) + Math.sign(x) * move * go; rest[i + 1] = y - drop * go;
+    }
+    for (let b = 0, i = 0; b < this.nb; b++, i += 3) {
+      if (!isArm[b] && !/^(clav|should)/.test(this.meta.bones[b])) continue;
+      const go = isArm[b] ? 1 : pull(joints[i], joints[i + 1]); joints[i] += Math.sign(joints[i]) * move * go; joints[i + 1] -= drop * go;
+    }
   }
 
   /** M: per bone row-major 3x4 (rotation, posed joint position). Fills pos and nrm. */

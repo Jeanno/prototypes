@@ -1,8 +1,8 @@
-// every garment on its own and every outfit, standing and moving: falls apart, NaN, stretch, sunk, crossings
+// every garment on its own and every outfit, standing and moving (SHAPE='{"shoulders":0.88}' for another doll): falls apart, NaN, stretch, sunk, crossings
 import {engine} from './lib.mjs';import {tangle} from './tangle.mjs';globalThis.document={createElement:()=>({getContext:()=>({})})};
 const {POSES}=await import('../../src/poses.js'),{OUTFITS,fresh}=await import('../../src/looks.js'),{GARMENTS}=await import('../../src/garments.js');
 const k=+process.argv[2],of=+process.argv[3];const L=[...Object.keys(GARMENTS).map(g=>[g,[g]]),...OUTFITS.map(o=>['* '+o.name,Object.entries(o.wear).filter(([s])=>s!=='shoes').map(q=>q[1]).filter(g=>GARMENTS[g])])].filter((_,i)=>i%of===k);
-for(const [name,w] of L){try{const e=engine();e.setShape({});e.setPose(e.rig.build(POSES.walk));e.dress(w.map(type=>{const f=fresh(type);return{type,fabric:f.fabric,params:f.params}}),true,'normal');e.setShoes('walk');let f=0;while(f<170&&e.tick())f++;const C=e.cloth;let bad=0,st=0,deep=0,fall=0;
+for(const [name,w] of L){try{const e=engine();e.setShape(JSON.parse(process.env.SHAPE||'{}'));e.setPose(e.rig.build(POSES.walk));e.dress(w.map(type=>{const f=fresh(type);return{type,fabric:f.fabric,params:f.params}}),true,'normal');e.setShoes('walk');let f=0;while(f<170&&e.tick())f++;const C=e.cloth;let bad=0,st=0,deep=0,fall=0;
  for(let i=0;i<C.n*3;i++)if(!Number.isFinite(C.x[i]))bad++;for(let q=0;q<C.eL.length;q++){const a=C.eI[q*2]*3,c=C.eI[q*2+1]*3;if(Math.hypot(C.x[a]-C.x[c],C.x[a+1]-C.x[c+1],C.x[a+2]-C.x[c+2])/C.eL[q]>1.15)st++}
  for(let i=0;i<C.n;i++)if(C.hasC[i]){const q=i*9,d=(C.x[i*3]-C.cp[q])*C.cp[q+3]+(C.x[i*3+1]-C.cp[q+1])*C.cp[q+4]+(C.x[i*3+2]-C.cp[q+2])*C.cp[q+5];if(d<-.004)deep++}
  const tops=e.list.map(g=>{let h=-9,l=9;for(let i=g.at;i<g.at+g.mesh.n;i++){h=Math.max(h,C.x[i*3+1]);l=Math.min(l,C.x[i*3+1])}return l.toFixed(2)+'-'+h.toFixed(2)});const T=tangle(C);

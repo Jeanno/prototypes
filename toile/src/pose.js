@@ -1,4 +1,4 @@
-import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=f7fc8982bb';
+import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=9edaccc82b';
 
 export const JOINTS = ['pelvis', 'waist', 'chest', 'neck', 'head',
   ...['L', 'R'].flatMap(s => ['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe'].map(j => j + s))];
@@ -12,6 +12,7 @@ export class Rig {
   constructor(body) { this.body = body; this.refresh(); }
 
   refresh() {
+    this.part = Math.max(0, -this.body.spread - .01) / .5; // narrower shoulders bring the hands nearer the hips: hanging arms open by this slope
     const J = n => this.body.joint(n), dir = (a, b) => norm(sub(J(b), J(a)));
     this.ax = {};
     for (const s of ['L', 'R']) {
@@ -104,10 +105,10 @@ export class Rig {
     for (const [s, m] of [['L', 1], ['R', -1]]) {
       const flip = d => [d[0] * m, d[1], d[2]], arm = p['arm' + s] || p.arm, leg = p['leg' + s] || p.leg;
       if (arm) {
-        const up = norm(arm[0]), lift = smooth(-.35, .95, up[1]);
+        const open = d => { d = norm(d); return norm([d[0] + this.part * smooth(-.3, -.8, d[1]), d[1], d[2]]); }, up = open(arm[0]), lift = smooth(-.35, .95, up[1]);
         q['clav' + s] = euler(0, m * -10 * clamp(up[2], -1, 1) * (1 - lift), m * 24 * lift);
         const inv = qinv(q['clav' + s]);
-        [q['arm' + s], q['fore' + s]] = this.limb(s, 'arm', qrot(inv, flip(up)), qrot(inv, flip(norm(arm[1]))));
+        [q['arm' + s], q['fore' + s]] = this.limb(s, 'arm', qrot(inv, flip(up)), qrot(inv, flip(open(arm[1]))));
       }
       if (leg) [q['thigh' + s], q['shin' + s]] = this.limb(s, 'leg', qrot(hip, flip(leg[0])), qrot(hip, flip(leg[1])));
       q['hand' + s] = this.handTurn(s, p['hand' + s] || p.hand || [0, 0, 0]);

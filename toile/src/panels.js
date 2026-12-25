@@ -1,15 +1,15 @@
-import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=f7fc8982bb';
-import { FABRICS } from './fabrics.js?v=f7fc8982bb';
-import { GARMENTS } from './garments.js?v=f7fc8982bb';
-import { SHOES } from './shoes.js?v=f7fc8982bb';
-import { POSES, MOTIONS } from './poses.js?v=f7fc8982bb';
-import { PRINTS } from './view.js?v=f7fc8982bb';
-import { GRIPS } from './posing.js?v=f7fc8982bb';
-import { LENSES, VIEWS } from './stage.js?v=f7fc8982bb';
-import { THUMBS } from './thumbs.js?v=f7fc8982bb';
-import { FITS, chosen, choose } from './fits.js?v=f7fc8982bb';
-import { HATS } from './hats.js?v=f7fc8982bb';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=f7fc8982bb';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=9edaccc82b';
+import { FABRICS } from './fabrics.js?v=9edaccc82b';
+import { GARMENTS } from './garments.js?v=9edaccc82b';
+import { SHOES } from './shoes.js?v=9edaccc82b';
+import { POSES, MOTIONS } from './poses.js?v=9edaccc82b';
+import { PRINTS } from './view.js?v=9edaccc82b';
+import { GRIPS } from './posing.js?v=9edaccc82b';
+import { LENSES, VIEWS } from './stage.js?v=9edaccc82b';
+import { THUMBS } from './thumbs.js?v=9edaccc82b';
+import { FITS, chosen, choose } from './fits.js?v=9edaccc82b';
+import { HATS } from './hats.js?v=9edaccc82b';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=9edaccc82b';
 
 export const TABS = [['clothes', 'Clothes'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Light & style']];
 /** The parts of the Clothes tab: choosing a garment, then working on it. The first has the tab's own key. */
@@ -116,7 +116,7 @@ export const panels = {
     const S = app.S, B = S.shape, A = app.start, T = (id, label, k, min, max, show) => tape({ id, label, min, max, value: B[k], show, on: x => app.edit(() => { B[k] = x; }), done: app.commit, base: A.shape[k], reset: () => app.change(() => { B[k] = A.shape[k]; }) }), side = (a, b) => x => Math.abs(x) < .03 ? 'Average' : (x < 0 ? a : b) + ' ' + Math.round(Math.abs(x) * 100) + '%';
     return [
       all(app), sec('See-through', tape({ id: 'ghost', label: 'Doll opacity', min: 0, max: 1, value: S.style.ghost, show: x => x < .01 ? 'Hidden' : x > .99 ? 'Solid' : pct(x), on: x => app.edit(() => { S.style.ghost = x < .01 ? 0 : x > .99 ? 1 : x; }), done: app.commit, base: A.style.ghost, reset: () => app.change(() => { S.style.ghost = A.style.ghost; }) })),
-      sec('Body', T('b-sex', 'Feminine to masculine', 'sex', 0, 1, pct), T('b-weight', 'Weight', 'weight', -1, 1, side('Lighter', 'Heavier')), T('b-muscle', 'Muscle', 'muscle', -1, 1, side('Softer', 'Stronger')), T('b-legs', 'Leg length', 'legs', .85, 1.3, pct), T('b-head', 'Head size', 'head', .75, 1.35, pct),
+      sec('Body', T('b-sex', 'Feminine to masculine', 'sex', 0, 1, pct), T('b-weight', 'Weight', 'weight', -1, 1, side('Lighter', 'Heavier')), T('b-muscle', 'Muscle', 'muscle', -1, 1, side('Softer', 'Stronger')), T('b-shoulders', 'Shoulder width', 'shoulders', .88, 1.2, pct), T('b-legs', 'Leg length', 'legs', .85, 1.3, pct), T('b-head', 'Head size', 'head', .75, 1.35, pct),
         h('p.note', { id: 'heads' }, app.heads()), chips('proportion', [['real', 'Lifelike'], ['hero', 'Heroic'], ['fashion', 'Fashion figure'], ['stylised', 'Stylised']], '', k => app.change(() => Object.assign(B, { real: { legs: 1, head: 1 }, hero: { legs: 1.07, head: .92 }, fashion: { legs: 1.2, head: .94 }, stylised: { legs: 1, head: 1.28 } }[k])))),
       h('section', {}, plain(app, 'guides', 'Proportion guide'), chips('guides', [[false, 'Off'], [true, 'Head heights']], S.guides, k => app.change(() => { S.guides = k; }))),
     ];
