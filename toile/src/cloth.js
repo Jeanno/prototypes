@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=4629981084';
-import { normals } from './body.js?v=4629981084';
-import { Flesh, Grid, Pairs } from './flesh.js?v=4629981084';
-import { Wind } from './wind.js?v=4629981084';
+import { smooth, clamp } from './math.js?v=bd3ebeaf39';
+import { normals } from './body.js?v=bd3ebeaf39';
+import { Flesh, Grid, Pairs } from './flesh.js?v=bd3ebeaf39';
+import { Wind } from './wind.js?v=bd3ebeaf39';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 /** The stool: thickness of the seat, and how far its edge is rounded. */
@@ -188,13 +188,13 @@ export class Cloth {
   bind(b1, bn) {
     const H = [], { body } = this;
     const S = this.stays = [], firm = this.firm = new Float32Array(this.n).fill(MAXPUSH);
-    for (const g of this.garments) { const under = this.garments.reduce((a, q) => q.layer < g.layer && q.mesh.flush?.length ? a + q.fabric.thick + .003 : a, 0); for (const [k, i] of [...g.mesh.hold, ...g.mesh.stay || []].entries()) {
+    for (const g of this.garments) { const under = this.garments.reduce((a, q) => q.layer < g.layer && q.mesh.flush?.length ? a + q.fabric.thick + .003 : a, 0); g.over = g.mesh.holdKind === 'strap' && this.garments.some(q => q.layer < g.layer && q.mesh.panels.some(p => p.name === 'CollarFall')); const room = g.over ? .012 : 0; /* a coat's neck goes round the collar of a shirt */ for (const [k, i] of [...g.mesh.hold, ...g.mesh.stay || []].entries()) {
       const p = g.at + i, q = g.mesh.x.slice(i * 3, i * 3 + 3);
       let best = 9, bv = 0;
       for (let v = 0; v < body.meta.bodyVerts; v++) { if ((g.mesh.holdKind === 'waist' || g.mesh.holdKind === 'belt') && (body.region[v] === 1 || body.region[v] === 2)) continue; const d = (b1[v * 3] - q[0]) ** 2 + (b1[v * 3 + 1] - q[1]) ** 2 + (b1[v * 3 + 2] - q[2]) ** 2; if (d < best) { best = d; bv = v; } }
       const r = this.closest(q[0], q[1], q[2], bv, b1), n = [0, 1, 2].map(k => bn[r.a * 3 + k] * r.u + bn[r.b * 3 + k] * r.v + bn[r.c * 3 + k] * r.w);
       const off = (q[0] - r.x) * n[0] + (q[1] - r.y) * n[1] + (q[2] - r.z) * n[2];
-      const tie = { p, a: r.a, b: r.b, c: r.c, u: r.u, v: r.v, w: r.w, off: g.mesh.flush?.includes(i) ? SKIN + this.th[p] + .001 + under : Math.max(off, SKIN + this.th[p]) };
+      const tie = { p, a: r.a, b: r.b, c: r.c, u: r.u, v: r.v, w: r.w, off: g.mesh.flush?.includes(i) ? SKIN + this.th[p] + .001 + under : Math.max(off, SKIN + this.th[p]) + room };
       if (k < g.mesh.hold.length) { H.push(tie); this.w[p] = 0; } else S.push(tie);
     } }
     // a heavy skirt pulls the bodice in harder than MAXPUSH, a little deeper with each turn

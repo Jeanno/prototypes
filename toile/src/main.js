@@ -1,19 +1,19 @@
-import { Body } from './body.js?v=4629981084';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=4629981084';
-import { POSES, MOTIONS } from './poses.js?v=4629981084';
-import { GARMENTS } from './garments.js?v=4629981084';
-import { FABRICS } from './fabrics.js?v=4629981084';
-import { SHOES } from './shoes.js?v=4629981084';
-import { HATS } from './hats.js?v=4629981084';
-import { View, PRINTS } from './view.js?v=4629981084';
-import { Playback } from './playback.js?v=4629981084';
-import { Stage, LENSES, VIEWS } from './stage.js?v=4629981084';
-import { Posing, GRIPS } from './posing.js?v=4629981084';
-import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=4629981084';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=4629981084';
-import { h, icon, chips, off } from './ui.js?v=4629981084';
-import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=4629981084';
-import { clamp } from './math.js?v=4629981084';
+import { Body } from './body.js?v=bd3ebeaf39';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=bd3ebeaf39';
+import { POSES, MOTIONS } from './poses.js?v=bd3ebeaf39';
+import { GARMENTS } from './garments.js?v=bd3ebeaf39';
+import { FABRICS } from './fabrics.js?v=bd3ebeaf39';
+import { SHOES } from './shoes.js?v=bd3ebeaf39';
+import { HATS } from './hats.js?v=bd3ebeaf39';
+import { View, PRINTS } from './view.js?v=bd3ebeaf39';
+import { Playback } from './playback.js?v=bd3ebeaf39';
+import { Stage, LENSES, VIEWS } from './stage.js?v=bd3ebeaf39';
+import { Posing, GRIPS } from './posing.js?v=bd3ebeaf39';
+import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=bd3ebeaf39';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=bd3ebeaf39';
+import { h, icon, chips, off } from './ui.js?v=bd3ebeaf39';
+import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=bd3ebeaf39';
+import { clamp } from './math.js?v=bd3ebeaf39';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -254,8 +254,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=4629981084'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=4629981084', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=bd3ebeaf39'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=bd3ebeaf39', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 // ---- language: the page is written in English and put into the chosen language, see i18n.js
