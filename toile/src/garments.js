@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=4e41e5e534';
-import { Draft, curve, polyLen } from './pattern.js?v=4e41e5e534';
-import { flat, scarf, apron, along } from './draped.js?v=4e41e5e534';
-import { creases } from './creases.js?v=4e41e5e534';
-import { Near } from './flesh.js?v=4e41e5e534';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=131138ebaa';
+import { Draft, curve, polyLen } from './pattern.js?v=131138ebaa';
+import { flat, scarf, apron, along } from './draped.js?v=131138ebaa';
+import { creases } from './creases.js?v=131138ebaa';
+import { Near } from './flesh.js?v=131138ebaa';
 
 const PI = Math.PI;
 
@@ -147,7 +147,8 @@ function bodice(D, F, o) {
 
   const half1 = (dep, v, back) => { const k = back ? kB : kF, nl = raise(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v), k); return { hole: raise(hole(back), k), sh: raise([[xs, yS], [neckX, yN]], k), nk: rev(nl) }; };
   const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
-  const x0 = o.wrap ? ov : o.open ? -cm(o.overlap ?? 0) : 0, lapW = cm(o.wrap || o.overlap || 0), up1 = o.lapel ? .016 : o.edging ? .013 : o.overlap ? .007 : .011, lift = x => lapW ? up1 * smooth(lapW + .1, lapW + .04, x) : 0, over = (x, y, g) => place(1)(x, y, g + lift(x)); // the left front laps over the right
+  const x0 = o.wrap ? ov : o.open ? -cm(o.overlap ?? 0) : 0, lapW = cm(o.wrap || o.overlap || 0), up1 = o.lapel ? .016 : o.edging ? .013 : o.overlap ? .007 : .011, xh = o.across ? Math.min(x0, -hemHalf * o.across) : x0, // the edge runs out to the far side seam below the waist
+    lapAt = y => lapW && y < yw ? lerp(lapW, -xh, clamp((yw - y) / (yw - hem), 0, 1)) : lapW, lift = (x, y = 9) => lapW ? up1 * smooth(lapAt(y) + .1, lapAt(y) + .04, x) : 0, over = (x, y, g) => place(1)(x, y, g + lift(x, y)); // the left front laps over the right
   // a side seam left open below the slit
   const ySlit = o.slit ? Math.min(hem + cm(o.slit), ys - .12) : 0, cutAt = p => { let i = p.findIndex(q => q[1] >= ySlit); const a = p[i - 1], b = p[i], t = (ySlit - a[1]) / (b[1] - a[1]), m = [lerp(a[0], b[0], t), ySlit]; return [p.slice(0, i).concat([m]), [m].concat(p.slice(i))]; };
   const [low, high] = o.slit ? cutAt(sideUp) : [null, sideUp], up = (n, M = p => p) => low ? [['slit' + n, M(low)], ['side' + n, M(high)]] : [['side' + n, M(high)]], down = n => up(n, mir).reverse();
@@ -155,8 +156,8 @@ function bodice(D, F, o) {
     const cf = fr.nk.at(-1), holes = o.buttons ? buttons(D, o, x0, hem, o.wrap ? yw - .008 : cf[1] - (o.collar ? .06 : .018) * o.tall, o.wrap || !o.collar ? 0 : 1, ribH) : null, band = o.band ? cm(o.band) : 0, knit = band && (x => away(fr.nk, x[0], x[1]) < band);
     for (const s of [1, -1]) {
       const M = s > 0 ? p => p : mir, n = s > 0 ? 'FrontL' : 'FrontR';
-      const e = [['hem', M(hemLine(x0))], ...up('', M), ['hole', M(fr.hole)], ['shoulder', M(fr.sh)], ['neck', M(fr.nk)], ...(!o.wrap && x0 ? [['ext', M([cf, [x0, cf[1]]])]] : []), ['centre', M([o.wrap ? cf : [x0, cf[1]], [x0, hem]])]];
-      D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: (lapW || o.lapel) && (x => s * x < lapW + .04 || o.lapel ? s > 0 ? 4 : 2 : 0),
+      const e = [['hem', M(hemLine(xh))], ...up('', M), ['hole', M(fr.hole)], ['shoulder', M(fr.sh)], ['neck', M(fr.nk)], ...(!o.wrap && x0 ? [['ext', M([cf, [x0, cf[1]]])]] : []), ['centre', M([o.wrap ? cf : [x0, cf[1]], [xh, hem]])]];
+      D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: (lapW || o.lapel) && ((x, y) => s * x < lapAt(y) + .04 || o.lapel ? s > 0 ? 4 : 2 : 0),
         ...(band && { firm: (x, y) => s * x < x0 + band || knit([x, y]) ? 12 : 1 }), ...(holes && { placket: s, firm: (x, y) => band && (s * x < -x0 + .004 || knit([x, y])) ? 16 : s * x < -x0 + .004 ? 5 : 1, fix: h => rows(holes, hem + .02, cf[1] - .02, h).map(y => [0, y]) }) });
     }
   } else D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', mir(fr.hole)], ...down('R')], place(1), stT(kF));
@@ -581,13 +582,13 @@ export const GARMENTS = {
   schoolqipao: { name: 'School qipao', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('length', 'Length', 75, 125, 1), FITS, R('slit', 'Side slit', 0, 40, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 6, .5)],
     def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 7.5, neckWide: -.7, neckBack: .4, neckLow: 2.4, shoulder: 0, collar: 'band', stand: 4, slant: .25, cross: .5, lean: .18, pressed: true } },
   wrapdress: { name: 'Wrap dress', slot: 'top', layer: 2, fabric: 'jersey', dress: true, params: [R('length', 'Length', 80, 140, 1), FITS, R('flare', 'Flare', 0, 160, 5), R('sleeve', 'Sleeve', 8, 66, 1)],
-    def: { length: 108, ease: 5, shape: 1, flare: 60, sleeve: 40, sleeveEase: 6, neckWide: 2.2, neckBack: 1.5, shoulder: 0, open: true, wrap: 15 } },
+    def: { length: 108, ease: 5, shape: 1, flare: 60, sleeve: 40, sleeveEase: 6, neckWide: 2.2, neckBack: 1.5, shoulder: 0, open: true, across: .85, wrap: 15 } },
   robe: { name: 'Robe', slot: 'top', layer: 2, fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 150, 1), FITS, R('sleeve', 'Sleeve', 25, 70, 1), R('sleeveFlare', 'Sleeve width', 0, 90, 2)],
-    def: { length: 128, ease: 26, flare: 50, sleeve: 58, sleeveFlare: 56, sleeveEase: 8, neckWide: 1.5, neckBack: 1, shoulder: 3, open: true, wrap: 15 } },
+    def: { length: 128, ease: 26, flare: 50, sleeve: 58, sleeveFlare: 56, sleeveEase: 8, neckWide: 1.5, neckBack: 1, shoulder: 3, open: true, across: .9, wrap: 18 } },
   kimono: { name: 'Kimono', slot: 'top', layer: 2, fabric: 'brocade', dress: true, params: [R('length', 'Length', 90, 140, 1), FITS, R('sleeve', 'Sleeve', 30, 64, 1), R('sleeveFlare', 'Sleeve depth', 10, 110, 5)],
-    def: { length: 132, ease: 16, shape: .6, sleeve: 50, sleeveFlare: 60, sleeveEase: 8, neckWide: 1.8, neckBack: 2.5, shoulder: 5, open: true, wrap: 17, edging: 5.5 } },
+    def: { length: 132, ease: 16, shape: .6, sleeve: 50, sleeveFlare: 60, sleeveEase: 8, neckWide: 1.8, neckBack: 2.5, shoulder: 5, open: true, across: .9, wrap: 20, edging: 5.5 } },
   hanfu: { name: 'Hanfu robe', slot: 'top', layer: 2, fabric: 'silk', dress: true, params: [R('length', 'Length', 90, 142, 1), FITS, R('sleeveFlare', 'Sleeve depth', 20, 140, 5), R('flare', 'Flare', 0, 160, 5)],
-    def: { length: 134, ease: 18, shape: .5, flare: 70, sleeve: 66, sleeveFlare: 95, sleeveEase: 8, neckWide: 1.6, neckBack: 1.5, shoulder: 3, open: true, wrap: 17, edging: 5 } },
+    def: { length: 134, ease: 18, shape: .5, flare: 70, sleeve: 66, sleeveFlare: 95, sleeveEase: 8, neckWide: 1.6, neckBack: 1.5, shoulder: 3, open: true, across: .9, wrap: 20, edging: 5 } },
   kurta: { name: 'Kurta', slot: 'top', layer: 2, loose: 1, fabric: 'linen', params: [R('length', 'Length', 70, 130, 1), FITS, R('slit', 'Side slit', 0, 60, 1), R('sleeve', 'Sleeve', 8, 66, 1)],
     def: { length: 96, ease: 16, shape: .5, flare: 8, slit: 34, sleeve: 54, sleeveEase: 9, neck: 7, neckWide: .5, neckBack: 1, shoulder: 1, collar: 'band', stand: 3 } },
   chiton: { name: 'Chiton', slot: 'top', layer: 2, block: 'flat', fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 140, 1), R('width', 'Half width', 35, 80, 1), R('pin', 'Pinned out to', 10, 40, 1)],
