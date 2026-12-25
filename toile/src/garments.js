@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=c98449de41';
-import { Draft, curve, polyLen } from './pattern.js?v=c98449de41';
-import { flat, scarf, apron, along } from './draped.js?v=c98449de41';
-import { creases } from './creases.js?v=c98449de41';
-import { Near } from './flesh.js?v=c98449de41';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=4629981084';
+import { Draft, curve, polyLen } from './pattern.js?v=4629981084';
+import { flat, scarf, apron, along } from './draped.js?v=4629981084';
+import { creases } from './creases.js?v=4629981084';
+import { Near } from './flesh.js?v=4629981084';
 
 const PI = Math.PI;
 
@@ -160,6 +160,7 @@ function bodice(D, F, o) {
   const neckLine = (dep, v) => {
     const y0 = yN - dep;
     if (v) return curve([0, y0], [neckX * .52, lerp(y0, yN, .5)], [neckX, yN]);
+    if (dep < 0) return Array.from({ length: 15 }, (_, i) => { const x = neckX * i / 14; return [x, yN - dep * smooth(neckX, neckX * .2, x)]; }); // the stand of a turned-back collar
     const p = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI / 2, q = o.square ? .45 : .86; p.push([neckX * Math.sin(a) ** q, y0 + dep * (1 - Math.cos(a) ** q)]); } return p;
   };
   const hole = back => { const c = chest + (back ? .006 : -.004); return curve([hwA, ys], [lerp(c, hwA, .3), lerp(ys, yS, .13)], [c, lerp(ys, yS, .42)], [xs, yS]); };
@@ -167,7 +168,7 @@ function bodice(D, F, o) {
   const yw = wy + cm(o.wrapAt ?? 2), ov = -cm(o.wrap || 0), sideUp = rev(side);
   const hemLine = x0 => tail ? Array.from({ length: 17 }, (_, i) => { const x = lerp(x0, hemHalf, i / 16); return [x, hem + tail * smooth(.35, 1, Math.abs(x) / hemHalf)]; }) : [[x0, hem], [hemHalf, hem]]; // shirt tails are cut up at the sides
 
-  const fall = !o.sleeve || o.lapel && !o.buttons || o.collar === 'shirt' || o.cross ? cm(o.neckFall || 0) : .025; // the front is this much shorter than the back beside the neck, or it stands up there in a point; shirt collars and open lapels need the length, and so does what hangs from its whole shoulder seam
+  const fall = !o.sleeve || o.lapel || o.collar === 'shirt' || o.cross ? cm(o.neckFall || 0) : .025; // the front is this much shorter than the back beside the neck, or it stands up there in a point; shirt collars and open lapels need the length, and so does what hangs from its whole shoulder seam
   const trim = o.sleeve ? 0 : .01, tr = y => trim * smooth(yN - .09, yN, y); // straps lie on the skin, so they are cut shorter than the line of the shoulder seam
   const half1 = (dep, v, back) => { const k = back ? kB : kF, drop = back ? trim : fall + trim, low = p => p.map(([x, y]) => [x, y - drop * smooth(yN - .09, yN, y)]), nl = raise(low(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v)), k); return { hole: raise(hole(back).map(([x, y]) => [x, y - tr(y)]), k), sh: raise([[xs, yS - tr(yS)], [neckX, yN - drop]], k), nk: rev(nl) }; };
   const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
@@ -597,7 +598,7 @@ export const GARMENTS = {
   fitted: { name: 'Fitted shirt', slot: 'top', layer: 2, fabric: 'cotton', params: [R('length', 'Length', 45, 85, 1), R('ease', 'Ease', 2, 24, 1), UNDONE, R('sleeve', 'Sleeve', 14, 64, 1), R('fall', 'Collar', 4, 9, .5)],
     def: { ...BUTTONED, length: 60, ease: 6, shape: .9, sleeve: 58, cuff: 7, neck: 7, neckWide: .4, neckBack: 1.2, sleeveEase: 4, shoulder: 0, cap: .85, collar: 'shirt', fall: 6, tail: 5, undone: 2 } },
   camp: { name: 'Camp shirt', slot: 'top', layer: 2, fabric: 'linen', params: [R('length', 'Length', 45, 90, 1), FITS, UNDONE, R('sleeve', 'Sleeve', 10, 40, 1), R('lapel', 'Collar width', 4, 9, .5)],
-    def: { ...BUTTONED, overlap: 0, wrap: 1.7, wrapAt: 17, lapel: 6, length: 59, ease: 24, sleeve: 23, neckWide: 1, neckBack: 1, sleeveEase: 14, shoulder: 2, pockets: 1 } },
+    def: { ...BUTTONED, overlap: 0, wrap: 1.7, wrapAt: 17, lapel: 6, length: 59, ease: 24, sleeve: 23, neckWide: 1, neckBack: -1.6, neckFall: 1, sleeveEase: 14, shoulder: 2, pockets: 1 } },
   grandad: { name: 'Band-collar shirt', slot: 'top', layer: 2, fabric: 'linen', params: [R('length', 'Length', 45, 105, 1), FITS, UNDONE, R('sleeve', 'Sleeve', 14, 64, 1), R('stand', 'Collar', 2, 5, .5)],
     def: { ...BUTTONED, length: 68, ease: 24, sleeve: 59, cuff: 5, neck: 7, neckWide: .6, neckBack: 1.2, sleeveEase: 9, shoulder: 1.5, collar: 'band', stand: 3, tail: 7, undone: 2 } },
   shirtdress: { name: 'Shirt dress', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('length', 'Length', 75, 135, 1), FITS, UNDONE, R('flare', 'Flare', 0, 100, 5), R('sleeve', 'Sleeve', 10, 64, 1)],
@@ -687,11 +688,11 @@ export const GARMENTS = {
   longknit: { name: 'Long open cardigan', slot: 'over', layer: 4, fabric: 'fineknit', params: [R('length', 'Length', 70, 130, 1), FITS, R('flare', 'Flare', 0, 80, 5), R('sleeve', 'Sleeve', 30, 66, 1)],
     def: { ...KNITTED, buttons: false, overlap: 0, length: 104, ease: 22, flare: 14, sleeve: 59, sleeveEase: 13, neck: 42, vneck: true, neckWide: 2.2, neckBack: 1, shoulder: 3, band: 4.5, ribs: .75, pockets: 2 } },
   shawlknit: { name: 'Shawl-collar cardigan', slot: 'over', layer: 4, fabric: 'chunkyknit', params: [R('length', 'Length', 52, 95, 1), FITS, KNOBS, R('sleeve', 'Sleeve', 30, 66, 1), R('lapel', 'Collar width', 5, 12, .5)],
-    def: { ...KNITTED, overlap: 0, wrap: 2, wrapAt: 6, lapel: 8.5, shawl: 1, length: 68, ease: 26, sleeve: 59, sleeveEase: 15, hemRib: 7, blouse: 2, neckWide: 1.8, neckBack: 1, shoulder: 3, band: 4, step: 10, button: 1.25, ribs: .8 } },
+    def: { ...KNITTED, overlap: 0, wrap: 2, wrapAt: 6, lapel: 8.5, shawl: 1, length: 68, ease: 26, sleeve: 59, sleeveEase: 15, hemRib: 7, blouse: 2, neckWide: 1.8, neckBack: 1, neckFall: 2.5, shoulder: 3, band: 4, step: 10, button: 1.25, ribs: .8 } },
   trench: { name: 'Trench coat', slot: 'over', layer: 4, fabric: 'denim', params: [R('length', 'Length', 80, 130, 1), FITS, R('flare', 'Flare', 0, 100, 5), R('lapel', 'Lapel width', 5, 12, .5)],
     def: { length: 108, ease: 26, shape: .4, flare: 40, sleeve: 58, sleeveEase: 15, neckWide: 1.8, neckBack: 1, shoulder: 2.5, open: true, wrap: 9, wrapAt: 6, lapel: 9 } },
   gownrobe: { name: 'Dressing gown', slot: 'over', layer: 4, fabric: 'fleece', params: [R('length', 'Length', 70, 135, 1), FITS, R('sleeve', 'Sleeve', 30, 64, 1), R('lapel', 'Collar width', 5, 13, .5)],
-    def: { length: 114, ease: 28, shape: .3, flare: 14, sleeve: 54, sleeveEase: 18, neckWide: 1.8, neckBack: 1, shoulder: 4, open: true, wrap: 13, lapel: 8.5, shawl: 1 } },
+    def: { length: 114, ease: 28, shape: .3, flare: 14, sleeve: 54, sleeveEase: 18, neckWide: 1.8, neckBack: -1.6, neckFall: 2, shoulder: 4, open: true, wrap: 13, lapel: 8.5, shawl: 1 } },
   haori: { name: 'Haori', slot: 'over', layer: 4, fabric: 'brocade', params: [R('length', 'Length', 55, 120, 1), FITS, R('sleeveFlare', 'Sleeve depth', 10, 90, 5)],
     def: { length: 84, ease: 28, sleeve: 50, sleeveFlare: 50, sleeveEase: 12, neck: 30, vneck: true, neckWide: 2, neckBack: 1.5, shoulder: 5, open: true, edging: 4 } },
   poncho: { name: 'Poncho', slot: 'over', layer: 4, block: 'flat', fabric: 'wool', params: [R('length', 'Length', 40, 120, 1), R('width', 'Half width', 40, 90, 1), R('point', 'Pointed hem', 0, 40, 1)],
