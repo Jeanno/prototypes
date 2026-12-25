@@ -20,7 +20,11 @@ export const back = (id, name, f, to) => h('button.back', { type: 'button', id: 
 /** A slider that pulls out like a tape measure. to/from map the stored value onto the slider. base: the value it starts with; reset: puts it back. */
 export function tape({ id, label, min, max, step = 'any', value, show = v => v, log, on, done, base, reset }) {
   const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), b = to(max), gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
-  const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { paint(); on(from(+inp.value)); }, onchange: () => done?.() });
+  const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { paint(); on(from(+inp.value)); }, onchange: () => { if (touched) inp.blur(); done?.(); } });
+  // Safari on iPhone does not drag the knob of a slider that has the focus (WebKit bug 266283), so a finger never leaves it focused
+  let touched = false; inp.addEventListener('touchstart', () => { touched = true; inp.blur(); }, { passive: true }); inp.addEventListener('keydown', () => { touched = false; });
+  // a swipe that turns out to scroll the panel must not leave the slider moved
+  let start = inp.value; inp.addEventListener('pointerdown', () => { start = inp.value; }); inp.addEventListener('pointercancel', () => { if (inp.value !== start) { inp.value = start; paint(); on(from(+start)); } });
   const paint = () => { const v = from(+inp.value); inp.style.setProperty('--p', (+inp.value - a) / (b - a)); out.textContent = show(v); inp.setAttribute('aria-valuetext', show(v)); if (undo) undo.classList.toggle('off', home === null || Math.abs(+inp.value - home) < gap * .51); };
   paint(); return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
 }
