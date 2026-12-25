@@ -167,6 +167,13 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 
 `shape.mjs` runs with a slowed solver too: at a third of the speed the leg slider was still 18 cm behind on letting go and took 4.3 s to catch up; now it is 1.3 cm behind and there in the next picture. A hanfu with a sash still tangles when its doll changes shape in a twirl; if over 3% of the points are crossed, the clothes are put on afresh.
 
+## Cloth on shoes
+
+- The solver lands cloth on the foot padded out to the shoe (`Cloth.shod()`), not on the shoe itself. True shoe contact was tried and dropped: a cuff that climbs over the collar or tongue cannot get back down, and rode up over the ankle in up to 48% of the walk. `tools/check/hem.mjs` counts this; no film is long enough to.
+- What still shows is settled in the drawing. `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each); `Shoe.near()` reads it, with the bend at the toes undone; `Surface.update()` lifts drawn points clear by it. Shoes are also drawn 14 mm deeper than they are (`uBack` in view.js), so laces and the collar edge stay under a cuff.
+- A long step now runs as two halves, and the search for touching cloth is done again in the second. Without that, with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut); now about 10. Test long steps with shoes on.
+- The page speeds in the table above were taken before this and are due another measurement on a quiet machine.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
@@ -197,6 +204,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt, leggings and the accordion skirt are normal |
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
+| `node toile/tools/check/hem.mjs` | Trousers on a walking doll: how often a cuff rides up over the ankle. Garments, cut scale, 1 for long steps. |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |

@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=5d333d6fa2';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=5d333d6fa2';
-import { MOTIONS } from './poses.js?v=5d333d6fa2';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=5d333d6fa2';
-import { transfer } from './pattern.js?v=5d333d6fa2';
-import { Cloth } from './cloth.js?v=5d333d6fa2';
-import { Surface } from './surface.js?v=5d333d6fa2';
-import { FABRICS } from './fabrics.js?v=5d333d6fa2';
-import { Shoe } from './shoes.js?v=5d333d6fa2';
-import { smooth, lerp, clamp } from './math.js?v=5d333d6fa2';
+import { Body } from './body.js?v=f7fc8982bb';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=f7fc8982bb';
+import { MOTIONS } from './poses.js?v=f7fc8982bb';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=f7fc8982bb';
+import { transfer } from './pattern.js?v=f7fc8982bb';
+import { Cloth } from './cloth.js?v=f7fc8982bb';
+import { Surface } from './surface.js?v=f7fc8982bb';
+import { FABRICS } from './fabrics.js?v=f7fc8982bb';
+import { Shoe } from './shoes.js?v=f7fc8982bb';
+import { smooth, lerp, clamp } from './math.js?v=f7fc8982bb';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -39,7 +39,7 @@ export class Engine {
   }
   /** Measures the new doll and cuts its clothes, a piece each frame, so that nothing on screen waits for it. A new shape drops the work and starts it again. */
   *refit() {
-    this.fit = new Fit(this.body); yield; const S = []; if (this.shoeType) for (const s of ['L', 'R']) { S.push(new Shoe(this.body, s, this.shoeType)); yield; } this.lace(S); if (this.want) this.ground(this.want); this.ride = null; yield;
+    this.fit = new Fit(this.body); yield; const S = []; if (this.shoeType) for (const s of ['L', 'R']) { const q = new Shoe(this.body, s, this.shoeType); S.push(q); yield; q.hull(); yield; } this.lace(S); if (this.want) this.ground(this.want); this.ride = null; yield;
     if (this.cloth.nHit > this.cloth.n * .03) { this.stale = false; return this.dress(this.items, this.tuck); } // tangled by now: put on afresh
     const cut = this.list.length ? yield* this.cutting(this.h) : null; this.stale = false; if (!cut) return; const old = this.list; this.hang(cut); if (!this.carryOver(old)) return this.dress(this.items, this.tuck); this.reload(); this.cloth.easeIn();
   }
@@ -264,7 +264,7 @@ export class Engine {
     C.cool = calm ? Math.min(1 - smooth(80, 170, this.since), 1 - smooth(0, 25, this.quiet)) : 1; if (calm) C.damping = lerp(1.5, 9, smooth(50, 170, this.since));
     if (this.quiet > 25 && this.detail && !this.refined && !this.stale && this.list.length && calm) {
       this.aside = true; if (!this.fineSurf && !(this.finer ||= this.fining()).next().done) return this.same = true; this.finer = null; this.remesh(true); return true; }
-    parts > 1 ? C.step(DT / parts, Math.ceil(8 / parts) + 1) : C.step(DT * span, (this.quality === 'fine' ? 12 : 8) * span);
+    parts > 1 ? C.step(DT / parts, Math.ceil(8 / parts) + 1) : C.step(DT * span, (this.quality === 'fine' ? 12 : 8) * span, span);
     if (calm && (C.speed < .012 && this.since > 40 || this.since > 260 || !C.n)) this.quiet++; else if (this.quiet && !calm) this.quiet = 0;
     return true;
   }
@@ -287,7 +287,8 @@ export class Engine {
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const C = this.cloth, r = C.ease(.15), st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
     const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null, skin = this.cloth.n ? this.cloth.beneath(seen.pos, seen.nrm) : null;
-    this.surfaces.forEach((s, i) => s.update(seen.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r, skin)); C.drawn = C.frames;
+    const feet = this.shoes && this.feet(seen.M)?.map((f, i) => ({ S: this.shoes[i], home: C.home, ...f }));
+    this.surfaces.forEach((s, i) => s.update(seen.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r, skin, feet)); C.drawn = C.frames;
     this.out.body = seen; return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

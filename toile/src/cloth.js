@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=5d333d6fa2';
-import { normals } from './body.js?v=5d333d6fa2';
-import { Flesh, Grid, Pairs } from './flesh.js?v=5d333d6fa2';
-import { Wind } from './wind.js?v=5d333d6fa2';
+import { smooth, clamp } from './math.js?v=f7fc8982bb';
+import { normals } from './body.js?v=f7fc8982bb';
+import { Flesh, Grid, Pairs } from './flesh.js?v=f7fc8982bb';
+import { Wind } from './wind.js?v=f7fc8982bb';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -582,22 +582,23 @@ export class Cloth {
 
   refreshNormals() { normals(this.x, this.tri, this.nrm); }
 
-  step(dt, sub) { const w = this.steps(dt, sub); while (!w.next().done); }
+  /** halves = 2: a long step. Where the skin lies is worked out once; touching cloth, which can move further, is looked for again in the second half. */
+  step(dt, sub, halves = 1) { for (let k = 0; k < halves; k++) { const w = this.steps(dt / halves, sub / halves, k, halves); while (!w.next().done); } }
   /** The same with places to stop, for the detailed stage: a step there takes so long that a change made meanwhile would have to wait. */
-  *steps(dt, sub) {
+  *steps(dt, sub, k0 = 0, m0 = 1) {
     if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.refreshNormals(); this.collide(); yield; if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt); yield;
+    this.time += dt; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
-      if (s % 5 === 4) yield; const f1 = (s + 1) / sub, f0 = s / sub;
+      if (s % 5 === 4) yield; const f1 = (k0 + (s + 1) / sub) / m0, f0 = (k0 + s / sub) / m0;
       for (let i = 0; i < n; i++) {
         const o = i * 3; if (!w[i]) { p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2]; continue; }
         let a = (v[o] + acc[o] * h) * damp, b = (v[o + 1] + acc[o + 1] * h - g * fall[i]) * damp, c = (v[o + 2] + acc[o + 2] * h) * damp;
-        const m = a * a + b * b + c * c; if (m > vmax * vmax) { const q = i * 9 + 6, top = vmax + (hasC[i] ? Math.hypot(cp[q], cp[q + 1], cp[q + 2]) / dt : 0), k = Math.min(1, top / Math.sqrt(m)); a *= k; b *= k; c *= k; } // on top of the speed of the skin beside it
+        const m = a * a + b * b + c * c; if (m > vmax * vmax) { const q = i * 9 + 6, top = vmax + (hasC[i] ? Math.hypot(cp[q], cp[q + 1], cp[q + 2]) / (dt * m0) : 0), k = Math.min(1, top / Math.sqrt(m)); a *= k; b *= k; c *= k; } // on top of the speed of the skin beside it
         p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
         x[o] += a * h; x[o + 1] += b * h; x[o + 2] += c * h;
       }
@@ -675,7 +676,7 @@ export class Cloth {
           let d = (x[o] - cp[q] - cp[q + 6] * f1) * nx + (x[o + 1] - cp[q + 1] - cp[q + 7] * f1) * ny + (x[o + 2] - cp[q + 2] - cp[q + 8] * f1) * nz - T - cpad[i];
           if (d + T > clip[i]) { const m = Math.min(d + T - clip[i], MAXPUSH); x[o] -= nx * m; x[o + 1] -= ny * m; x[o + 2] -= nz * m; d -= m; }
           if (d < 0) { // pushed out at most MAXPUSH a substep, on top of the way the skin itself comes
-            prop[i] = LEAN; d = Math.max(d, -firm[i] - Math.max(0, cp[q + 6] * nx + cp[q + 7] * ny + cp[q + 8] * nz) / sub); x[o] -= nx * d; x[o + 1] -= ny * d; x[o + 2] -= nz * d;
+            prop[i] = LEAN; d = Math.max(d, -firm[i] - Math.max(0, cp[q + 6] * nx + cp[q + 7] * ny + cp[q + 8] * nz) / (sub * m0)); x[o] -= nx * d; x[o + 1] -= ny * d; x[o + 2] -= nz * d;
             const e = f1 - f0; let tx = x[o] - p[o] - cp[q + 6] * e, ty = x[o + 1] - p[o + 1] - cp[q + 7] * e, tz = x[o + 2] - p[o + 2] - cp[q + 8] * e; const m = tx * nx + ty * ny + tz * nz; tx -= m * nx; ty -= m * ny; tz -= m * nz;
             const L = Math.sqrt(tx * tx + ty * ty + tz * tz); if (L > 1e-9) { const k = Math.min(1, -mu[i] * d / L); x[o] -= tx * k; x[o + 1] -= ty * k; x[o + 2] -= tz * k; }
           }
@@ -693,8 +694,9 @@ export class Cloth {
         v[a] += dx * wi; v[a + 1] += dy * wi; v[a + 2] += dz * wi; v[b] -= dx * wj; v[b + 1] -= dy * wj; v[b + 2] -= dz * wj;
       }
     }
+    if (k0 < m0 - 1) return;
     this.steady(); yield;
-    this.guard(dt); yield; this.crossings();
+    this.guard(dt * m0); yield; this.crossings();
     if (this.moving) { this.b0.set(this.b1); this.moving = false; this.bodyDirty = true; }
     let e = 0; for (let i = 0; i < n * 3; i++) e += v[i] * v[i];
     this.speed = Math.sqrt(e / n); this.frames++;
