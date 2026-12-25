@@ -180,6 +180,26 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 
 `shape.mjs` runs with a slowed solver too: at a third of the speed the leg slider was still 18 cm behind on letting go and took 4.3 s to catch up; now it is 1.3 cm behind and there in the next picture. A hanfu with a sash still tangles when its doll changes shape in a twirl; if over 3% of the points are crossed, the clothes are put on afresh.
 
+## Shoulders and hips
+
+The owner found the doll's shoulders very wide and asked for the body shape of Asian women, or a knob. Both are in: a new default and "Shoulder width" on the Doll tab (`shoulders`, 88 to 120%). MakeHuman's figure is changed in `widths()` in `body.js` (`NATURAL`), not in `data/body.*`, so rebuilding the data keeps it.
+
+| | Doll before | Doll now | Measured women |
+|---|---|---|---|
+| Across the upper arms, relaxed pose | 42.4 cm | 39.2 | Hong Kong 38.5, Japan 39.5 ([CityU](https://personal.cityu.edu.hk/meachan/Online%20Anthropometry/Chapter2/Ch2-17.htm), medians; the page names no survey) |
+| Top of the shoulder above the floor | 131 to 132 | 129.5 to 130.5 | Korea 130.5 at 160.5 cm tall; Japan 126.8 at 157.8 |
+| Hip breadth | 35.6 | 33.6 | Korea 32.3, Beijing 32.2, Shanghai 31.8, Japan 33.6 |
+| Hip girth | 93.3 | 89.9 | Korea 90.9, Japan 91.2 |
+| Chest breadth at the bust | 28.1 | about 26.6 | Korea 26.7, Japan 27.4 |
+
+Korea and China: women in their early twenties, 479 Korean, [Chang and Sohn 2010](https://koreascience.kr/article/JAKO201013354300243.pdf). Japan: 48 young women, [AIST/HQL 2003](https://www.airc.aist.go.jp/dhrt/fbodydb/2003_Statistics.pdf). The doll is 159.4 cm tall. Its legs are longer than measured (crotch at 75.6 cm, Japan 70.1) and were left alone.
+
+- Arms move sideways whole; the trunk gives way between neck and arm. Leg joints do not move, so the feet stay where the poses put them. The masculine figure is unchanged at 100%.
+- With narrower shoulders the hands would come within 1 cm of the hips and get under skirts. `Rig.part` opens hanging arms a little to keep the distance (3.5 cm in the walk). The page sends a named pose again when the shape changes; poses made by hand keep their angles.
+- Neck widths and cut-in armholes shrink with narrow shoulders (`part`, `inset` in `bodice()`), or straps got half as wide.
+- `SHAPE='{"shoulders":0.88}'` before `all.mjs` runs it on another doll.
+- The picker thumbnails were not redrawn: they show the wider shoulders.
+
 ## Cloth on shoes
 
 - The solver lands cloth on the foot padded out to the shoe (`Cloth.shod()`), not on the shoe itself. True shoe contact was tried and dropped: a cuff that climbs over the collar or tongue cannot get back down, and rode up over the ankle in up to 48% of the walk. `tools/check/hem.mjs` counts this; no film is long enough to.

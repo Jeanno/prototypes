@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=e0f1a43ddc';
-import { Draft, curve, polyLen } from './pattern.js?v=e0f1a43ddc';
-import { flat, scarf, apron, along } from './draped.js?v=e0f1a43ddc';
-import { creases } from './creases.js?v=e0f1a43ddc';
-import { Near } from './flesh.js?v=e0f1a43ddc';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=53dcda3bf0';
+import { Draft, curve, polyLen } from './pattern.js?v=53dcda3bf0';
+import { flat, scarf, apron, along } from './draped.js?v=53dcda3bf0';
+import { creases } from './creases.js?v=53dcda3bf0';
+import { Near } from './flesh.js?v=53dcda3bf0';
 
 const PI = Math.PI;
 
@@ -98,8 +98,10 @@ function bodice(D, F, o) {
   const { m } = F, gap = o.gap;
   const ys = m.underarm - cm(o.drop ?? 1.5) - .01, loopA = F.circ(ys);
   const C = loopA + cm(o.ease), hwA = C / 4;
-  const tipX = F.S[0] + .008 + cm(o.shoulder || 0), xs = Math.min(tipX, .255), [yTip] = F.top(Math.min(xs, F.S[0] + .01));
-  const neckX = Math.min(F.hpsX + cm(o.neckWide || 0), xs - .02), yN = F.top(neckX)[0] + .006, yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
+  // necklines and cut-in armholes are given for shoulders 31 cm apart at the joints; on narrower ones both keep their share, or straps thin out
+  const inset = cm(o.shoulder || 0) * (o.shoulder < 0 ? Math.min(1, F.S[0] / .155) : 1), seam = F.S[0] + .008 + inset - F.hpsX, part = Math.min(1, seam / (.163 + cm(o.shoulder || 0) - F.hpsX));
+  const tipX = F.S[0] + .008 + inset, xs = Math.min(tipX, .255), [yTip] = F.top(Math.min(xs, F.S[0] + .01));
+  const neckX = Math.min(F.hpsX + cm(o.neckWide || 0) * part, xs - .02), yN = F.top(neckX)[0] + .006, yS = yTip + .004 - Math.max(0, xs - F.S[0] - .01) * .55;
   // a ribbed hem grips the hips and the body, cut longer, puffs out over it
   const ribH = o.tuckY ? 0 : cm(o.hemRib || 0), ribY = Math.max(F.hps - cm(o.length), .02) + ribH, seat = o.tuckY || (ribH ? ribY : 0);
   const hem = seat ? seat - cm(o.blouse ?? 1.4) : o.waistSeam ? m.waist.y + cm(o.rise || 0) : Math.max(F.hps - cm(o.length), .015);

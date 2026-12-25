@@ -1,23 +1,23 @@
-import { Body } from './body.js?v=e0f1a43ddc';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=e0f1a43ddc';
-import { POSES, MOTIONS } from './poses.js?v=e0f1a43ddc';
-import { GARMENTS } from './garments.js?v=e0f1a43ddc';
-import { FABRICS } from './fabrics.js?v=e0f1a43ddc';
-import { SHOES } from './shoes.js?v=e0f1a43ddc';
-import { HATS } from './hats.js?v=e0f1a43ddc';
-import { View, PRINTS } from './view.js?v=e0f1a43ddc';
-import { Playback } from './playback.js?v=e0f1a43ddc';
-import { Stage, LENSES, VIEWS } from './stage.js?v=e0f1a43ddc';
-import { Posing, GRIPS } from './posing.js?v=e0f1a43ddc';
-import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=e0f1a43ddc';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=e0f1a43ddc';
-import { h, icon, chips, off } from './ui.js?v=e0f1a43ddc';
-import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=e0f1a43ddc';
-import { clamp } from './math.js?v=e0f1a43ddc';
+import { Body } from './body.js?v=53dcda3bf0';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=53dcda3bf0';
+import { POSES, MOTIONS } from './poses.js?v=53dcda3bf0';
+import { GARMENTS } from './garments.js?v=53dcda3bf0';
+import { FABRICS } from './fabrics.js?v=53dcda3bf0';
+import { SHOES } from './shoes.js?v=53dcda3bf0';
+import { HATS } from './hats.js?v=53dcda3bf0';
+import { View, PRINTS } from './view.js?v=53dcda3bf0';
+import { Playback } from './playback.js?v=53dcda3bf0';
+import { Stage, LENSES, VIEWS } from './stage.js?v=53dcda3bf0';
+import { Posing, GRIPS } from './posing.js?v=53dcda3bf0';
+import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=53dcda3bf0';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=53dcda3bf0';
+import { h, icon, chips, off } from './ui.js?v=53dcda3bf0';
+import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=53dcda3bf0';
+import { clamp } from './math.js?v=53dcda3bf0';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
-  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, hat: null, shoes: 'walk' }, view: 'dress', alone: 'dress', solo: Object.fromEntries(ITEMS.filter(v => v.slot).map(v => [v.key, v.first])), tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
+  shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1, shoulders: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, hat: null, shoes: 'walk' }, view: 'dress', alone: 'dress', solo: Object.fromEntries(ITEMS.filter(v => v.slot).map(v => [v.key, v.first])), tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
 /** The parts of the state that the settings tabs change, besides each garment's own in make. */
@@ -26,7 +26,7 @@ const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey
 
 /** What a stored value may be: [lowest, highest, whole], a list of words, or a pattern. */
 const DYE = /^#[0-9a-f]{6}$/i, RULES = {
-  shape: { sex: [0, 1], weight: [-1, 1], muscle: [-1, 1], legs: [.85, 1.3], head: [.75, 1.35] }, wind: { w: [0, 9], from: [0, 360], gust: [0, 1] },
+  shape: { sex: [0, 1], weight: [-1, 1], muscle: [-1, 1], legs: [.85, 1.3], head: [.75, 1.35], shoulders: [.88, 1.2] }, wind: { w: [0, 9], from: [0, 360], gust: [0, 1] },
   style: { mode: [0, 4, 1], ink: [0, 1], width: [.5, 3], tones: [2, 7, 1], ghost: [0, 1] }, light: { az: [-99, 99], el: [.1, 1.5], soft: [0, 1], key: [0, 1.6], fill: [0, 1.2], warm: [-.6, 1] },
   mat: { density: [.02, 1], bend: [3e-7, 6e-4], stretch: [40, 4000], shear: [8, 1100], thick: [3e-4, .008], mu: [.01, 1], crease: [0, 2] }, look: { rough: [0, 1], gloss: [0, 1], sheen: [0, 1.6], alpha: [.1, 1], depth: [0, 1], weave: WEAVES.map(w => w[0]) },
   skin: { c1: DYE, c2: DYE, c3: DYE, c4: DYE, lace: DYE, lining: DYE, trim: DYE, thread: DYE, button: DYE, print: [0, PRINTS.length - 1, 1], scale: [.01, .4], shift: [0, 1], stitch: [0, 2, 1], hems: [0, 2, 1], hem: DYE }, cam: { az: [-999, 999], el: [-.6, 1.45], span: [.18, 5], x: [-1.5, 2.4], y: [-1.5, 2.4], z: [-1.5, 2.4] },
@@ -125,7 +125,8 @@ function sync(jump) {
   if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
   if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: W.shoes }); shoe(); }
   else {
-    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) }), 16); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
+    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => { const S = app.S; post({ t: 'shape', shape: copy(S.shape) }); if (typeof S.pose === 'string' && !S.motion) post({ t: 'pose', pose: poseOf(S), live: true }); }, 16); // a named pose holds the arms to suit the shoulders
+      clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
     if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck || jump && !same(list.map(i => i.params), o.list.map(i => i.params))) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
     if (W.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: W.shoes }); shoe(); } else if (W.hat !== o.wear.hat || !same(hatOf(W), o.hat)) hat();
     if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });
@@ -253,8 +254,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=e0f1a43ddc'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=e0f1a43ddc', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=53dcda3bf0'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=53dcda3bf0', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 // ---- language: the page is written in English and put into the chosen language, see i18n.js
