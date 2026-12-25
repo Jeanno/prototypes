@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=2623d9f640';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=2623d9f640';
-import { MOTIONS } from './poses.js?v=2623d9f640';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=2623d9f640';
-import { transfer } from './pattern.js?v=2623d9f640';
-import { Cloth } from './cloth.js?v=2623d9f640';
-import { Surface } from './surface.js?v=2623d9f640';
-import { FABRICS } from './fabrics.js?v=2623d9f640';
-import { Shoe } from './shoes.js?v=2623d9f640';
-import { smooth, lerp, clamp } from './math.js?v=2623d9f640';
+import { Body } from './body.js?v=4ea5ca5747';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=4ea5ca5747';
+import { MOTIONS } from './poses.js?v=4ea5ca5747';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=4ea5ca5747';
+import { transfer } from './pattern.js?v=4ea5ca5747';
+import { Cloth } from './cloth.js?v=4ea5ca5747';
+import { Surface } from './surface.js?v=4ea5ca5747';
+import { FABRICS } from './fabrics.js?v=4ea5ca5747';
+import { Shoe } from './shoes.js?v=4ea5ca5747';
+import { smooth, lerp, clamp } from './math.js?v=4ea5ca5747';
 
 const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them

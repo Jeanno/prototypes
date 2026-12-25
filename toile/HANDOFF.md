@@ -251,6 +251,14 @@ Cloth points sit about 27 mm apart, so the solver cannot fold cloth narrower tha
 
 The solver kept only points of cloth out of the stool, so the triangles between them cut across the edge of the seat and it showed through skirts from behind: 3 to 5 mm on a fine cut, up to 9 mm on the coarse one a slow page gets. Now `cloth.js` also keeps out the middles of triangles and of their sides, for the triangles near the edge (`rim`), and the seat is drawn with a rounded edge, 5 mm narrower than the one the cloth meets (`seat()` in `view.js`). Either alone left slivers on a coarse cut. `tools/check/stool.mjs` measures it; run it at cut scale .5 too.
 
+## Framing and outlines on a phone
+
+On a phone the buttons under the drawing cover a fifth of it, and they hid the hem of every long garment. `Stage.frame()` takes the view it should show (`want`); `clear()` measures the buttons (`covered()`) and moves that view up and back until its subject stands above them. `refit()` does it again when the drawing changes size. This holds only until the user moves the camera (`follow`, kept with the camera in local storage). A saved picture has no buttons, so it uses `want`.
+
+Moving pictures have one sample per pixel. Their edge smoothing blended along the edge (FXAA), which broke the one-pixel ink outline into dots. `smoothed()` now averages four points around it.
+
+**iPhone simulator.** Its GPU has no depth comparison: every `sampler2DShadow` lookup answers 0, so all clothes are black there. That is the simulator, not iOS; Apple's A8 chips have the same limit. To test there, serve `shaders.js` with a plain `sampler2D` and `step()`, and `view.js` with nearest filtering and no `compareFunction`.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.

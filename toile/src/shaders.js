@@ -304,13 +304,12 @@ void main() {
 
 export const SHOW = /* glsl */`
 precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D tAcc, tWas; uniform float uSeed, uFade, uSoft; uniform vec2 px;
-/** Edge smoothing for a picture made of one sample: blends along an edge, leaves flat areas alone. */
+/** Edge smoothing for a picture made of one sample: averages around an edge, leaves flat areas alone. Blending along the edge instead broke the one-pixel outline into dots. */
 float tone(vec4 c) { return sqrt(max(dot(c.rgb, vec3(.299, .587, .114)), 0.)); }
 vec4 smoothed(vec2 q) {
   vec4 M = texture(tAcc, q); float m = tone(M), a = tone(texture(tAcc, q + vec2(-1, -1) * px)), b = tone(texture(tAcc, q + vec2(1, -1) * px)), c = tone(texture(tAcc, q + vec2(-1, 1) * px)), d = tone(texture(tAcc, q + vec2(1, 1) * px));
   float lo = min(m, min(min(a, b), min(c, d))), hi = max(m, max(max(a, b), max(c, d))); if (hi - lo < max(.04, hi * .08)) return M;
-  vec2 g = vec2((c + d) - (a + b), (a + c) - (b + d)); g.x = -g.x; g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * .03, .008)), -8., 8.) * px;
-  vec4 A = .5 * (texture(tAcc, q - g / 6.) + texture(tAcc, q + g / 6.)), B = A * .5 + .25 * (texture(tAcc, q - g * .5) + texture(tAcc, q + g * .5)); float l = tone(B); return l < lo || l > hi ? A : B;
+  return .25 * (texture(tAcc, q + vec2(.33, .66) * px) + texture(tAcc, q + vec2(-.66, .33) * px) + texture(tAcc, q + vec2(-.33, -.66) * px) + texture(tAcc, q + vec2(.66, -.33) * px));
 }
 void main() { vec4 c = uSoft > 0. ? smoothed(vQ) : texture(tAcc, vQ); if (uFade > 0.) c = mix(c, texture(tWas, vQ), uFade); vec3 s = max(c.rgb, 0.); if (c.a > 0. && c.a < 1.) s /= c.a; s = mix(1.055 * pow(s, vec3(1. / 2.4)) - .055, s * 12.92, step(s, vec3(.0031308)));
   o = vec4(s + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., c.a); if (c.a < 1.) o.rgb *= c.a; }`;
