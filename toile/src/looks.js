@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=4216b2bc5d';
-import { GARMENTS } from './garments.js?v=4216b2bc5d';
-import { SHOES } from './shoes.js?v=4216b2bc5d';
-import { HATS } from './hats.js?v=4216b2bc5d';
+import { FABRICS } from './fabrics.js?v=a53dfd3e02';
+import { GARMENTS } from './garments.js?v=a53dfd3e02';
+import { SHOES } from './shoes.js?v=a53dfd3e02';
+import { HATS } from './hats.js?v=a53dfd3e02';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
