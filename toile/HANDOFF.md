@@ -135,6 +135,19 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 
 **Touch.** The owner found the knobs too small for a finger. Under `pointer:coarse` (`style.css`) every button, slider and colour is at least 44 px. The slider knob is 44 px to grab with 28 by 38 drawn (`--k`, `--e`), because iPhone sliders are dragged by the knob. A slider touched by a finger never keeps the focus (`tape()`, `ui.js`), as WebKit bug 266283 stops a focused one from being dragged. The touch areas of joint dots overlap on a phone, so a press goes to the dot whose middle is nearest (`nearest()`, `stage.js`). A double tap never zooms the page: `touch-action:manipulation` on everything. Checked with touch input in Chromium at 390 by 760, not in Safari.
 
+## Six languages
+
+The owner asked for English, Traditional Chinese, Simplified Chinese, Japanese, Korean and Spanish. The page opens in the first of the browser's languages it has, otherwise in English. The globe menu beside the title or the Undo buttons changes it at once, and the choice is kept (`toile-lang` in the browser's storage, apart from the state, so Undo does not touch it).
+
+**Adding or changing a text.** Write it in English in the code, as before, then add its line to `src/words.js`: the English text, then the five translations in the order given at the top of that file. Never leave a language out. Then run `node toile/tools/check/words.mjs`: it draws every panel for every garment, and fails on a text without an entry, an entry nobody uses, or a missing gap like `{x}`. `words.mjs list` prints the missing ones ready to paste.
+
+- `h()`, `tape()`, `chips()` and `swatch()` in `ui.js` translate what they are given, so the panels need nothing more. Data files (garments, fabrics, poses, fits) stay in English.
+- Text set directly (`textContent`, a title) goes through `t()`. A sentence with a value in it goes through `fill('Reset to {x}', { x })`; never join translated words with `+` where the order could differ.
+- One English word can need several translations. Put the control's name before it: `print/Plain` is a print without a pattern, `weave/Plain` the plain weave. The name is a chip row's (`fit-Sleeves/Short`), a slider's or colour's id (`b-weight/Weight`), `row/` for a heading under Fit, `piece/` for a pattern piece, `joint/`, `view/`, `unit/` or `group/`. The check cannot tell that a bare word was the wrong one, so look at a new choice called Short, Full, Wide or the like. In Spanish it must also agree with its row: `Mangas: Cortas`, `Largo: Corto`.
+- The two kinds of Chinese are written apart, with the words used in each place (洋裝 and 连衣裙, 版型 with 鬆份 and 放松量). Traditional follows Taiwan's sewing terms, but the school qipao is 長衫校服, as in Hong Kong.
+- No native speaker has checked the translations yet.
+- After adding long labels look at 390 by 760 in Spanish and Japanese, which run longest.
+
 ## Longer steps for slow outfits
 
 A solver frame spends most of its time on work done once a frame (finding contacts, posing the body, building the surface), not on the substeps. So when a frame costs more than 11 ms, `worker.js` sets `E.twice` and `tick()` does two frames' worth in one: 16 substeps, but the once-a-frame work only once. `Playback` draws the frames between, still 60 a second. Only if that is not enough does `lighten()` cut the clothes from larger pieces.
@@ -185,7 +198,7 @@ Korea and China: women in their early twenties, 479 Korean, [Chang and Sohn 2010
 - With narrower shoulders the hands would come within 1 cm of the hips and get under skirts. `Rig.part` opens hanging arms a little to keep the distance (3.5 cm in the walk). The page sends a named pose again when the shape changes; poses made by hand keep their angles.
 - Neck widths and cut-in armholes shrink with narrow shoulders (`part`, `inset` in `bodice()`), or straps got half as wide.
 - `SHAPE='{"shoulders":0.88}'` before `all.mjs` runs it on another doll.
-- The picker thumbnails still show the wider shoulders.
+- The picker thumbnails were not redrawn: they show the wider shoulders.
 
 ## Cloth on shoes
 
@@ -229,6 +242,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |
 | `node toile/tools/check/shapes.mjs circle+shirt,gown` | Clothes after the Doll sliders went to their ends and back; then a pose or motion | `bad 0`, few crossed |
+| `node toile/tools/check/words.mjs` | Every text in all six languages, about 15 seconds | `wrong 0` |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 
 `node toile/tools/stamp.mjs --check` tells whether the version stamp is current.

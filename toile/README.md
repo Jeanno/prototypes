@@ -20,6 +20,7 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/view.js`, `shaders.js`, `surface.js` | Drawing: soft light, ink lines, prints, weaves |
 | `src/playback.js` | Blends simulated frames at each screen refresh, so motion is even |
 | `src/main.js`, `panels.js`, `stage.js`, `ui.js`, `looks.js` | Page, controls, camera, outfits and dyes. `ITEMS` in `looks.js` lists the views: one per kind of item, and the full outfit |
+| `src/words.js`, `i18n.js` | Every text in Traditional and Simplified Chinese, Japanese, Korean and Spanish, and what puts it on the page |
 | `tools/build_body.py` | Rebuilds `data/body.*` from a MakeHuman checkout |
 | `tools/thumbs.html`, `thumbs.mjs` | Redraws the picker thumbnails in `data/thumbs.webp`: each garment as the page first shows it, in its own colours. Run it when a garment, its colours or the list in `src/thumbs.js` changes |
 | `tools/check/` | Solver and page checks; how to run them is in [HANDOFF.md](HANDOFF.md) |

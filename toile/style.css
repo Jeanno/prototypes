@@ -5,7 +5,9 @@
 *{box-sizing:border-box;min-width:0;touch-action:manipulation}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--panel);color:var(--ink);font:400 16px/1.45 Jost,Futura,"Century Gothic","Avenir Next",system-ui,sans-serif;overflow:hidden}
-button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button[aria-disabled=true]{cursor:default;opacity:.4}
+/* Jost has no Chinese, Japanese or Korean. The same character is drawn differently in each, so each names its own fonts. */
+:lang(zh-Hant){font-family:Jost,"PingFang TC","PingFang HK","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif}:lang(zh-Hans){font-family:Jost,"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}:lang(ja){font-family:Jost,"Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif}:lang(ko){font-family:Jost,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;word-break:keep-all}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button[aria-disabled=true]{cursor:default;opacity:.4}
 :focus-visible{outline:3px solid var(--pull);outline-offset:2px}
 h1,h2,h3,p{margin:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
@@ -13,7 +15,7 @@ h1,h2,h3,p{margin:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;str
 #views{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 #mode{flex:none;display:flex;padding:3px;border-radius:12px;background:var(--well)}#mode button{height:40px;padding:0 18px;border-radius:9px;font-size:17px;font-weight:600;color:var(--dim);white-space:nowrap}#mode button:hover{color:var(--ink)}#mode button[aria-pressed=true]{background:var(--tape);color:#1b2133}
 #kinds{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#kinds button{flex:none;height:44px;padding:0 14px;border-radius:10px;font-size:17px;font-weight:500;white-space:nowrap}#kinds button:hover{background:var(--well)}#kinds button[aria-current]{background:var(--on);color:var(--on-ink);font-weight:600}#kinds button:focus-visible{outline-offset:-3px}
-.now{display:flex;align-items:center;gap:9px;padding:18px 0 0;font-size:20px;font-weight:600}
+.now{text-wrap:balance;display:flex;align-items:center;gap:9px;padding:18px 0 0;font-size:20px;font-weight:600}
 #stage{position:relative;container-type:size;overflow:hidden;background:var(--paper);color:#1b2133}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#view:active{cursor:grabbing}[data-mode=pull] #view{cursor:crosshair}
 #guides,#dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -29,6 +31,8 @@ h1{font-size:34px;line-height:1;font-weight:600;letter-spacing:-.02em}[data-grou
 .group button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:46px;height:46px;padding:0 13px;font-weight:500;font-size:15px;white-space:nowrap}
 .group button+button{border-inline-start:1px solid var(--line)}.group button:hover:not([aria-disabled=true],[aria-pressed=true]){background:var(--well)}.group button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
 .group button:focus-visible{outline-offset:-3px}
+/* the language menu: the real menu lies unseen over a globe and the language's name */
+.lang{position:relative;align-items:center;gap:7px;height:46px;min-width:46px;padding:0 13px;justify-content:center;font-size:15px;font-weight:500;margin-inline-start:auto}.lang select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}.lang option{color:#1b2133;background:#fff}.lang:hover{background:var(--panel)}.lang:focus-within{outline:3px solid var(--pull);outline-offset:2px}
 #save-menu{position:absolute;right:16px;top:68px;width:268px;max-height:calc(100cqh - 76px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:14px;padding:8px;box-shadow:0 12px 40px rgb(27 33 51/.28);z-index:3}
 #save-list button{display:block;width:100%;text-align:start;padding:9px 11px;border-radius:9px}#save-list button:hover{background:var(--well)}#save-list b{display:block;font-weight:600}#save-list span{font-size:14px;color:var(--dim)}
 #save-menu h2{margin:8px 11px 6px}#save-size{padding:0 11px 8px}
@@ -54,13 +58,13 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 .dab{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 1px rgb(128 132 145/.6)}
 .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:500;margin:6px 0 10px}.wide:hover:not([aria-disabled=true]){background:var(--well)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
-.tile{display:grid;gap:3px;font-size:13px;line-height:1.2;text-align:center;align-content:start;padding-bottom:4px}
-.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=9edaccc82b) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
+.tile{display:grid;gap:3px;font-size:13px;line-height:1.2;text-align:center;text-wrap:balance;align-content:start;padding-bottom:4px}
+.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=53dcda3bf0) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
 .tile[aria-pressed=true]{font-weight:600}.tile[aria-pressed=true] i{background-color:var(--tape);box-shadow:0 0 0 2.5px var(--ink)}
 
 .back{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}.back:hover{background:var(--well);color:var(--ink)}.back.off{visibility:hidden}.back svg{width:17px;height:17px}
 .head{display:flex;align-items:center;gap:6px;margin-bottom:10px;min-height:28px}.head h2,.head h3{margin:0}h3+.chips,.head:has(h3)+.chips{margin-top:0}.head:has(h3){margin:8px 0 6px}
-.all{float:right;position:relative;z-index:1;display:flex;align-items:center;gap:6px;min-height:36px;margin:10px 0 0 10px;padding:0 11px 0 9px;border-radius:9px;border:1.5px solid var(--line);font-size:15px;font-weight:500}.all:hover:not([aria-disabled=true]){background:var(--well)}.all svg{width:18px;height:18px}.all+.worn{clear:both}
+.all{float:right;position:relative;z-index:1;display:flex;align-items:center;gap:6px;min-height:36px;margin:10px 0 0 10px;padding:0 11px 0 9px;border-radius:9px;border:1.5px solid var(--line);font-size:15px;font-weight:500}.all:hover:not([aria-disabled=true]){background:var(--well)}.all svg{width:18px;height:18px}.all+.worn,.all+section>.tape{clear:both}
 .fits h2{font-size:15px;font-weight:500;margin-bottom:7px}.fits .chips{margin-bottom:14px}
 .tape{display:grid;grid-template-columns:auto minmax(28px,1fr) auto;align-items:center;column-gap:10px;margin-bottom:9px;font-size:15px}.tape output{font-weight:600;font-variant-numeric:tabular-nums}
 /* --k: width of the knob that can be grabbed, --e: how much of it on each side is empty. The tape ends under the knob's middle. */
@@ -82,16 +86,17 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 dialog{border:0;border-radius:16px;padding:18px;max-width:min(92vw,760px);max-height:92%;background:var(--panel);color:var(--ink)}dialog::backdrop{background:rgb(27 33 51/.6)}dialog img{display:block;max-width:100%;max-height:66vh;margin:12px auto;background:#fff}
 
 @media(max-width:1080px){#shake span,#freeze span,#gust span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#tip{display:none}}
-@media(max-width:860px){#save span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:860px){#save span,#lang-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:660px),(max-height:500px){.kinds,.worn{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.kinds .chip,.worn .chip{flex:none}.kinds{position:relative;margin:0 -18px 6px;padding:3px 18px 6px;mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}}
 @media(max-height:500px) and (min-width:661px){#stage footer{inset:auto auto 0 0;flex-direction:column;align-items:start}#modes{flex-direction:column}#modes button{justify-content:flex-start}#modes button+button{border-inline-start:0;border-top:1px solid var(--line)}}
 @media(max-width:660px){
 #app{grid-template:auto minmax(0,1fr) minmax(250px,45%)/minmax(0,1fr);transition:grid-template-rows .25s}#app.low{grid-template-rows:auto minmax(0,1fr) 66px}#views{display:grid;gap:4px;padding:6px 8px}#mode button{flex:1;height:34px;font-size:16px}#kinds{mask:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}#kinds button{height:38px;padding:0 11px;font-size:16px}#app.low :is(#body,#parts){visibility:hidden}
 aside{border:0;border-top:1px solid var(--line);grid-template-columns:minmax(0,1fr) 44px}#tabs{grid-area:1/1}#parts{grid-area:2/1/3/3;margin:8px 12px 4px}#body{grid-area:3/1/4/3;padding-bottom:20px}
 #fold{display:grid;grid-area:1/2;place-items:center;border-bottom:1px solid var(--line)}.low #fold svg{rotate:180deg}#tabs button{font-size:13px;padding:9px 0 6px}
-#stage header{padding:10px 12px}h1{font-size:28px}#stage footer{padding:10px 8px;gap:8px;flex-wrap:nowrap}.group button{height:44px;min-width:42px;padding:0 10px}#notes{top:52px;left:12px;max-width:45%}#status{margin:0}
+#stage header{padding:10px 12px;gap:8px}.lang{height:44px;min-width:44px;padding:0 10px;margin-inline:0 auto}h1{font-size:28px}#stage footer{padding:10px 8px;gap:8px;flex-wrap:nowrap}.group button{height:44px;min-width:42px;padding:0 10px}#notes{top:58px;left:12px;max-width:45%}#status{margin:0}
 .tiles{display:flex;overflow-x:auto;margin:0 -18px;padding:3px 18px 6px;scrollbar-width:none}.tile{flex:0 0 80px}}
-@media(max-width:400px){#modes button{gap:4px;font-size:14px;padding:0 7px}#tabs button span{font-size:12.500px}}
+@media(max-width:400px){#modes button{gap:3px;font-size:14px;padding:0 5px}#tabs button span{font-size:12.500px}}
+@media(max-width:350px){#modes svg{display:none}#modes button{font-size:13px;padding:0 4px}}
 /* Fingers: everything that can be tapped or dragged is at least 44px. Safari on iPhone moves a slider only by its knob, so the knob is 44px too, 28 by 38 of it drawn. */
 @media(pointer:coarse){button,input,.lamp{-webkit-tap-highlight-color:transparent}button,.lamp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tape input{--k:44px;--e:8px;--th:22px;height:44px;touch-action:pan-y}
