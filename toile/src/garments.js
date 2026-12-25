@@ -1,7 +1,7 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=82e995fe7a';
-import { Draft, curve, polyLen } from './pattern.js?v=82e995fe7a';
-import { flat, scarf, apron, along } from './draped.js?v=82e995fe7a';
-import { creases } from './creases.js?v=82e995fe7a';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=baacf30cc2';
+import { Draft, curve, polyLen } from './pattern.js?v=baacf30cc2';
+import { flat, scarf, apron, along } from './draped.js?v=baacf30cc2';
+import { creases } from './creases.js?v=baacf30cc2';
 
 const PI = Math.PI;
 
@@ -209,7 +209,7 @@ function edging(D, o, fe, fr, bk, P) {
 /** Distance from a point, mirrored to the left side, to a polyline. */
 const away = (p, x, y) => { let d = 9; for (const q of p) d = Math.min(d, Math.hypot(Math.abs(x) - q[0], y - q[1])); return d; };
 
-/** Turned-back collar: copies of the cloth beside the neck edge, folded over on it, so they lie without strain. */
+/** Turned-back collar: copies of the cloth beside the neck edge, folded over on it, so they lie without strain. It counts as on top from 5 mm off the fold: later, and the first rows of the fine mesh push it open. */
 function lapel(D, o, fe, fr, bk, P) {
   const W = cm(o.lapel), lf = polyLen(fr.nk), lb = polyLen(bk.nk), wS = W * .82, sh = p => { const d = sub([...p.sh[0], 0], [...p.sh[1], 0]), l = Math.hypot(d[0], d[1]); return [p.sh[1][0] + d[0] / l * wS, p.sh[1][1] + d[1] / l * wS]; };
   const out = (t, k) => { const [q, d] = along(fr.nk, lf * (1 - t)); return [q[0] - d[1] * W * k, q[1] + d[0] * W * k]; }, run = (a, b, f) => Array.from({ length: 13 }, (_, i) => { const t = lerp(a, b, i / 12); return out(t, f(t)); });
@@ -218,11 +218,11 @@ function lapel(D, o, fe, fr, bk, P) {
   outer.at(-1)[outer.at(-1).length - 1] = sh(fr); outer[0][0] = fr.nk.at(-1); const lift = f => (x, y, g) => f(x, y, g + .0065);
   for (const s of [1, -1]) {
     const M = s > 0 ? p => p : p => p.map(([x, y]) => [-x, y]).reverse(), e = [...outer.map((p, i) => ['out' + i, M(p)]), ['sh', M([sh(fr), fr.nk[0]])], ['neck', M(fr.nk)]], y0 = fr.nk.at(-1)[1], y1 = fr.nk[0][1];
-    D.panel(s > 0 ? 'LapelL' : 'LapelR', s > 0 ? e : e.reverse(), lift(s > 0 ? P.over : P.right), (x, y) => [x / W, (y - y0) / (y1 - y0)], { stiff: 3, label: s > 0 ? 'Left lapel' : 'Right lapel', lift: x => .0065 + (s > 0 ? P.lift(x) : 0), lap: (x, y) => (s > 0 ? 4 : 2) + (away(fr.nk, x, y) > .011 ? 1 : 0) });
+    D.panel(s > 0 ? 'LapelL' : 'LapelR', s > 0 ? e : e.reverse(), lift(s > 0 ? P.over : P.right), (x, y) => [x / W, (y - y0) / (y1 - y0)], { stiff: 3, label: s > 0 ? 'Left lapel' : 'Right lapel', lift: x => .0065 + (s > 0 ? P.lift(x) : 0), lap: (x, y) => (s > 0 ? 4 : 2) + (away(fr.nk, x, y) > .005 ? 1 : 0) });
     D.sew('Lapel' + (s > 0 ? 'L' : 'R') + '.neck', fe('neck', s > 0 ? 'L' : 'R'), 'fold');
   }
   const b = sh(bk), low = bk.nk.at(-1)[1] - W * .95, half = curve([0, low], [b[0] * .6, low + .004], [b[0] + .004, lerp(low, b[1], .5)], b), m = p => p.map(([x, y]) => [-x, y]).reverse();
-  D.panel('LapelB', [['outL', half], ['shL', [b, bk.nk[0]]], ['neckL', bk.nk], ['neckR', m(bk.nk)], ['shR', m([b, bk.nk[0]])], ['outR', m(half)]], lift(P.back), (x, y) => [x / b[0], (y - low) / (bk.nk[0][1] - low)], { stiff: 3, label: 'Back collar', lift: () => .0065, lap: (x, y) => away(bk.nk, x, y) > .011 ? 9 : 8 });
+  D.panel('LapelB', [['outL', half], ['shL', [b, bk.nk[0]]], ['neckL', bk.nk], ['neckR', m(bk.nk)], ['shR', m([b, bk.nk[0]])], ['outR', m(half)]], lift(P.back), (x, y) => [x / b[0], (y - low) / (bk.nk[0][1] - low)], { stiff: 3, label: 'Back collar', lift: () => .0065, lap: (x, y) => away(bk.nk, x, y) > .005 ? 9 : 8 });
   D.sew('LapelB.neckL', 'Back.neckL', 'fold'); D.sew('LapelB.neckR', 'Back.neckR', 'fold'); D.sew('LapelB.shL', 'LapelL.sh'); D.sew('LapelB.shR', 'LapelR.sh');
 }
 

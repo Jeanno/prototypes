@@ -41,12 +41,20 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 | Seam and border distances averaged between mesh points, though the points themselves are smoothed | `away()` in `surface.js` measures them on the pattern |
 | Seam lines pulled sideways by the uneven mesh beside them | `sew` in `surface.js`: a seam is smoothed along its own line |
 
-**Limbs stay in their sleeves.** Arms and legs could end up outside the clothes, in 15 of 28 cases of changing clothes while the doll moved. Two causes:
+**Limbs stay in their sleeves.** Arms and legs could end up outside the clothes, in 15 of 28 cases of changing clothes while the doll moved. Causes:
 
 | Cause | Fix |
 |---|---|
 | After dressing, the doll eased to the first pose of the motion, but the motion's clock kept its old time, so the body jumped through the cloth in one frame | `mt = 0` when dressing ends, `tick()` in `engine.js` |
-| Cloth could move 5.5 mm a substep, so going from 10 to 8 substeps lowered its top speed to 44 mm a frame; a hand in the twirl moves 58 mm | 55 mm a frame on top of the speed of the skin beside it, `step()` in `cloth.js`. A frame in which a joint moves more than 75 mm (a twirl faster than normal) is solved in parts, `tick()` |
+| Cloth could move 5.5 mm a substep, so going from 10 to 8 substeps lowered its top speed to 44 mm a frame; a hand in the twirl moves 58 mm | 55 mm a frame on top of the speed of the skin beside it, `step()` in `cloth.js`. A frame in which a joint moves more than 75 mm (a twirl faster than normal) is solved in parts, `tick()`; with silk, chiffon or organza from 50 mm, so a twirl in those takes twice the solving |
+| Skin could push cloth 7 mm a substep, less than a twirling hand moves (58 mm in 8 substeps), so light cloth fell behind and the arm came through (blouse, hanfu) | The cap is on top of the way the skin itself comes, `step()` in `cloth.js` |
+
+**Hanfu and scarf.** The detailed stage pulled the hanfu's front up over the left hand, and turned the scarf round the neck.
+
+| Cause | Fix |
+|---|---|
+| A sleeve and the bodice are pushed apart along the skin under each. A deep sleeve hangs below the hand, where the nearest skin is a fingertip facing the floor, so the front was pushed up, step after step | The rule only holds within 8 cm of that skin, `lies()` in `cloth.js`; further away it is ordinary cloth on cloth. Two trouser legs always keep it, or a hakama tangles |
+| One end of the scarf was marked as lying on top all the way down, judged by its normal, but a loose tail turns over | Marked only to 3 cm past the neck, `scarf()` in `draped.js`. From 6 cm the scarf slides and tangles |
 
 **Pleats.** `FOLDS` in `garments.js` describes one pleat of each kind (knife, box, inverted box, accordion) as faces at an outer or inner level; `pleated()` folds any of them. Each kind is its own skirt with its own tile. Folds do not overlap flat: they stand open a little, which keeps the cloth from passing through itself.
 
@@ -66,8 +74,8 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
 4. **Full outfits still move slowly**: a dress under a trench coat, or a gown under a cloak, gets about 16 new frames a second in the walk, at a quarter to a third of real speed. A single garment, or a shirt and skirt, gets 60. An earlier check that said otherwise had only shown one garment.
-5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); the scarf counts 8% but looks clean; cloth moving in wind or a motion uses the coarser mesh.
-6. The detailed cut can settle differently from the moving one: the hanfu's front catches on the left hand, and the scarf slides round. Seen in Chrome on the live page, in the default pose. The thumbnails use the moving cut for this reason.
+5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
+6. The hanfu still loses an arm in a twirl at 160% speed (`limbs.mjs twirl hanfu 1.6`).
 7. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
