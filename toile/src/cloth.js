@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=eb3270f8db';
-import { normals } from './body.js?v=eb3270f8db';
-import { Flesh, Grid, Pairs } from './flesh.js?v=eb3270f8db';
-import { Wind } from './wind.js?v=eb3270f8db';
+import { smooth, clamp } from './math.js?v=75ac712c34';
+import { normals } from './body.js?v=75ac712c34';
+import { Flesh, Grid, Pairs } from './flesh.js?v=75ac712c34';
+import { Wind } from './wind.js?v=75ac712c34';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 /** The stool: thickness of the seat, and how far its edge is rounded. */
