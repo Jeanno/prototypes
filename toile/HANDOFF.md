@@ -234,6 +234,10 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 - An outfit of more than 10,000 points at full size (`HEAVY`, such as a gown with a cape) that already needs long steps goes without all this (`Cloth.feel`): with it, the walk fell from full speed to 56% on a busy Mac.
 - `deep` in `view.js` draws fingers 9 mm and wrists 4 mm further back, for what is left. More cuts the fingers off a hand that is really in front.
 
+## Layers in the drawing
+
+- Each garment is drawn 6 mm deeper for every layer worn over it (`uBack` + `uUnder` in view.js), so it does not graze through. Every face has to move by the same amount: only the outside did, so under a jacket or coat the dark inside of a skirt's folds showed through the front as ragged black slots.
+
 ## High waists and necklines
 
 - `rise` puts a waist seam above the waist. At 11 cm the seam met the bottom of the armhole and left 1 cm of side seam, which kinked. `bodice()` now keeps it 6.5 cm below the armhole, just under the bust, and the skirt is cut shorter by the same amount, so the hem stays where it was.

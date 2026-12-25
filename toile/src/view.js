@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=741f6737f2';
-import { Shoe, SHOES } from './shoes.js?v=741f6737f2';
-import { Hat } from './hats.js?v=741f6737f2';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=741f6737f2';
+import { smooth, lerp } from './math.js?v=0cd454fef7';
+import { Shoe, SHOES } from './shoes.js?v=0cd454fef7';
+import { Hat } from './hats.js?v=0cd454fef7';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=0cd454fef7';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6, chunky: 7, cable: 8 };
@@ -84,7 +84,7 @@ export class View {
       if (l.knit) { u.uBand = l.knit.band; u.uRib = l.knit.rib; if (l.knit.pocket) { u.uPocket.set(...l.knit.pocket); u.uPockets = 2; } }
       if (l.slant) u.uSlant.set(...l.slant); u.uPiping = l.piping || 0; u.uPressed = l.pressed ? 1 : 0;
       const t = l.thick, back = (top - l.layer) * .0012, under = (top - l.layer) * .005;
-      const f = this.mat(CLOTH, { ...u, uPush: l.creased ? 0 : t / 2, uBack: back, uUnder: under }), b = this.mat(CLOTH, { ...u, uPush: l.creased ? -.0003 : -t / 2, uBack: back, uSide: -1 }, { side: THREE.BackSide });
+      const f = this.mat(CLOTH, { ...u, uPush: l.creased ? 0 : t / 2, uBack: back, uUnder: under }), b = this.mat(CLOTH, { ...u, uPush: l.creased ? -.0003 : -t / 2, uBack: back, uUnder: under, uSide: -1 }, { side: THREE.BackSide });
       for (const k in u) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
       // the rim joins outer and inner faces, so hems read as folded cloth
       const m = l.rim.length, rimGeo = new THREE.BufferGeometry(), idx = [], take = k => { const s = geo.getAttribute(k), o = new Float32Array(m * 2 * s.itemSize); for (let j = 0; j < m; j++) for (let c = 0; c < s.itemSize; c++) o[j * s.itemSize + c] = o[(m + j) * s.itemSize + c] = s.array[l.rim[j] * s.itemSize + c]; return o; };
