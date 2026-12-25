@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=ce97af2407';
-import { Draft, curve, polyLen } from './pattern.js?v=ce97af2407';
-import { flat, scarf, apron, along } from './draped.js?v=ce97af2407';
-import { creases } from './creases.js?v=ce97af2407';
-import { Near } from './flesh.js?v=ce97af2407';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=a3f99ee2bb';
+import { Draft, curve, polyLen } from './pattern.js?v=a3f99ee2bb';
+import { flat, scarf, apron, along } from './draped.js?v=a3f99ee2bb';
+import { creases } from './creases.js?v=a3f99ee2bb';
+import { Near } from './flesh.js?v=a3f99ee2bb';
 
 const PI = Math.PI;
 
@@ -345,7 +345,7 @@ function collar(D, F, o, fe, nl, g) {
 
 /** Skirt cut as sectors of a ring: total angle 0 is a tube, 2 pi a full circle. */
 function skirt(D, F, o, y0, circ, pre = 'Skirt') {
-  const L = cm(o.length), A = Math.max(o.turn * 2 * PI, .02), n = o.turn > 1.05 ? 4 : 2, r0 = circ / A, half = A / n / 2, waves = o.waves ?? Math.round(clamp(6 + o.turn * 6, 6, 14));
+  const L = cm(o.length), A = Math.max(o.turn * 2 * PI, .02), fuller = o.fuller ?? o.gather, n = o.turn > 1.05 ? 4 : 2, r0 = circ / A, half = A / n / 2, waves = o.waves ?? Math.round(clamp(6 + o.turn * 6, 6, 14));
   const C = l => circ + A * l, sin = o.slope ?? Math.min(o.turn, .5) * .9, from = o.from || 0, snugC = o.body || circ, reach = f => L * (o.hemAt ? o.hemAt(f) : 1), fr = (a, k) => k / n + a / half * .5 / n;
   for (let k = 0; k < n; k++) {
     const c = k / n, name = pre + (n === 2 ? ['Front', 'Back'][k] : ['Front', 'Left', 'Back', 'Right'][k]);
@@ -362,7 +362,7 @@ function skirt(D, F, o, y0, circ, pre = 'Skirt') {
     const arc = (r, a, b) => { const p = [], N = Math.max(2, Math.ceil(Math.abs(b - a) * r / .02)); for (let i = 0; i <= N; i++) p.push(P(r, lerp(a, b, i / N))); return p; };
     const hem = o.hemAt ? Array.from({ length: 121 }, (_, i) => { const a = lerp(-half, half, i / 120); return P(r0 + reach(fr(a, k)), a); }) : arc(r0 + L, -half, half);
     D.panel(name, [['hem', hem], ['b', [hem.at(-1), P(r0, half)]], ['waist', arc(r0, half, -half)], ['a', [P(r0, -half), hem[0]]]], place,
-      (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, { label: 'Skirt ' + name.slice(pre.length).toLowerCase() });
+      (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, { label: 'Skirt ' + name.slice(pre.length).toLowerCase(), gather: fuller > 1.05 && { r: r0, from: k * 2 * half * r0, by: fuller } });
   }
   const N = D.panels.slice(-n).map(p => p.name);
   for (let k = 0; k < n; k++) D.sew(N[k] + '.b', '-' + N[(k + 1) % n] + '.a');
@@ -373,7 +373,7 @@ function skirt(D, F, o, y0, circ, pre = 'Skirt') {
 function tiers(D, F, o, y0, circ) {
   const K = o.tiers, l = o.length / K; let C = circ * o.gather, first;
   for (let k = 0; k < K; k++) {
-    const N = skirt(D, F, { gap: o.gap, length: l, turn: .1, slope: o.slope ?? .34, from: cm(l) * k, body: circ, waves: 12 + k * 5 }, y0, C, 'Tier' + (k + 1)); if (k) for (const f of ['Front', 'Back']) D.sew(`Tier${k}${f}.hem`, `-Tier${k + 1}${f}.waist`); else first = N; C = (C + .1 * 2 * PI * cm(l)) * o.gather;
+    const N = skirt(D, F, { gap: o.gap, length: l, turn: .1, slope: o.slope ?? .34, from: cm(l) * k, body: circ, waves: 12 + k * 5, fuller: o.gather }, y0, C, 'Tier' + (k + 1)); if (k) for (const f of ['Front', 'Back']) D.sew(`Tier${k}${f}.hem`, `-Tier${k + 1}${f}.waist`); else first = N; C = (C + .1 * 2 * PI * cm(l)) * o.gather;
   }
   return first;
 }

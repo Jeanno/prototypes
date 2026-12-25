@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=ce97af2407';
-import { Shoe, SHOES } from './shoes.js?v=ce97af2407';
-import { Hat } from './hats.js?v=ce97af2407';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=ce97af2407';
+import { smooth, lerp } from './math.js?v=a3f99ee2bb';
+import { Shoe, SHOES } from './shoes.js?v=a3f99ee2bb';
+import { Hat } from './hats.js?v=a3f99ee2bb';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=a3f99ee2bb';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6, chunky: 7, cable: 8 };
@@ -74,7 +74,7 @@ export class View {
     list.forEach((l, i) => {
       const geo = new THREE.BufferGeometry(), n = l.count;
       this.attr(geo, 'position', new Float32Array(n * 3), 3, true); this.attr(geo, 'normal', new Float32Array(n * 3), 3, true); this.attr(geo, 'strain', new Float32Array(n), 1, true);
-      this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'hem', l.hem, 1); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
+      this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'hem', l.hem, 1); this.attr(geo, 'gather', l.gather || new Float32Array(n * 3), 3); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
       const u = { ...CLOTH_U(), uId: 2 + i }; if (l.shirt) { u.uPlacket = l.shirt.placket; if (l.shirt.pocket) { u.uPocket.set(...l.shirt.pocket); u.uPockets = l.shirt.pocket[4]; } }
       if (l.knit) { u.uBand = l.knit.band; u.uRib = l.knit.rib; if (l.knit.pocket) { u.uPocket.set(...l.knit.pocket); u.uPockets = 2; } }
       if (l.slant) u.uSlant.set(...l.slant); u.uPiping = l.piping || 0; u.uPressed = l.pressed ? 1 : 0;
@@ -83,7 +83,7 @@ export class View {
       for (const k in u) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
       // the rim joins outer and inner faces, so hems read as folded cloth
       const m = l.rim.length, rimGeo = new THREE.BufferGeometry(), idx = [], take = k => { const s = geo.getAttribute(k), o = new Float32Array(m * 2 * s.itemSize); for (let j = 0; j < m; j++) for (let c = 0; c < s.itemSize; c++) o[j * s.itemSize + c] = o[(m + j) * s.itemSize + c] = s.array[l.rim[j] * s.itemSize + c]; return o; };
-      this.attr(rimGeo, 'position', new Float32Array(m * 6), 3, true); this.attr(rimGeo, 'normal', new Float32Array(m * 6), 3, true); for (const k of ['uv', 'tex', 'edge', 'hem', 'trim']) this.attr(rimGeo, k, take(k), geo.getAttribute(k).itemSize);
+      this.attr(rimGeo, 'position', new Float32Array(m * 6), 3, true); this.attr(rimGeo, 'normal', new Float32Array(m * 6), 3, true); for (const k of ['uv', 'tex', 'edge', 'hem', 'gather', 'trim']) this.attr(rimGeo, k, take(k), geo.getAttribute(k).itemSize);
       for (let j = 0; j < m; j += 2) idx.push(j, m + j, j + 1, j + 1, m + j, m + j + 1); rimGeo.setIndex(idx);
       const r = this.mat(CLOTH, { ...u, uBack: back, uUnder: under }, { side: THREE.DoubleSide }); for (const k in u) if (k !== 'uSide') r.uniforms[k] = f.uniforms[k];
       const group = new THREE.Group(), front = new THREE.Mesh(geo, f); group.add(front, new THREE.Mesh(geo, b), new THREE.Mesh(rimGeo, r)); group.children.forEach(o => { o.frustumCulled = false; });

@@ -1,4 +1,4 @@
-import { lerp, clamp, rng, sub } from './math.js?v=ce97af2407';
+import { lerp, clamp, rng, sub } from './math.js?v=a3f99ee2bb';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -184,7 +184,7 @@ export class Draft {
     return {
       n, x, part, uv: Float32Array.from(uv.flat()), tex: Float32Array.from(tex.flat()), st: Float32Array.from(st.flat()), marks: this.marks.map(m => ({ ...m, panel: this.panels.findIndex(p => p.name === m.panel) })), panelOf: Uint8Array.from(panelOf),
       rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH), dL: Float32Array.from(dL), // to the nearest seam, the nearest edge and the bottom hem
-      pins: this.pins.map(p => p.map(spot)), edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, firm: p.firm, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, narrow: p.narrow, placket: p.placket, base: p.base, count: p.count, outline: p.outline, kinds: p.kinds, rim: p.rim, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
+      pins: this.pins.map(p => p.map(spot)), edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, firm: p.firm, trim: p.trim, pleat: p.pleat, gather: p.gather, lift: p.lift, lap: p.lap, narrow: p.narrow, placket: p.placket, base: p.base, count: p.count, outline: p.outline, kinds: p.kinds, rim: p.rim, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
     };
   }
 }

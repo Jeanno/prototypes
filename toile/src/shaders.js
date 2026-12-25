@@ -6,9 +6,9 @@ precision highp float; precision highp int;
 `;
 export const VERT = /* glsl */`
 uniform float uPush, uBack, uUnder;
-in vec2 tex; in vec2 edge; in float strain, trim, part, hem, deep;
-out vec3 vP, vN; out vec2 vUv, vTex, vEdge; out float vStrain, vTrim, vPart, vDist, vHem;
-void main() {
+in vec2 tex; in vec2 edge; in vec3 gather; in float strain, trim, part, hem, deep;
+out vec3 vP, vN; out vec2 vUv, vTex, vEdge; out vec3 vGather; out float vStrain, vTrim, vPart, vDist, vHem;
+void main() { vGather = gather;
   vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); w.xyz += n * uPush;
   vP = w.xyz; vN = n; vUv = uv; vTex = tex; vEdge = edge; vStrain = strain; vTrim = trim; vPart = part; vHem = hem;
   vec4 v = viewMatrix * w; vDist = -v.z; gl_Position = projectionMatrix * v;
@@ -83,7 +83,7 @@ uniform float uId; uniform vec2 uRange;
 // depth is stored relative to the scene's centre, which keeps half floats precise to under a millimetre
 void emit(vec3 c, vec3 N, float id) { oCol = vec4(c, 1.); oGeo = vec4(normalize(mat3(viewMatrix) * N).xy, (vDist - uRange.x) / uRange.y, id); }
 `;
-const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain, vTrim, vPart, vDist, vHem;`;
+const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in vec3 vGather; in float vStrain, vTrim, vPart, vDist, vHem;`;
 
 /** Woven cloth: print, weave, seams, hems and stitching, all in pattern space. */
 export const CLOTH = HEAD + IN + OUT + LIGHT + /* glsl */`
@@ -146,6 +146,12 @@ vec2 front(float side) {
   return r;
 }
 /** A qipao's front laps over from the middle of the neck to the right armhole: how far inside that edge, in mm. uSlant: its height at the neck, how far out it runs, how far it falls, and how much of the fall is even (the rest comes near the arm). */
+/** Cloth gathered into a seam: narrow folds side by side, each as long as chance makes it. The finest die out first and leave broad ones. Height in mm. */
+float folds(vec2 p, float pitch, float lo, float hi) {
+  float t = p.x / pitch + 1.1 * n2(vec2(p.x / .09, p.y / .22 + pitch * 900.)), k = floor(t), f = .5 - .5 * cos((t - k) * 6.2832), a = fract(sin(k * 91.7 + pitch * 1e4) * 4375.85), b = fract(a * 57.3), l = mix(lo, hi, b * b);
+  return f * (.45 + .55 * a) * (1. - smoothstep(l * .25, l, p.y));
+}
+float gathers(vec3 g) { return min(1.4, sqrt(g.z) * 1.3) * (3.2 * folds(g.xy, .022, .05, .26) + 8. * folds(g.xy, .052, .16, .85)); }
 float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
@@ -168,8 +174,9 @@ void main() {
   // school uniforms are ironed flat: a sharp fold down the middle of the front, the back and the top of each sleeve
   float px0 = abs(vUv.x) * 1000., press = uPressed > .5 && (vTrim < .5 || vTrim > 5.5) ? (vTrim < .5 ? 3. : 1.7) * exp(-px0 / 7.) * uSide : 0.;
   // stitched relief, by screen differences of the seam distances
-  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
-  Nd = normalize(Nd - g);
+  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001, Ns = N;
+  if (vGather.z > 0.) { float a = gathers(vGather); vec2 da = vec2(gathers(vGather + dFdx(vGather)), gathers(vGather + dFdy(vGather))) - a; float w = smoothstep(.011, .004, length(vec2(dFdx(vGather.x), dFdy(vGather.x)))); vec3 d = w * uSide * (q1 * da.x + q2 * da.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g += d; Ns = normalize(N - d * min(1., .9 / max(length(d), 1e-4))); alb *= 1. - .22 * w * smoothstep(2.6, 0., uSide > 0. ? a : 6. - a) * smoothstep(.4, 0., vGather.y); }
+  g *= min(1., .9 / max(length(g), 1e-4)); Nd = normalize(Nd - g);
   alb *= 1. + k * w0 * .07; alb *= 1. - .42 * kt.y; alb *= 1. - .3 * uCon * smoothstep(1.4 + aa0(px), .3, bd); if (body) alb *= 1. - .4 * uCon * smoothstep(1.1 + aa0(px), .2, abs(fr.y));
   float s = vEdge.x * 1000., h = E.y * 1000., aa = px * 1000.;
   alb *= 1. - .5 * uCon * smoothstep(.9 + aa * .5, .2, s); // the seam line itself
@@ -189,7 +196,7 @@ void main() {
   if (uPiping > 0.) { float p = min(h, sl < 0. ? 99. : sl); alb = mix(alb, cTrim, smoothstep(uPiping + aa * .5, uPiping - aa * .5, p)); alb *= 1. - .3 * uCon * smoothstep(.5 + aa * .5, .1, abs(p - uPiping)); } // edges bound in the trim colour
   if (uSide < 0.) alb *= .9;
   vec3 col = shade(vP, Nd, V, alb, uRough, uSheen, uGloss, .12, 0.);
-  emit(study(vP, N, V, col, vStrain * uSide * uSide), N, uId + (tr ? .5 : 0.));
+  emit(study(vP, Ns, V, col, vStrain * uSide * uSide), N, uId + (tr ? .5 : 0.));
 }`;
 
 /** The doll: matte and featureless, so it reads as a stand and not as skin. */

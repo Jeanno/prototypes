@@ -234,6 +234,10 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 - An outfit of more than 10,000 points at full size (`HEAVY`, such as a gown with a cape) that already needs long steps goes without all this (`Cloth.feel`): with it, the walk fell from full speed to 56% on a busy Mac.
 - `deep` in `view.js` draws fingers 9 mm and wrists 4 mm further back, for what is left. More cuts the fingers off a hand that is really in front.
 
+## Gathers
+
+Cloth points sit about 27 mm apart, so the solver cannot fold cloth narrower than about 8 cm: a gathered skirt hung in a few fat folds, and starting it with more waves only made them merge. The narrow folds under a gathered seam are drawn per pixel instead: `Surface.gather` holds how far along the seam a point lies, how far below it, and how much fuller the cloth is, and `gathers()` in `shaders.js` turns that into relief. It changes the light only, never the outline, so ink lines ignore it. A panel gets it through `gather` in `skirt()`. Sleeves gathered into a cuff or armhole do not have it yet.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.

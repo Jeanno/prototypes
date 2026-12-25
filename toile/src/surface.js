@@ -1,5 +1,5 @@
-import { smooth } from './math.js?v=ce97af2407';
-import { Border } from './pattern.js?v=ce97af2407';
+import { smooth } from './math.js?v=a3f99ee2bb';
+import { Border } from './pattern.js?v=a3f99ee2bb';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 const CLEAR = .002, LIFT = .008, SHOD = .014, LACE = .005; // m off the skin, and the most a drawn point is moved for it
 
@@ -72,6 +72,9 @@ export class Surface {
     this.count = src.length; this.src = Uint32Array.from(src); this.group = Uint32Array.from(grp); this.turn = R.map(v => grp[v] * 3); this.NG = new Float32Array(groups.size * 3);
     this.uv = Float32Array.from(uv); this.tex = Float32Array.from(tex); this.hem = Float32Array.from(hem); this.panel = Uint8Array.from(pn); this.rim = Uint32Array.from(rim);
     this.edge = new Float32Array(src.length * 2); for (let i = 0; i < src.length; i++) { this.edge[i * 2] = dS[i]; this.edge[i * 2 + 1] = dH[i]; }
+    // where a point lies under a gathered seam: along it, down from it, and how much fuller than the seam the cloth is
+    this.gather = m.panels.some(p => p.gather) ? new Float32Array(src.length * 3) : null;
+    if (this.gather) for (let i = 0; i < src.length; i++) { const g = m.panels[pn[i]].gather; if (!g) continue; const x = uv[i * 2], y = g.r - uv[i * 2 + 1]; this.gather.set([g.from + Math.atan2(x, y) * g.r, Math.max(0, Math.hypot(x, y) - g.r), g.by - 1], i * 3); }
     // quilted channels stand away from the cloth between their stitching lines
     if (m.quilt) {
       const { pitch, loft } = m.quilt, H = this.puff = new Float32Array(n + ne); this.PN = new Float32Array((n + ne) * 3);
