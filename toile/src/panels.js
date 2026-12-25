@@ -1,18 +1,18 @@
-import { h, icon, tape, chips, swatch, back } from './ui.js?v=451156bee5';
-import { FABRICS } from './fabrics.js?v=451156bee5';
-import { GARMENTS } from './garments.js?v=451156bee5';
-import { SHOES } from './shoes.js?v=451156bee5';
-import { POSES, MOTIONS } from './poses.js?v=451156bee5';
-import { PRINTS } from './view.js?v=451156bee5';
-import { GRIPS } from './posing.js?v=451156bee5';
-import { LENSES, VIEWS } from './stage.js?v=451156bee5';
-import { THUMBS } from './thumbs.js?v=451156bee5';
-import { FITS, chosen, choose } from './fits.js?v=451156bee5';
-import { HATS } from './hats.js?v=451156bee5';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=451156bee5';
+import { h, icon, tape, chips, swatch, back } from './ui.js?v=819bbfb921';
+import { FABRICS } from './fabrics.js?v=819bbfb921';
+import { GARMENTS } from './garments.js?v=819bbfb921';
+import { SHOES } from './shoes.js?v=819bbfb921';
+import { POSES, MOTIONS } from './poses.js?v=819bbfb921';
+import { PRINTS } from './view.js?v=819bbfb921';
+import { GRIPS } from './posing.js?v=819bbfb921';
+import { LENSES, VIEWS } from './stage.js?v=819bbfb921';
+import { THUMBS } from './thumbs.js?v=819bbfb921';
+import { FITS, chosen, choose } from './fits.js?v=819bbfb921';
+import { HATS } from './hats.js?v=819bbfb921';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=819bbfb921';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
-export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
+export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['chunky', 'Chunky knit'], ['cable', 'Cable knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
 /** A heading over a row of buttons, with a reset beside it once the choice is not the one the page starts with. */
