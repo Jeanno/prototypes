@@ -115,6 +115,16 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
 
+## Cloth on shoes
+
+Cloth used to land on the bare foot plus up to 3 cm of padding, which does not match a shoe's tongue, heel or sole. Shoes showed through cuffs and hems.
+
+- `Shoe.hull()` works out the distance to the shoe on a 7 mm grid, once per shoe and body (about 0.1 s each). `Shoe.near()` reads it for a point, with the bend at the toes undone.
+- `Cloth.tread()` replaces the skin contact by the shoe where the shoe is nearer. Cloth under the sole is left to the floor.
+- `Surface.update()` lifts drawn points clear of the shoe and its laces.
+
+Long steps made this worse: with shoes on, the gown went from 14 crossings on average to 96 in the walk (full size cut). A long step now runs as two halves. The search for cloth on cloth and the shoe contact are done again in the second; skin contact, tangle check, body and surface are still done once. That costs 14 to 24% more than one undivided long step and about a quarter less than normal steps (processor time), so the page speeds in the table above, taken before it, are due another measurement on a quiet machine. Test long steps with shoes on.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.

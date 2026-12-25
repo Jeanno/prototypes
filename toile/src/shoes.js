@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=7497961aa4';
-import { hull, normals } from './body.js?v=7497961aa4';
+import { lerp, clamp, smooth, rng, add, sub, mul, norm, cross } from './math.js?v=3e29f2eea4';
+import { hull, normals } from './body.js?v=3e29f2eea4';
 
 /** Lengths in metres. crisp: width of a crease; wear: creasing that stays when the shoe is flat. */
 export const SHOES = {
@@ -135,6 +135,33 @@ export class Shoe {
   pose(M, b) {
     if (Math.abs(b - this.b) > 1e-4) this.bend(b); const { n, bent: q, bn, pos, nrm, foot: F } = this;
     for (let i = 0; i < n * 3; i += 3) { const x = q[i] - F[0], y = q[i + 1] - F[1], z = q[i + 2] - F[2], a = bn[i], c = bn[i + 1], d = bn[i + 2]; pos[i] = M[0] * x + M[1] * y + M[2] * z + M[3]; pos[i + 1] = M[4] * x + M[5] * y + M[6] * z + M[7]; pos[i + 2] = M[8] * x + M[9] * y + M[10] * z + M[11]; nrm[i] = M[0] * a + M[1] * c + M[2] * d; nrm[i + 1] = M[4] * a + M[5] * c + M[6] * d; nrm[i + 2] = M[8] * a + M[9] * c + M[10] * d; }
+  }
+
+  /** Distance to the outside of the flat shoe on a grid, for cloth to land on: negative inside. The lining is left out, so the shoe counts as filled by the foot. */
+  hull() {
+    const { rest, rn, part, cols, rows, n } = this, c = .007, out = .05, P = [], first = (rows + 1) * cols;
+    for (let i = 0; i < n; i++) if (part[i] !== PART.lining || i < first + cols * 4) P.push(i); // of the lining, only the padded edge rolling over
+    const o = [0, 1, 2].map(k => P.reduce((b, i) => Math.min(b, rest[i * 3 + k]), 9) - out), N = o.map((x, k) => Math.ceil((P.reduce((b, i) => Math.max(b, rest[i * 3 + k]), -9) + out - x) / c) + 1), [A, B, C] = N, id = new Int32Array(A * B * C).fill(-1), D = new Float32Array(A * B * C).fill(9);
+    const see = (x, y, z, i) => { const k = x + A * (y + B * z), d = Math.hypot(o[0] + x * c - rest[i * 3], o[1] + y * c - rest[i * 3 + 1], o[2] + z * c - rest[i * 3 + 2]); if (d < D[k]) { D[k] = d; id[k] = i; } };
+    for (const i of P) { const g = [0, 1, 2].map(k => Math.floor((rest[i * 3 + k] - o[k]) / c)); for (let k = 0; k < 8; k++) see(g[0] + (k & 1), g[1] + (k >> 1 & 1), g[2] + (k >> 2), i); }
+    // each node asks its neighbours which point they are nearest to, twice from either end
+    for (let pass = 0; pass < 4; pass++) { const f = pass % 2 ? -1 : 1; for (let k = 0, m = id.length; k < m; k++) { const q = f > 0 ? k : m - 1 - k, x = q % A, y = (q / A | 0) % B, z = q / (A * B) | 0; for (let dz = -1; dz < 2; dz++) for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= A || Y >= B || Z >= C) continue; const i = id[X + A * (Y + B * Z)]; if (i >= 0 && i !== id[q]) see(x, y, z, i); } } }
+    for (let q = 0; q < D.length; q++) { const i = id[q] * 3, x = q % A, y = (q / A | 0) % B, z = q / (A * B) | 0; if ((o[0] + x * c - rest[i]) * rn[i] + (o[1] + y * c - rest[i + 1]) * rn[i + 1] + (o[2] + z * c - rest[i + 2]) * rn[i + 2] < 0) D[q] *= -1; }
+    this.field = { o, c, N, D };
+  }
+
+  /** Point p in the foot's own space, toes raised by b: distance to the shoe, with the way out in n and the nearest point of the flat shoe in at. False when far off. */
+  near(p, b, n, at) {
+    if (!this.field) this.hull(); const { ball: J, g, ax, w, yn, field: { o, c, N, D } } = this, dx = p[0] - J[0], dz = p[2] - J[2], u = dx * g[0] + dz * g[2], t = dx * ax[0] + dz * ax[2], y = p[1] - yn; let s = u, h = y, f = 0;
+    if (Math.abs(b) > 1e-4) { // curve() backwards
+      const r = 2 * w / b, k = Math.sign(b); f = Math.atan2((u + w) * k, (r - y) * k); f = b > 0 ? clamp(f, 0, b) : clamp(f, b, 0);
+      if (f === b) { const S = Math.sin(b), C = Math.cos(b), q = u + w - r * S, v = y - r * (1 - C); s = w + q * C + v * S; h = v * C - q * S; } else if (f) { s = f * r - w; h = r - k * Math.hypot(u + w, r - y); }
+    }
+    const X = J[0] + g[0] * s + ax[0] * t, Y = yn + h, Z = J[2] + g[2] * s + ax[2] * t, a = (X - o[0]) / c, d = (Y - o[1]) / c, e = (Z - o[2]) / c; if (a < 0 || d < 0 || e < 0 || a >= N[0] - 1 || d >= N[1] - 1 || e >= N[2] - 1) return false;
+    const i = Math.floor(a), j = Math.floor(d), k = Math.floor(e), x = a - i, v = d - j, z = e - k, q = i + N[0] * (j + N[1] * k), A = N[0], B = N[0] * N[1], d0 = D[q], d1 = D[q + 1], d2 = D[q + A], d3 = D[q + A + 1], d4 = D[q + B], d5 = D[q + B + 1], d6 = D[q + B + A], d7 = D[q + B + A + 1];
+    const l0 = lerp(d0, d1, x), l1 = lerp(d2, d3, x), l2 = lerp(d4, d5, x), l3 = lerp(d6, d7, x), m0 = lerp(l0, l1, v), m1 = lerp(l2, l3, v), G = [lerp(lerp(d1 - d0, d3 - d2, v), lerp(d5 - d4, d7 - d6, v), z), lerp(l1 - l0, l3 - l2, z), m1 - m0], l = Math.hypot(...G) || 1, dist = lerp(m0, m1, z);
+    G[0] /= l; G[1] /= l; G[2] /= l; at[0] = X - G[0] * dist; at[1] = Y - G[1] * dist; at[2] = Z - G[2] * dist;
+    const gs = G[0] * g[0] + G[2] * g[2], gt = G[0] * ax[0] + G[2] * ax[2], S = Math.sin(f), C = Math.cos(f), us = gs * C - G[1] * S; n[0] = g[0] * us + ax[0] * gt; n[1] = gs * S + G[1] * C; n[2] = g[2] * us + ax[2] * gt; this.gap = dist; return true;
   }
 
   /** Height of the lowest point of the tread for a set of bone matrices. */
