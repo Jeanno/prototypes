@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=82e78175aa';
+import { Engine } from './engine.js?v=19c3399380';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
@@ -17,7 +17,7 @@ export function host(post) {
   }
 
   function layout(fade) {
-    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, gather: s.gather, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return q.mesh.knit ? P.rib || P.name.startsWith('Lapel') ? 11 : { FrontL: 7, FrontR: 8, Back: 9 }[P.name] || 10 : P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.slant && P.name === 'Front' ? 6 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, knit: q.mesh.knit, slant: q.mesh.slant, piping: q.mesh.piping, pressed: q.mesh.pressed, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
+    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, gather: s.gather, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return q.mesh.knit ? P.rib || P.name.startsWith('Lapel') ? 11 : { FrontL: 7, FrontR: 8, Back: 9 }[P.name] || 10 : P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.slant && P.name === 'Front' ? 6 : q.mesh.pressed && P.name.startsWith('Sleeve') ? 10 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, knit: q.mesh.knit, slant: q.mesh.slant, piping: q.mesh.piping, pressed: q.mesh.pressed, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
     post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 

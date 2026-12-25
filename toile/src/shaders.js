@@ -153,7 +153,7 @@ float folds(vec2 p, float pitch, float lo, float hi) {
 }
 float gathered(vec2 p) { return 3.2 * folds(p, .022, .05, .26) + 8. * folds(p, .052, .16, .85); }
 float gathers(vec4 g) { return min(1.4, sqrt(max(g.w, 0.)) * 1.3) * (g.z > 5. ? gathered(g.xy) : max(gathered(g.xy), gathered(vec2(g.x + 7., g.z)))); }
-float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
+float slant() { float t = clamp(-vUv.x / uSlant.y, 0., uSlant.w < .5 ? 1. : 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
@@ -172,8 +172,8 @@ void main() {
   float bd = uSide > 0. ? body ? abs(vEdge.y - uBand) * 1000. : 99. : 99.;
   if (ribbed) kt = ribbing(vTrim > 10.5 ? vTex.x : vEdge.y < uBand ? vEdge.y : vUv.x, px); else if (uWeave > 6) kt = knitting(vUv, uWeave == 8, px);
   if (uWeave > 6 && !ribbed) kt *= uDepth; kt.x -= 1.2 * exp(-bd * bd / 1.5);
-  // school uniforms are ironed flat: a sharp fold down the middle of the front, the back and the top of each sleeve
-  float px0 = abs(vUv.x) * 1000., press = uPressed > .5 && (vTrim < .5 || vTrim > 5.5) ? (vTrim < .5 ? 3. : 1.7) * exp(-px0 / 7.) * uSide : 0.;
+  // uniform sleeves are ironed flat, which leaves a sharp fold along the top of each
+  float press = uPressed > .5 && vTrim > 9.5 && vTrim < 10.5 ? 8. * exp(-abs(vUv.x) * 1000. / 15.) * uSide : 0.;
   // stitched relief, by screen differences of the seam distances
   float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001, Ns = N;
   if (vGather.w > 0.) { float a = gathers(vGather); vec2 da = vec2(gathers(vGather + dFdx(vGather)), gathers(vGather + dFdy(vGather))) - a; float w = smoothstep(.011, .004, length(vec2(dFdx(vGather.x), dFdy(vGather.x)))); vec3 d = w * uSide * (q1 * da.x + q2 * da.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g += d; Ns = normalize(N - d * min(1., .9 / max(length(d), 1e-4))); alb *= 1. - .22 * w * smoothstep(2.6, 0., uSide > 0. ? a : 6. - a) * smoothstep(.4, 0., min(vGather.y, vGather.z)); }
@@ -181,6 +181,7 @@ void main() {
   alb *= 1. + k * w0 * .07; alb *= 1. - .42 * kt.y; alb *= 1. - .3 * uCon * smoothstep(1.4 + aa0(px), .3, bd); if (body) alb *= 1. - .4 * uCon * smoothstep(1.1 + aa0(px), .2, abs(fr.y));
   float s = vEdge.x * 1000., h = E.y * 1000., aa = px * 1000.;
   alb *= 1. - .5 * uCon * smoothstep(.9 + aa * .5, .2, s); // the seam line itself
+  if (press != 0.) alb *= 1. - .3 * uCon * smoothstep(1. + aa * .5, .2, abs(vUv.x) * 1000.);
   // top-stitching: dashes 3 mm long
   float along = dot(vUv, normalize(vec2(-dFdy(vEdge.x + vEdge.y) * 0. + 1., 1.))) * 1000., dash = smoothstep(.12, .2, abs(fract(along / 3.4) - .5));
   float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - hw)));
