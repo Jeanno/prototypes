@@ -1,19 +1,19 @@
-import { Body } from './body.js?v=2623d9f640';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=2623d9f640';
-import { POSES, MOTIONS } from './poses.js?v=2623d9f640';
-import { GARMENTS } from './garments.js?v=2623d9f640';
-import { FABRICS } from './fabrics.js?v=2623d9f640';
-import { SHOES } from './shoes.js?v=2623d9f640';
-import { HATS } from './hats.js?v=2623d9f640';
-import { View, PRINTS } from './view.js?v=2623d9f640';
-import { Playback } from './playback.js?v=2623d9f640';
-import { Stage, LENSES, VIEWS } from './stage.js?v=2623d9f640';
-import { Posing, GRIPS } from './posing.js?v=2623d9f640';
-import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=2623d9f640';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=2623d9f640';
-import { h, icon, chips, off } from './ui.js?v=2623d9f640';
-import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=2623d9f640';
-import { clamp } from './math.js?v=2623d9f640';
+import { Body } from './body.js?v=4ea5ca5747';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=4ea5ca5747';
+import { POSES, MOTIONS } from './poses.js?v=4ea5ca5747';
+import { GARMENTS } from './garments.js?v=4ea5ca5747';
+import { FABRICS } from './fabrics.js?v=4ea5ca5747';
+import { SHOES } from './shoes.js?v=4ea5ca5747';
+import { HATS } from './hats.js?v=4ea5ca5747';
+import { View, PRINTS } from './view.js?v=4ea5ca5747';
+import { Playback } from './playback.js?v=4ea5ca5747';
+import { Stage, LENSES, VIEWS } from './stage.js?v=4ea5ca5747';
+import { Posing, GRIPS } from './posing.js?v=4ea5ca5747';
+import { panels, pieces, TABS, PARTS, WEAVES } from './panels.js?v=4ea5ca5747';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=4ea5ca5747';
+import { h, icon, chips, off } from './ui.js?v=4ea5ca5747';
+import { t, fill, inside, LANGS, language, setLanguage, preferred, remember, adopt, relabel, attribute } from './i18n.js?v=4ea5ca5747';
+import { clamp } from './math.js?v=4ea5ca5747';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -56,7 +56,7 @@ function mend(s) {
   if (standing(s?.pose)) o.pose = s.pose; if (has(POSES, s?.stance)) o.stance = s.stance; if (has(MOTIONS, s?.motion)) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (has(PAPER, s?.ground)) o.ground = s.ground;
   for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; return sift(o, s, { pace: [.2, 1.6] });
 }
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...app.S, cam: stage.cam, tab })); } catch {} };
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...app.S, cam: stage.cam, follow: !!stage.follow, tab })); } catch {} };
 
 const isPart = t => PARTS.some(p => p[0] === t), tabOf = t => isPart(t) ? 'clothes' : t; // tab holds the open part when the Clothes tab is open, part the one it was last left on
 let body, rig, view, stage, posing, post, sent = null, tab = 'clothes', part = 'clothes', last = null, laid = null, shown = -1, frozen = false, past = [], future = [], pieceLists = [], busy = false;
@@ -146,7 +146,7 @@ function hat() { const W = wearing(app.S); view.hat(W.hat, hatOf(W)); paint(); }
 function shelf() { const e = tab === 'clothes' && $('shelf-' + app.S.view); $('body').scrollTop = e ? e.offsetTop - $('body').offsetTop : 0; }
 /** Turns the camera to what the open view shows; again: only keeps up with a doll that has changed its pose. */
 function aim(again) {
-  const v = itemOf(app.S), H = body.height, J = last?.joints, at = k => J?.[k] || body.joint(ANCHOR[k]); if (!v.slot) { stage.frame({ x: 0, y: .82, z: 0, span: 2.3 }); return; }
+  const v = itemOf(app.S), H = body.height, J = last?.joints, at = k => J?.[k] || body.joint(ANCHOR[k]); if (!v.slot) { stage.frame({ x: 0, y: .82, z: 0, span: 2.3 }, {}, [.12, .08]); return; }
   const [k, up, span] = v.frame, p = k === 'foot' ? at('footL').map((x, i) => (x + at('footR')[i]) / 2) : at(k); stage.frame({ x: p[0], y: p[1] + up * H, z: p[2], span: span * H }, again ? {} : v.key === 'shoes' ? { az: .9, el: .3 } : v.key === 'hat' ? { el: .12 } : {});
 }
 function paint() { view.G.forEach((g, i) => { const m = app.make(g.type); view.dressUp(i, { ...m.skin, look: lookOf(m) }); }); const t = wearing(app.S).hat; if (t) { const m = app.make(hatKey(t)); view.dyeHat({ ...m.skin, look: lookOf(m) }); } }
@@ -184,7 +184,7 @@ function guides() {
 // ---- drawing loop: full sharpness at rest, less while moving on slow machines
 const play = new Playback(m => post({ t: 'back', f: m.f }, [m.f.buffer]));
 let level = 1, slow = 0, steady = 0, tried = 0, before = 1, stuck = false, tick = 0, moved = 0;
-function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(12e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) stage.apply(); } }
+function fit(q) { const c = view.canvas, w = c.clientWidth, hh = c.clientHeight; if (!w || !hh) return; const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(12e6 / (w * hh))) * q; if (view.w !== w || view.h !== hh || view.dpr !== d) { const a = view.w / view.h; view.size(w, hh, d); if (a !== w / hh) { stage.refit(); stage.apply(); } } }
 /** Lowers the sharpness of moving pictures when the screen falls behind, and takes it back if that did not help. */
 function pace(gap) {
   if (!gap || gap > 400) return; slow = slow * .96 + Math.min(gap, 60) * .04; if (++steady < 60) return;
@@ -216,7 +216,7 @@ async function picture(kind, long) {
     let out; if (kind === 'sheet') {
       const V = ['front', 'three', 'side', 'back'], H = Math.round(long / 4 / .5), W = Math.round(long / 4), ctx = (out = Object.assign(document.createElement('canvas'), { width: W * 4, height: H })).getContext('2d'), [a, b] = PAPER[app.S.ground], g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, b); g.addColorStop(1, a); ctx.fillStyle = g; ctx.fillRect(0, 0, W * 4, H);
       const P = last?.joints.pelvis || [0, .9, 0], span = Math.max(1.95, view.radius * 2.05, reach(P) * 4.1); for (const [i, k] of V.entries()) { $('veil-text').textContent = fill('Drawing {view} view, {n} of 4', { view: inside(t(VIEWS[k][0], 'view')), n: i + 1 }); Object.assign(stage.cam, { az: VIEWS[k][1], el: .04, x: P[0], y: view.centre.y, z: P[2], span }); view.w = 0; view.cam.aspect = W / H; stage.apply(); const c = await view.still(W, H, 48, true); ctx.drawImage(c, i * W, 0); }
-    } else { $('veil-text').textContent = t('Drawing your picture'); const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); out = await view.still(W, H, 64, kind === 'clear'); }
+    } else { $('veil-text').textContent = t('Drawing your picture'); const a = view.w / view.h, W = Math.round(a > 1 ? long : long * a), H = Math.round(a > 1 ? long / a : long); if (stage.follow) { Object.assign(stage.cam, stage.want); stage.apply(); } out = await view.still(W, H, 64, kind === 'clear'); } // no buttons to keep clear of
     await deliver(out, { png: 'toile.png', clear: 'toile-no-background.png', sheet: 'toile-turnaround.png' }[kind]);
   } catch (e) { console.error(e); say('The picture could not be made. Try a smaller size.'); }
   finally { Object.assign(stage.cam, cam); view.w = 0; busy = false; fit(1); stage.apply(); $('veil').hidden = true; }
@@ -247,15 +247,15 @@ async function start(hot) {
     },
   });
   sift(stage.cam, old?.cam, RULES.cam); if ([...TABS, ...PARTS].some(t => t[0] === old?.tab)) tab = old.tab; if (isPart(tab)) part = tab; const outfit = !hot?.S && !itemOf(app.S).slot; if (outfit) app.S.view = app.S.alone; // a visit starts with one garment
-  if (outfit || !old?.cam || !old.S?.view && !old.view) { aim(); stage.land(); }
+  if (outfit || !old?.cam || old.follow !== false || !old.S?.view && !old.view) { aim(); stage.land(); }
   post = await solver(); post({ t: 'init', meta, buf: buf.slice(0) }); fit(1); stage.apply(); sync(); past = [JSON.stringify(app.S)]; app.sel ||= app.worn()[0] || null;
   { const W = wearing(app.S); if (W.bottom && app.sel === W.top) app.sel = W.bottom; } setMode('look'); app.draw(); shelf(); $('load').hidden = true; requestAnimationFrame(loop);
-  window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, tab })); window.toile = { app, stage, play, get view() { return view; }, get last() { return last; } };
+  window.claude?.hot?.snapshot?.(() => ({ S: app.S, cam: stage.cam, follow: !!stage.follow, tab })); window.toile = { app, stage, play, get view() { return view; }, get last() { return last; } };
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=2623d9f640'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=2623d9f640', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=4ea5ca5747'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=4ea5ca5747', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 // ---- language: the page is written in English and put into the chosen language, see i18n.js

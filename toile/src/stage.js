@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp } from './math.js?v=2623d9f640';
+import { clamp, lerp } from './math.js?v=4ea5ca5747';
 
 export const LENSES = [24, 35, 50, 85, 135];
 export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .08], side: ['Side', Math.PI / 2, .04], back: ['Back', Math.PI, .04], low: ['From below', .5, -.32], high: ['From above', .5, .75] };
@@ -23,8 +23,14 @@ export class Stage {
     k.position.set(x + Math.sin(az) * Math.cos(el) * d, Math.max(.02, y + Math.sin(el) * d), z + Math.cos(az) * Math.cos(el) * d); k.lookAt(x, y, z); k.updateMatrixWorld(); this.view.touch(true); this.moved = true;
   }
   look(name) { const [, az, el] = VIEWS[name], c = this.cam, a = az + Math.round((c.az - az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, ...this.home, az: a, el, span: Math.max(c.span, this.home.span) } }; }
+  /** Share of the height that the buttons along the bottom cover, in the middle where the doll stands. */
+  covered() { const r = this.el.getBoundingClientRect(), f = this.el.querySelector('footer')?.getBoundingClientRect(), x = r.left + r.width / 2; return f && r.height && f.left < x && f.right > x ? clamp((r.bottom - f.top) / r.height, 0, .4) : 0; }
+  /** The view of want that keeps it clear of those buttons. room: shares of want's height that are empty under and over the subject. */
+  clear(want, [low, high] = [.04, 0]) { const b = this.covered(); if (b <= low) return want; const span = want.span * (1 - low - high) / (1 - b); return { ...want, span: Math.max(want.span, span), y: want.y + want.span * (low - .5) - Math.max(want.span, span) * (b - .5) }; }
   /** Flies to a new subject: {x, y, z, span}. The viewing angle stays unless turn gives one. */
-  frame(home, turn = {}) { this.home = home; this.follow = true; const c = this.cam; if (turn.az !== undefined) turn.az += Math.round((c.az - turn.az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, ...home, ...turn } }; }
+  frame(want, turn = {}, room) { this.want = want; this.room = room; const home = this.home = this.clear(want, room); this.follow = true; const c = this.cam; if (turn.az !== undefined) turn.az += Math.round((c.az - turn.az) / (2 * Math.PI)) * 2 * Math.PI; this.fly = { t: 0, from: { ...c }, to: { ...c, ...home, ...turn } }; }
+  /** The drawing has changed size, so the buttons cover another share of it. */
+  refit() { if (this.follow) Object.assign(this.fly ? this.fly.to : this.cam, this.home = this.clear(this.want, this.room)); }
   land() { if (this.fly) { Object.assign(this.cam, this.fly.to); this.fly = null; this.apply(); } }
   /** Advances a camera move. True while one is running. */
   tick() { const f = this.fly; if (!f) return false; f.t = Math.min(1, f.t + (matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : .055)); const k = 1 - (1 - f.t) ** 3; for (const n of ['az', 'el', 'span', 'x', 'y', 'z']) this.cam[n] = lerp(f.from[n], f.to[n], k); this.apply(); if (f.t >= 1) { this.fly = null; this.on.camera(); } return true; }
