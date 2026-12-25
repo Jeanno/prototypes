@@ -237,7 +237,9 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 ## High waists and necklines
 
 - `rise` puts a waist seam above the waist. At 11 cm the seam met the bottom of the armhole and left 1 cm of side seam, which kinked. `bodice()` now keeps it 6.5 cm below the armhole, just under the bust, and the skirt is cut shorter by the same amount, so the hem stays where it was.
-- The corner of a neckline at the shoulder is tied to the skin. It was tied as far out as it was cut (12 to 15 mm) while the cloth beside it lies 3 to 4 mm off, so it stood up in a spike. `flush` ties it, and the next point down the front, close to the skin.
+- The corner of a neckline at the shoulder is tied to the skin. It was tied as far out as it was cut (12 to 15 mm) while the cloth beside it lies 3 to 4 mm off, so it stood up in a spike. `flush` ties it close to the skin.
+- Open necklines still stood up in a horn at each end of the shoulder seam. Three causes: the front was cut 2 to 3 cm too long beside the neck (`fall` in `bodice()` takes it off), the pins sat up to 4 cm in front of the ridge of the shoulder (`cut()` now puts them on `F.top()`), and collarless cardigans were held about 2 cm off the skin (`flush` now covers them, with room for a layer below: `under` in `bind()`). Free neckline edges are also 3% short (`TAPE`), as a neckband is.
+- `fall` is 0 for shirt collars and open lapels, which fly out without the length, and for sleeveless tops. Do not move the strap pins of sleeveless tops onto the ridge: the tank top flipped up over the neck on the page, though the Node checks looked fine. Their strap tips still stand up a little.
 
 ## Wrapped fronts
 
