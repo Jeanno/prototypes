@@ -1,6 +1,7 @@
-import { smooth } from './math.js?v=239a9c463c';
-import { segDist } from './pattern.js?v=239a9c463c';
+import { smooth } from './math.js?v=a6bb2949c3';
+import { segDist } from './pattern.js?v=a6bb2949c3';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
+const CLEAR = .002, LIFT = .008; // m off the skin, and the most a drawn point is moved for it
 
 /** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
 function away(p, q, hem) { const L = p.outline, K = p.kinds; let d = .05; for (let j = 0; j < L.length; j++) if (K[j] !== 'join' && (K[j] === 'hem') === hem) d = Math.min(d, segDist(q, L[j], L[(j + 1) % L.length])); return d; }
@@ -99,7 +100,7 @@ export class Surface {
   }
 
   /** x: solver positions, o: first particle. Writes render positions, normals and strain. */
-  update(x, o, strain, cover, sunk, pos, nrm, str, at, ease = .15) {
+  update(x, o, strain, cover, sunk, pos, nrm, str, at, ease = .15, skin = null) {
     const { n, ne, ends, opp, hard, sew, rs, ring, bd, rule, P, X, V, src, count, tri, turn, group, NG, crease } = this, wear = crease ? this.wear : null;
     for (let i = 0; i < n; i++) {
       const a = (o + i) * 3, q = i * 3, r = rule[i];
@@ -117,6 +118,19 @@ export class Surface {
       if (hard[e] || sew[e]) { P[q] = (x[a] + x[b]) * .5; P[q + 1] = (x[a + 1] + x[b + 1]) * .5; P[q + 2] = (x[a + 2] + x[b + 2]) * .5; }
       else { const c = (o + opp[e * 2]) * 3, f = (o + opp[e * 2 + 1]) * 3; P[q] = (x[a] + x[b]) * .375 + (x[c] + x[f]) * .125; P[q + 1] = (x[a + 1] + x[b + 1]) * .375 + (x[c + 1] + x[f + 1]) * .125; P[q + 2] = (x[a + 2] + x[b + 2]) * .375 + (x[c + 2] + x[f + 2]) * .125; }
       X[n + e] = (X[ends[e * 2]] + X[ends[e * 2 + 1]]) / 2; V[n + e] = Math.max(V[ends[e * 2]], V[ends[e * 2 + 1]]);
+    }
+    // a flat triangle cuts through round skin between its corners: drawn points are lifted clear of the curve
+    if (skin) {
+      for (let i = 0; i < n; i++) {
+        const a = (o + i) * 6, q = i * 3, X0 = skin[a + 3], Y0 = skin[a + 4], Z0 = skin[a + 5]; if (!(X0 || Y0 || Z0) || V[i] > .01) continue;
+        const d = CLEAR - (P[q] - skin[a]) * X0 - (P[q + 1] - skin[a + 1]) * Y0 - (P[q + 2] - skin[a + 2]) * Z0; if (d > 0) { const l = Math.min(d, LIFT); P[q] += X0 * l; P[q + 1] += Y0 * l; P[q + 2] += Z0 * l; }
+      }
+      for (let e = 0; e < ne; e++) {
+        const a = (o + ends[e * 2]) * 6, b = (o + ends[e * 2 + 1]) * 6, q = (n + e) * 3; if (V[n + e] > .01) continue;
+        const mx = skin[a + 3] + skin[b + 3], my = skin[a + 4] + skin[b + 4], mz = skin[a + 5] + skin[b + 5], l = Math.sqrt(mx * mx + my * my + mz * mz); if (l < 1.4) continue; // both on skin that faces much the same way
+        const bulge = ((skin[b] - skin[a]) * (skin[b + 3] - skin[a + 3]) + (skin[b + 1] - skin[a + 1]) * (skin[b + 4] - skin[a + 4]) + (skin[b + 2] - skin[a + 2]) * (skin[b + 5] - skin[a + 5])) / 8;
+        const d = CLEAR + Math.max(0, bulge) - ((P[q] - (skin[a] + skin[b]) / 2) * mx + (P[q + 1] - (skin[a + 1] + skin[b + 1]) / 2) * my + (P[q + 2] - (skin[a + 2] + skin[b + 2]) / 2) * mz) / l; if (d > 0) { const k = Math.min(d, LIFT) / l; P[q] += mx * k; P[q + 1] += my * k; P[q + 2] += mz * k; }
+      }
     }
     // what runs down inside a waistband or under a belt is drawn well below it
     let deep = null; if (sunk) for (let i = 0; i < n && !deep; i++) if (sunk[(o + i) * 3] || sunk[(o + i) * 3 + 1] || sunk[(o + i) * 3 + 2]) deep = this.K ||= new Uint8Array(n + ne);

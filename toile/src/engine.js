@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=239a9c463c';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=239a9c463c';
-import { MOTIONS } from './poses.js?v=239a9c463c';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=239a9c463c';
-import { transfer } from './pattern.js?v=239a9c463c';
-import { Cloth } from './cloth.js?v=239a9c463c';
-import { Surface } from './surface.js?v=239a9c463c';
-import { FABRICS } from './fabrics.js?v=239a9c463c';
-import { Shoe } from './shoes.js?v=239a9c463c';
-import { smooth, lerp, clamp } from './math.js?v=239a9c463c';
+import { Body } from './body.js?v=a6bb2949c3';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=a6bb2949c3';
+import { MOTIONS } from './poses.js?v=a6bb2949c3';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=a6bb2949c3';
+import { transfer } from './pattern.js?v=a6bb2949c3';
+import { Cloth } from './cloth.js?v=a6bb2949c3';
+import { Surface } from './surface.js?v=a6bb2949c3';
+import { FABRICS } from './fabrics.js?v=a6bb2949c3';
+import { Shoe } from './shoes.js?v=a6bb2949c3';
+import { smooth, lerp, clamp } from './math.js?v=a6bb2949c3';
 
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
 const DETAIL = 21000, DT = 1 / 60, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
@@ -254,8 +254,8 @@ export class Engine {
     const seen = this.steadied(); let n = 0; for (const s of this.surfaces) { s.at = n; n += s.count; }
     if (!this.out || this.out.n !== n) this.out = { n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), str: new Float32Array(n) };
     const C = this.cloth, r = C.ease(.15), st = this.cloth.n ? this.cloth.strain(this.sk && this.sk.length === this.cloth.n ? this.sk : this.sk = new Float32Array(this.cloth.n)) : null;
-    const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null;
-    this.surfaces.forEach((s, i) => s.update(seen.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r)); C.drawn = C.frames;
+    const cover = this.cloth.n ? this.cloth.covered() : null, sunk = this.cloth.n ? this.cloth.tucked() : null, skin = this.cloth.n ? this.cloth.beneath(seen.pos, seen.nrm) : null;
+    this.surfaces.forEach((s, i) => s.update(seen.x, this.list[i].at, st, cover, sunk, this.out.pos, this.out.nrm, this.out.str, s.at, r, skin)); C.drawn = C.frames;
     this.out.body = seen; return this.out;
   }
   worn(i) { return this.phase !== 'dress' || this.list[i].layer <= this.stages[Math.min(this.stage, this.stages.length - 1)]; }

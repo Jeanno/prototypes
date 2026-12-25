@@ -72,7 +72,16 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
 
-**Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body: 130° for the gown, 46 to 78° for the dress, empire, mermaid, slip and qipao. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Now 23° for the gown, 35° for the empire (measured at the natural waist, well below its seam) and 6 to 14° for the rest. Only the sideways direction is held. Pinning the points completely gave 0 to 2°, but pressed a visible line into the slip, qipao and mermaid.
+**Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body, 130° for the gown. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Up, down and outwards stay free: pinning the points completely pressed a visible line into the slip, qipao and mermaid. The limit has to run after the stretch pass and before skin contact: before the stretch the waist creeps on (34° after 25 seconds of twirl, now 16°, both without `lighten()`), after the contact it ends up under the skin. `slip` and `dress` hold at 5 and 9°, `mermaid` and `qipao` at 21 and 14°. The empire shows 50° at the natural waist, because its seam sits well above it.
+
+On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, and there `guard()` undid the limit. It put a tangled patch back shifted by the patch's mean motion. A patch right round the waist shifts by about 0 while the body turns under it, so it lost up to 1.3 cm a frame and ended on the far side of the body. It now goes back turned as well as shifted: the worst waist point stays within 3 cm instead of over 20. Test twirls with `lighten(36)` called mid-motion; without it the checks miss this.
+
+**Skin through a bodice in a twirl.** Two causes:
+
+| Cause | Fix |
+|---|---|
+| Contact pushes a point out by at most 7 mm a substep (`MAXPUSH`), but a twisted heavy skirt pulls harder, so the gown's bodice sank deeper with each turn: 8.8% of its points were under the skin | Dresses with a `stay` may be pushed out fully (`firm`, set in `bind()`): 1.0%, and 0.3% of drawn points |
+| A flat triangle cuts through round skin between its corners, most on the chest | `Surface.update()` lifts drawn points clear of the skin's curve, estimated from the skin normals at both ends of an edge (`beneath()` in `cloth.js`, `CLEAR` and `LIFT` in `surface.js`). Only drawn points move, not the simulation |
 
 ## Open
 

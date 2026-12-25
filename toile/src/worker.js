@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=239a9c463c';
+import { Engine } from './engine.js?v=a6bb2949c3';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
