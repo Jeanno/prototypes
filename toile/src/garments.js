@@ -1,7 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=7002dd7ed0';
-import { Draft, curve, polyLen } from './pattern.js?v=7002dd7ed0';
-import { flat, scarf, apron, along } from './draped.js?v=7002dd7ed0';
-import { creases } from './creases.js?v=7002dd7ed0';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=16ca5f0676';
+import { Draft, curve, polyLen } from './pattern.js?v=16ca5f0676';
+import { flat, scarf, apron, along } from './draped.js?v=16ca5f0676';
+import { creases } from './creases.js?v=16ca5f0676';
+import { Near } from './flesh.js?v=16ca5f0676';
 
 const PI = Math.PI;
 
@@ -33,16 +34,15 @@ export class Fit {
   }
   /** Moves starting positions that landed inside the doll out to its surface. */
   eject(M, gap) {
-    const { rest, region, meta } = this.body, nr = this.body.restNrm, sets = {};
-    const pick = k => sets[k] ||= Uint32Array.from({ length: meta.bodyVerts }, (_, i) => i).filter(i => k === 'arm' ? region[i] === 1 || region[i] === 2 : k === 'head' ? region[i] === 5 || region[i] === 0 : k === 'body' ? region[i] !== 1 : region[i] !== 1 && region[i] !== 2);
+    const { rest, region, meta } = this.body, nr = this.body.restNrm, sets = this.near ||= {};
+    const pick = k => sets[k] ||= new Near(rest, Uint32Array.from({ length: meta.bodyVerts }, (_, i) => i).filter(i => k === 'arm' ? region[i] === 1 || region[i] === 2 : k === 'head' ? region[i] === 5 || region[i] === 0 : k === 'body' ? region[i] !== 1 : region[i] !== 1 && region[i] !== 2));
     const kind = new Array(M.n), rise = new Float32Array(M.n);
     M.part.forEach((p, i) => { const n = M.panels[M.panelOf[i]].name, k = /^(Sleeve|Cuff)/.test(n) ? 'arm' : /^(Hood|Collar)/.test(n) ? 'head' : /^(Front|Back|Cape|Lapel|Edging)/.test(n) ? 'body' : 'low'; if (!kind[p] || k === 'body') kind[p] = k; const l = M.panels[M.panelOf[i]].lift; if (l) rise[p] = Math.max(rise[p], l(M.uv[i * 2], M.uv[i * 2 + 1])); });
     for (let i = 0; i < M.n; i++) {
       const o = i * 3; let X = M.x[o], Y = M.x[o + 1], Z = M.x[o + 2];
       if (Y > this.body.height + .02) continue;
       for (let pass = 0; pass < 2; pass++) {
-        let b = .02, v = -1; for (const j of pick(kind[i])) { const dy = rest[j * 3 + 1] - Y; if (dy * dy > b) continue; const dx = rest[j * 3] - X, dz = rest[j * 3 + 2] - Z, d = dx * dx + dy * dy + dz * dz; if (d < b) { b = d; v = j; } }
-        if (v < 0) break;
+        const v = pick(kind[i]).nearest(X, Y, Z); if (v < 0) break;
         const n = v * 3, d = (X - rest[n]) * nr[n] + (Y - rest[n + 1]) * nr[n + 1] + (Z - rest[n + 2]) * nr[n + 2]; const q = gap + rise[i] - d; if (q <= 0) break;
         X += nr[n] * q; Y += nr[n + 1] * q; Z += nr[n + 2] * q;
       }

@@ -1,10 +1,10 @@
-import { smooth } from './math.js?v=7002dd7ed0';
-import { segDist } from './pattern.js?v=7002dd7ed0';
+import { smooth } from './math.js?v=16ca5f0676';
+import { Border } from './pattern.js?v=16ca5f0676';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 const CLEAR = .002, LIFT = .008; // m off the skin, and the most a drawn point is moved for it
 
 /** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
-function away(p, q, hem) { const L = p.outline, K = p.kinds; let d = .05; for (let j = 0; j < L.length; j++) if (K[j] !== 'join' && (K[j] === 'hem') === hem) d = Math.min(d, segDist(q, L[j], L[(j + 1) % L.length])); return d; }
+const away = (p, q, hem) => p.rim.away(q[0], q[1], hem ? Border.HEM : Border.SEAM, .05);
 
 /**
  * Render surface for one garment: a single Loop subdivision of the simulated
@@ -55,14 +55,14 @@ export class Surface {
 
     const src = [], uv = [], tex = [], dS = [], dH = [], hem = [], pn = [], grp = [], ids = new Map(), groups = new Map(), nt = tri.length;
     const R = this.index = new Uint32Array(nt * 4), T = this.tri = new Uint32Array(nt * 4), rim = [];
-    const vert = (i, j, f) => { // render vertex for corner i (or the middle of i-j) on facet f
-      const s = i === j ? part[i] : n + E.get(key(part[i], part[j])), sharp = i === j ? soft[s] : hard[s - n], k = (i < j ? i * 131072 + j : j * 131072 + i) + (sharp ? '/' + f : '');
+    const FN = facet.reduce((a, b) => Math.max(a, b), 0) + 2, vert = (i, j, f) => { // render vertex for corner i (or the middle of i-j) on facet f
+      const s = i === j ? part[i] : n + E.get(key(part[i], part[j])), sharp = i === j ? soft[s] : hard[s - n], k = (i < j ? i * 131072 + j : j * 131072 + i) * FN + (sharp ? f + 1 : 0);
       let r = ids.get(k); if (r !== undefined) return r; ids.set(k, r = src.length); src.push(s);
       uv.push(flat(U, i, j, 0), flat(U, i, j, 1)); tex.push(flat(m.tex, i, j, 0), flat(m.tex, i, j, 1));
       { // measured where the point ended up: averages would leave seams and borders ragged
         const s0 = (m.dS[i] + m.dS[j]) / 2, h0 = (m.dH[i] + m.dH[j]) / 2, q = uv.slice(-2), P = m.panels[m.panelOf[i]]; dS.push(s0 < .05 ? away(P, q, false) : s0); dH.push(h0 < .05 ? away(P, q, true) : h0);
       } hem.push(flat(m.dL, i, j, 0, 1)); pn.push(m.panelOf[i]);
-      const gk = sharp ? s + '/' + f : s; let g = groups.get(gk); if (g === undefined) groups.set(gk, g = groups.size); grp.push(g); return r;
+      const gk = s * FN + (sharp ? f + 1 : 0); let g = groups.get(gk); if (g === undefined) groups.set(gk, g = groups.size); grp.push(g); return r;
     };
     for (let t = 0, o = 0; t < nt; t += 3) {
       const f = facet[t / 3], [a, b, c] = [rtri[t], rtri[t + 1], rtri[t + 2]], A = vert(a, a, f), B = vert(b, b, f), C = vert(c, c, f), ab = vert(a, b, f), bc = vert(b, c, f), ca = vert(c, a, f);

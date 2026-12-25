@@ -139,6 +139,21 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
 
+## Changing the doll
+
+"When changing the doll, the change is really slow." A Doll slider restarted a 22-frame ease with every message, so the doll barely moved until the slider was let go. Then everything stopped while the clothes were cut again, and the detailed stage held up the next change.
+
+| Now | Where |
+|---|---|
+| The doll takes the slider's shape in the next frame and the clothes are carried along: each point goes with the skin round it, and threads grow or shrink with the doll | `reform()` in `engine.js`, `carry()` in `cloth.js` |
+| The clothes are cut to the new sizes only after a pause of `PAUSE` frames, one piece a frame while the picture goes on. A new change drops that work. Anything that needs the cut at once calls `settle()` | `refit()`, `cutting()` in `engine.js` |
+| New cloth starts at the size of the carried cloth and takes its own over about half a second. Without this the gown's deep folds went through each other (87 crossed edges, now 0) | `easeIn()` in `cloth.js` |
+| The detailed stage is cut and solved in parts, so a change does not wait for it | `fining()`, `steps()` |
+| Cutting is about 5 times faster with the same result: searches skip what cannot be near | `Border` in `pattern.js`, `Near` in `flesh.js`, `levels()` in `body.js` |
+| A frame of a new shape is shown at once, without the 1 2 1 blend. The hidden stage and cutting no longer count as frame time, which had slowed playback after every rest | `anew`, `aside` in `engine.js`, `worker.js`, `playback.js` |
+
+`shape.mjs` runs with a slowed solver too: at a third of the speed the leg slider was still 18 cm behind on letting go and took 4.3 s to catch up; now it is 1.3 cm behind and there in the next picture. A hanfu with a sash still tangles when its doll changes shape in a twirl; if over 3% of the points are crossed, the clothes are put on afresh.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
@@ -171,6 +186,8 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
+| `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |
+| `node toile/tools/check/shapes.mjs circle+shirt,gown` | Clothes after the Doll sliders went to their ends and back; then a pose or motion | `bad 0`, few crossed |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 
 `node toile/tools/stamp.mjs --check` tells whether the version stamp is current.
