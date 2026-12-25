@@ -1,7 +1,7 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=d1942977fe';
-import { Draft, curve, polyLen } from './pattern.js?v=d1942977fe';
-import { flat, scarf, apron, along } from './draped.js?v=d1942977fe';
-import { creases } from './creases.js?v=d1942977fe';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=9200b89b8d';
+import { Draft, curve, polyLen } from './pattern.js?v=9200b89b8d';
+import { flat, scarf, apron, along } from './draped.js?v=9200b89b8d';
+import { creases } from './creases.js?v=9200b89b8d';
 
 const PI = Math.PI;
 
@@ -434,7 +434,7 @@ function band(D, F, o, y) {
 
 function trousers(D, F, o) {
   const { m } = F, yw = lerp(m.hips.y + .09, m.waist.y, o.riseAt ?? .75) - cm(o.band || 0) * .5, yh = Math.max(m.hips.y, m.crotch + .055), yc = m.crotch - .008 - cm(o.dropCrotch || 0);
-  const T = o.tight || 1, pad = o.tight ? 0 : .008, e = cm(o.ease), hw = (F.circ(yh) * T + e) / 4, ww = (F.circ(yw) + .008) / 4, thigh = F.thigh * T + e * .55 + pad * 1.5, ext = Math.max(thigh - hw * 2, .07);
+  const T = o.tight || 1, pad = o.tight ? 0 : .008, e = cm(o.ease), hw = (F.circ(yh) * T + e) / 4, full = o.drawn = Math.max(0, e - .09) * .85, ww = (F.circ(yw) + .008 + full) / 4, thigh = F.thigh * T + e * .55 + pad * 1.5, ext = Math.max(thigh - hw * 2, .07);
   const rest = !o.cuff && cm(o.hem) < .42 ? .045 : 0, y0 = rest ? Math.max(yw - cm(o.length), rest - .13) : Math.max(yw - cm(o.length), .012), lc = y => (F.leg(y)?.len ?? .22) * T + pad, cuffAt = rest || Math.max(y0, cm(o.cuff || 0) + .068), piled = y0 < cuffAt; // narrow legs that are too long pile up on the foot
   for (const [bk, f] of [['Front', 1], ['Back', -1]]) {
     const ex = ext * (f > 0 ? .32 : .68), xc = (hw - ex) / 2, wT = hw + ex, kneeY = F.body.joint('lowerleg01.L')[1];
@@ -447,7 +447,8 @@ function trousers(D, F, o) {
       return Math.max(slim, need);
     };
     const xo = y => xc + wid(y) / 2, xi = y => xc - wid(y) / 2;
-    const top = y => y > yh ? lerp(hw, ww, smooth(yh, yw, y)) : lerp(xo(yc), hw, smooth(yc, yh, y));
+    // above the hip the side follows the body, or what is spare there stands out in a point; very full trousers are gathered into the band
+    const top = y => y > yh ? lerp(F.circ(y) * T + e, F.circ(y) + .008 + full, smooth(yh, yw, y)) / 4 : lerp(xo(yc), hw, smooth(yc, yh, y));
     for (const s of ['L', 'R']) {
       const sg = s === 'L' ? 1 : -1, M = sg > 0 ? p => p : p => p.map(([x, y]) => [-x, y]);
       const place = (px, y, g) => {
@@ -685,7 +686,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   if (G.block === 'flat') M.hold = M.hold.filter(i => Math.abs(M.x[i * 3]) < F.hpsX + .06); // sewn shoulders rest there, the rest is free
   if (tied) M.part.forEach((p, i) => { if (tied(M.panels[M.panelOf[i]].name, M.uv[i * 2], M.uv[i * 2 + 1])) M.hold.push(p); });
   // gathers are drawn up small under the waistband
-  if (o.gather && G.slot === 'bottom') M.hold.forEach((i, k) => { const y = M.x[i * 3 + 1], L = F.loop(y), X = M.x[i * 3] - L.cx, Z = M.x[i * 3 + 2] - L.cz, r = Math.hypot(X, Z), R = L.radius(Math.atan2(X, Z)) + gap + (k & 1) * .004; M.x[i * 3] = L.cx + X / r * R; M.x[i * 3 + 2] = L.cz + Z / r * R; });
+  if ((o.gather || o.drawn) && G.slot === 'bottom') M.hold.forEach((i, k) => { const y = M.x[i * 3 + 1], L = F.loop(y), X = M.x[i * 3] - L.cx, Z = M.x[i * 3 + 2] - L.cz, r = Math.hypot(X, Z), R = L.radius(Math.atan2(X, Z)) + gap + (k & 1) * .004; M.x[i * 3] = L.cx + X / r * R; M.x[i * 3 + 2] = L.cz + Z / r * R; });
   // the edge that bears the garment's weight
   M.carry = hold.length ? M.hold.slice() : ['shoulderL', 'shoulderR', 'neckL', 'neckR'].flatMap(e => M.edgeIds['Back.' + e]);
   if (o.tuckY) for (const p of ['Front', 'FrontL', 'FrontR', 'Back']) for (const i of M.edgeIds[p + '.hem'] || []) {

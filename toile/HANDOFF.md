@@ -91,6 +91,13 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 | Contact pushes a point out by at most 7 mm a substep (`MAXPUSH`), but a twisted heavy skirt pulls harder, so the gown's bodice sank deeper with each turn: 8.8% of its points were under the skin | Dresses with a `stay` may be pushed out fully (`firm`, set in `bind()`): 1.0%, and 0.3% of drawn points |
 | A flat triangle cuts through round skin between its corners, most on the chest | `Surface.update()` lifts drawn points clear of the skin's curve, estimated from the skin normals at both ends of an edge (`beneath()` in `cloth.js`, `CLEAR` and `LIFT` in `surface.js`). Only drawn points move, not the simulation |
 
+**Trousers at the hip.** They stood out in a point at each side. Two causes:
+
+| Cause | Fix |
+|---|---|
+| The side seam went from hip to waist in a plain S-curve. For the trousers that left 7.8 cm spare at one height and was 1.4 cm too tight 8 cm above it, so the spare cloth was pushed out in one place | `trousers()` in `garments.js` follows the body's own girth, and what is spare tapers evenly. Ease over 9 cm (harem, hakama, joggers) is mostly kept at the waist and gathered into the band (`o.drawn`) |
+| In the walk the hands passed 1 mm from the thigh. Skin that close to other skin is ignored by the solver (`squeeze()`), so the hand slid under wide trousers and skirts and held them out | The arms swing a little wider, 3.7 cm clear at the nearest (`MOTIONS.walk` in `poses.js`). A pose made by hand can still put a hand under the cloth |
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
@@ -99,8 +106,7 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 4. **Full outfits still move slowly**: a dress under a trench coat, or a gown under a cloak, gets about 16 new frames a second in the walk, at a quarter to a third of real speed. A single garment, or a shirt and skirt, gets 60. An earlier check that said otherwise had only shown one garment.
 5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
 6. The hanfu still loses an arm in a twirl at 160% speed (`limbs.mjs twirl hanfu 1.6`).
-7. Trousers and harem trousers balloon at the hips in the walk.
-8. Dragging the Ease slider very fast from loose to tight can still tangle a shirt, as it recuts in place; any preset, reset or undo clears it.
+7. Dragging the Ease slider very fast from loose to tight can still tangle a shirt, as it recuts in place; any preset, reset or undo clears it.
 9. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
