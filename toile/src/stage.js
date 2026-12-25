@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp } from './math.js?v=819bbfb921';
+import { clamp, lerp } from './math.js?v=cdad36ceea';
 
 export const LENSES = [24, 35, 50, 85, 135];
 export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .08], side: ['Side', Math.PI / 2, .04], back: ['Back', Math.PI, .04], low: ['From below', .5, -.32], high: ['From above', .5, .75] };
@@ -10,6 +10,8 @@ export class Stage {
     this.el = el; this.view = view; this.on = on; this.mode = 'look'; this.cam = { az: .5, el: .06, span: 2.3, x: 0, y: .82, z: 0, lens: 85 }; this.home = { x: 0, y: .82, z: 0, span: 2.3 }; this.dots = new Map(); this.ptr = new Map();
     this.layer = el.querySelector('#dots'); const c = this.canvas = view.canvas;
     c.addEventListener('pointerdown', e => this.down(e)); c.addEventListener('pointermove', e => this.move(e)); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, e => this.up(e));
+    // Safari on iPad zooms the page on a double tap here in spite of touch-action. Only the drawing and its dots cancel touches; they work by pointer events
+    for (const t of [c, this.layer]) t.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault()); c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .008 : .0016))); }, { passive: false });
     this.apply();
   }

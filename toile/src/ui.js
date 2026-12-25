@@ -14,6 +14,9 @@ const P = {
 };
 export function icon(n) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', P[n]); s.append(p); return s; }
 
+/** Greys a button out but keeps it a live one: Safari zooms the page on a double tap over a button that is really disabled. */
+export const off = (b, no) => { b.setAttribute('aria-disabled', String(!!no)); return b; };
+
 /** The small button that puts one setting back. to: what gets the focus, as the button goes away. */
 export const back = (id, name, f, to) => h('button.back', { type: 'button', id: 'back-' + id, title: `Reset ${name.toLowerCase()}`, 'aria-label': `Reset ${name.toLowerCase()}`, onclick: () => { document.getElementById(to || id)?.focus({ preventScroll: true }); f(); } }, icon('undo'));
 
