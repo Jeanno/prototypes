@@ -1,4 +1,4 @@
-import { lerp, smooth } from './math.js?v=cdad36ceea';
+import { lerp, smooth } from './math.js?v=5d333d6fa2';
 
 // arm: [upper arm, forearm], leg: [thigh, shin]. Directions, see Rig.build. With level, legs are aimed from the floor's
 // point of view, so a hip can drop or turn and the feet stay where they are: x -.06 brings both feet nearly together.

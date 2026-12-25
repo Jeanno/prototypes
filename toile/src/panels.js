@@ -1,17 +1,19 @@
-import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=cdad36ceea';
-import { FABRICS } from './fabrics.js?v=cdad36ceea';
-import { GARMENTS } from './garments.js?v=cdad36ceea';
-import { SHOES } from './shoes.js?v=cdad36ceea';
-import { POSES, MOTIONS } from './poses.js?v=cdad36ceea';
-import { PRINTS } from './view.js?v=cdad36ceea';
-import { GRIPS } from './posing.js?v=cdad36ceea';
-import { LENSES, VIEWS } from './stage.js?v=cdad36ceea';
-import { THUMBS } from './thumbs.js?v=cdad36ceea';
-import { FITS, chosen, choose } from './fits.js?v=cdad36ceea';
-import { HATS } from './hats.js?v=cdad36ceea';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=cdad36ceea';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=5d333d6fa2';
+import { FABRICS } from './fabrics.js?v=5d333d6fa2';
+import { GARMENTS } from './garments.js?v=5d333d6fa2';
+import { SHOES } from './shoes.js?v=5d333d6fa2';
+import { POSES, MOTIONS } from './poses.js?v=5d333d6fa2';
+import { PRINTS } from './view.js?v=5d333d6fa2';
+import { GRIPS } from './posing.js?v=5d333d6fa2';
+import { LENSES, VIEWS } from './stage.js?v=5d333d6fa2';
+import { THUMBS } from './thumbs.js?v=5d333d6fa2';
+import { FITS, chosen, choose } from './fits.js?v=5d333d6fa2';
+import { HATS } from './hats.js?v=5d333d6fa2';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=5d333d6fa2';
 
-export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
+export const TABS = [['clothes', 'Clothes'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Light & style']];
+/** The parts of the Clothes tab: choosing a garment, then working on it. The first has the tab's own key. */
+export const PARTS = [['clothes', 'Choose'], ['fabric', 'Fabric'], ['fit', 'Fit']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['chunky', 'Chunky knit'], ['cable', 'Cable knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
@@ -27,7 +29,7 @@ function tile(key, label, on, pick, id) {
 
 const pick = (slot, k, on, f) => { const key = keyIn(slot, k); return tile(key, nameOf(key).replace(' shoes', ''), on, f, 'wear-' + key); };
 
-/** Each function returns the contents of one tab. app: state plus the ways to change it. */
+/** Each function returns the contents of one tab, or of one part of the Clothes tab. app: state plus the ways to change it. */
 export const panels = {
   clothes(app) {
     const S = app.S, K = KINDS.find(k => k.key === app.kind), shows = (slot, k) => !K || (slot === 'shoes' || slot === 'hat' ? ['daily', 'sport', 'work', 'tailored'].includes(K.key) : K.has.has(k)), v = itemOf(S);
