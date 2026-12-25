@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=4f4eaaa20b';
-import { Draft, curve, polyLen } from './pattern.js?v=4f4eaaa20b';
-import { flat, scarf, apron, along } from './draped.js?v=4f4eaaa20b';
-import { creases } from './creases.js?v=4f4eaaa20b';
-import { Near } from './flesh.js?v=4f4eaaa20b';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=741f6737f2';
+import { Draft, curve, polyLen } from './pattern.js?v=741f6737f2';
+import { flat, scarf, apron, along } from './draped.js?v=741f6737f2';
+import { creases } from './creases.js?v=741f6737f2';
+import { Near } from './flesh.js?v=741f6737f2';
 
 const PI = Math.PI;
 
@@ -145,7 +145,8 @@ function bodice(D, F, o) {
   const yw = wy + cm(o.wrapAt ?? 2), ov = -cm(o.wrap || 0), sideUp = rev(side);
   const hemLine = x0 => tail ? Array.from({ length: 17 }, (_, i) => { const x = lerp(x0, hemHalf, i / 16); return [x, hem + tail * smooth(.35, 1, Math.abs(x) / hemHalf)]; }) : [[x0, hem], [hemHalf, hem]]; // shirt tails are cut up at the sides
 
-  const half1 = (dep, v, back) => { const k = back ? kB : kF, nl = raise(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v), k); return { hole: raise(hole(back), k), sh: raise([[xs, yS], [neckX, yN]], k), nk: rev(nl) }; };
+  const fall = !o.sleeve || o.lapel && !o.buttons || o.collar === 'shirt' ? 0 : .025; // the front is this much shorter than the back beside the neck, or it stands up there in a point; shirt collars and open lapels need the length, and so does what hangs from its whole shoulder seam
+  const half1 = (dep, v, back) => { const k = back ? kB : kF, drop = back ? 0 : fall, low = p => p.map(([x, y]) => [x, y - drop * smooth(yN - .09, yN, y)]), nl = raise(low(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v)), k); return { hole: raise(hole(back), k), sh: raise([[xs, yS], [neckX, yN - drop]], k), nk: rev(nl) }; };
   const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
   const x0 = o.wrap ? ov : o.open ? -cm(o.overlap ?? 0) : 0, lapW = cm(o.wrap || o.overlap || 0), up1 = o.lapel ? .016 : o.edging ? .013 : o.overlap ? .007 : .011, xh = o.across ? Math.min(x0, -hemHalf * o.across) : x0, // the edge runs out to the far side seam below the waist
     lapAt = y => lapW && y < yw ? lerp(lapW, -xh, clamp((yw - y) / (yw - hem), 0, 1)) : lapW, lift = (x, y = 9) => lapW ? up1 * smooth(lapAt(y) + .1, lapAt(y) + .04, x) : 0, over = (x, y, g) => place(1)(x, y, g + lift(x, y)); // the left front laps over the right
@@ -712,7 +713,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   if (o.open && !(o.buttons && o.collar)) { hold = ['Back.neckL', 'Back.neckR']; holdK = 'strap'; }
   if (!o.sleeve && !G.block && (G.slot === 'top' || G.slot === 'over' && !G.cloak && type !== 'cape')) { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
   // tops hang from the points where neck and shoulder seams meet
-  const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(), f = M.edgeIds['Front.neck' + s] || M.edgeIds['Front' + s + '.neck'], near = f && (c[0] === f[0] ? f : f.slice().reverse()); return [...c.slice(0, 2), ...(near && near[0] === c[0] ? [near[1]] : [])]; }) : [];
+  const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
   if (o.buttons) M.shirt = { count: M.marks.filter(b => b.kind === 'hole' && /^(FrontL|Collar|RibL)$/.test(M.panels[b.panel].name)).length, placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
   if (o.rib && o.band) M.knit = { band: cm(o.band), rib: cm(o.ribs ?? .65), pocket: o.pockets ? [.105, F.m.hips.y + .1, .07, .15, 2] : null };
@@ -734,7 +735,10 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   if (o.wrap && !o.buttons) for (const n of ['FrontL.centre', 'FrontR.centre']) { const e = M.edgeIds[n]; const i = e.reduce((a, b) => M.x[a * 3 + 1] > M.x[b * 3 + 1] ? a : b) * 3, L = F.loop(M.x[i + 1]), X = M.x[i] - L.cx, Z = M.x[i + 2] - L.cz, r = Math.hypot(X, Z), q = Math.min(1, lerp(L.radius(Math.atan2(X, Z)) + gap + (n === 'FrontL.centre' ? .01 : 0), r, .25) / r); M.x[i] = L.cx + X * q; M.x[i + 2] = L.cz + Z * q; M.hold.push(i / 3); }
   // a fitted dress has a firm waist that stays put on the body, or a heavy skirt drags the bodice round in a turn
   if (G.dress && o.shape >= .7 && o.ease <= 6 && !o.open) { const y = m.waist.y + Math.max(0, cm(o.rise || 0)); M.stay = o.waistSeam && !(o.rise < 0) ? [...new Set(['Front', 'Back'].flatMap(p => ['hem', 'hem1', 'hem2', 'hem3'].flatMap(e => M.edgeIds[p + '.' + e] || [])))] : Array.from({ length: M.n }, (_, i) => i).filter(i => Math.abs(M.x[i * 3 + 1] - y) < h * .5); }
-  M.tucked = o.tuckY; M.hold.push(...bandIds, ...hps); M.flush = hps; if (hps.length) M.holdKind = 'strap';
+  // held on the ridge of the shoulder: where the flat pieces were laid out is up to 4 cm in front of it
+  for (const i of hps) { const [y, z] = F.top(Math.abs(M.x[i * 3])); M.x[i * 3 + 1] = y + .004; M.x[i * 3 + 2] = z; }
+  M.neck = new Set(Object.entries(M.edgeIds).flatMap(([e, ids]) => /^(Front|Back)[LR]?\.neck[LR]?$/.test(e) ? ids : []));
+  M.tucked = o.tuckY; M.hold.push(...bandIds, ...hps); M.flush = hps.length || !o.open || o.collar || o.lapel ? hps : M.hold.slice(); if (hps.length) M.holdKind = 'strap';
   return M;
 }
 
