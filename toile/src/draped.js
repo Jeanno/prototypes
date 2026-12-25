@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth } from './math.js?v=c68d484250';
-import { curve, polyLen } from './pattern.js?v=c68d484250';
+import { lerp, clamp, smooth } from './math.js?v=8c3a6337d4';
+import { curve, polyLen } from './pattern.js?v=8c3a6337d4';
 
 const PI = Math.PI, cm = x => x / 100;
 /** Point and direction at distance d along a polyline. */
@@ -30,7 +30,7 @@ export function flat(D, F, o) {
   return { hold: ['Back.shoulderL', 'Back.shoulderR'], kind: 'pins' };
 }
 
-/** A long strip once round the neck, both ends hanging in front. */
+/** A long strip once round the neck, both ends hanging in front. Which end lies on top is only settled round the neck: the hanging tails may turn over. */
 export function scarf(D, F, o) {
   const L = cm(o.length) / 2, w = cm(o.width), rn = F.neckR + .016, c = F.neck, turn = 2.8, arc = rn * 1.45 * turn, base = F.hps + .05, fold = q => Math.sin(q * PI * 6) * .012;
   const place = (x, v, g) => {
@@ -39,7 +39,7 @@ export function scarf(D, F, o) {
     const y = ring[1] - down, z = F.loop(clamp(y, F.m.crotch, F.m.underarm + .02)).front + .014 + G + fold(q), k = smooth(0, .12, down), X = -s * (.01 + (q - .1) * w * .34);
     return [lerp(ring[0], X, k), y, Math.max(lerp(ring[2], z, k), ring[2] * (1 - k))];
   };
-  D.panel('Scarf', [['low', [[-L, w], [L, w]]], ['endL', [[L, w], [L, 0]]], ['top', [[L, 0], [-L, 0]]], ['endR', [[-L, 0], [-L, w]]]].reverse().map(([n, p]) => [n, p.slice().reverse()]), place, (x, v) => [x / L, v / w], { lap: x => Math.abs(x) > arc * .5 ? x > 0 ? 4 : 2 : 0 });
+  D.panel('Scarf', [['low', [[-L, w], [L, w]]], ['endL', [[L, w], [L, 0]]], ['top', [[L, 0], [-L, 0]]], ['endR', [[-L, 0], [-L, w]]]].reverse().map(([n, p]) => [n, p.slice().reverse()]), place, (x, v) => [x / L, v / w], { lap: x => Math.abs(x) > arc * .5 && Math.abs(x) < arc + .03 ? x > 0 ? 4 : 2 : 0 });
   return { hold: [], kind: 'nape', tied: (n, x, v) => Math.abs(x) < arc && Math.abs(v - w * .3) < .008 };
 }
 

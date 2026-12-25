@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=c68d484250';
-import { normals } from './body.js?v=c68d484250';
-import { Flesh, Grid, Pairs } from './flesh.js?v=c68d484250';
-import { Wind } from './wind.js?v=c68d484250';
+import { smooth, clamp } from './math.js?v=8c3a6337d4';
+import { normals } from './body.js?v=8c3a6337d4';
+import { Flesh, Grid, Pairs } from './flesh.js?v=8c3a6337d4';
+import { Wind } from './wind.js?v=8c3a6337d4';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -311,6 +311,8 @@ export class Cloth {
     }
   }
 
+  /** Whether cloth lies close enough to its own limb for the skin there to say which way it faces. A deep sleeve hangs below the hand, where the nearest skin is a fingertip pointing at the floor. */
+  lies(i) { const v = this.under(i) * 3, { x, b1 } = this; return (x[i * 3] - b1[v]) ** 2 + (x[i * 3 + 1] - b1[v + 1]) ** 2 + (x[i * 3 + 2] - b1[v + 2]) ** 2 < .0064; }
   /** Nearest skin on the limb this bit of cloth was cut for. */
   under(i) {
     const { own, ownT, limb, home, x, b1, body: { vtStart, vt, tris, meta } } = this; if (ownT[i] === this.frames) return own[i]; ownT[i] = this.frames;
@@ -341,7 +343,7 @@ export class Cloth {
             if (q < df && M[j] !== i && M[j] !== i + n && !still && !(cin[i] && cin[j])) { df = q; jf = j; }
             if (j <= i || cin[i] && cin[j] || !(w[i] || w[j]) || np >= maxP) continue;
             // a sleeve and the side of the bodice, or two trouser legs: the skin under each says which way is apart, even once they have crossed
-            const cut = (home[i] ^ home[j]) & 30 && !(home[i] & home[j] & 30); // and one cloth folded into the crease between belly and thigh, by the skin each side lies on
+            const cut = (home[i] ^ home[j]) & 30 && !(home[i] & home[j] & 30) && (home[i] & home[j] & 1 || home[i] & 24 && home[j] & 24 || this.lies(i) && this.lies(j)); // and one cloth folded into the crease between belly and thigh, by the skin each side lies on
             if (q < 4e-4 && (cut || hasC[i] && hasC[j] && limb[near[i]] !== limb[near[j]])) {
               const s = (cut ? this.under(i) : near[i]) * 3, t = (cut ? this.under(j) : near[j]) * 3; let a = bn[t] - bn[s], b = bn[t + 1] - bn[s + 1], c = bn[t + 2] - bn[s + 2]; const l = Math.sqrt(a * a + b * b + c * c);
               if (l > 1.1) {
@@ -613,8 +615,8 @@ export class Cloth {
           const q = i * 9, nx = cp[q + 3], ny = cp[q + 4], nz = cp[q + 5];
           let d = (x[o] - cp[q] - cp[q + 6] * f1) * nx + (x[o + 1] - cp[q + 1] - cp[q + 7] * f1) * ny + (x[o + 2] - cp[q + 2] - cp[q + 8] * f1) * nz - T - cpad[i];
           if (d + T > clip[i]) { const m = Math.min(d + T - clip[i], MAXPUSH); x[o] -= nx * m; x[o + 1] -= ny * m; x[o + 2] -= nz * m; d -= m; }
-          if (d < 0) {
-            prop[i] = LEAN; d = Math.max(d, -MAXPUSH); x[o] -= nx * d; x[o + 1] -= ny * d; x[o + 2] -= nz * d;
+          if (d < 0) { // pushed out at most MAXPUSH a substep, on top of the way the skin itself comes
+            prop[i] = LEAN; d = Math.max(d, -MAXPUSH - Math.max(0, cp[q + 6] * nx + cp[q + 7] * ny + cp[q + 8] * nz) / sub); x[o] -= nx * d; x[o + 1] -= ny * d; x[o + 2] -= nz * d;
             const e = f1 - f0; let tx = x[o] - p[o] - cp[q + 6] * e, ty = x[o + 1] - p[o + 1] - cp[q + 7] * e, tz = x[o + 2] - p[o + 2] - cp[q + 8] * e; const m = tx * nx + ty * ny + tz * nz; tx -= m * nx; ty -= m * ny; tz -= m * nz;
             const L = Math.sqrt(tx * tx + ty * ty + tz * tz); if (L > 1e-9) { const k = Math.min(1, -mu[i] * d / L); x[o] -= tx * k; x[o + 1] -= ty * k; x[o + 2] -= tz * k; }
           }
