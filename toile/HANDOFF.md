@@ -259,6 +259,14 @@ Moving pictures have one sample per pixel. Their edge smoothing blended along th
 
 **iPhone simulator.** Its GPU has no depth comparison: every `sampler2DShadow` lookup answers 0, so all clothes are black there. That is the simulator, not iOS; Apple's A8 chips have the same limit. To test there, serve `shaders.js` with a plain `sampler2D` and `step()`, and `view.js` with nearest filtering and no `compareFunction`.
 
+## Waistbands
+
+Every garment with a waistband was marked as knitwear, because `M.knit` looked only at `o.band`, which is a cardigan's ribbed band and also the height of a waistband. The shader drew cardigan ribbing on trousers, 4 cm down from the waist. `M.knit` now needs `o.rib` as well.
+
+The bottom of the band lay behind the cloth sewn into it and showed through in patches. `Surface.lapped()` finds, for each drawn point of that cloth near the band's bottom edge, the spot of the band in front of it, and `update()` draws the cloth 1.5 mm behind that spot. Move the cloth and not the band: a band pushed out over the cloth takes on every ripple. The edge sewn into the band is no longer drawn as a hem.
+
+Trousers close in the middle, skirts at the wearer's side. Elastic waists and hakama (`ties`) have no button.
+
 ## Open
 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
