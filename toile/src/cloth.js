@@ -1,9 +1,9 @@
-import { smooth, clamp } from './math.js?v=5f2f24aeba';
-import { normals } from './body.js?v=5f2f24aeba';
-import { Flesh, Grid, Pairs } from './flesh.js?v=5f2f24aeba';
-import { Wind } from './wind.js?v=5f2f24aeba';
+import { smooth, clamp } from './math.js?v=239a9c463c';
+import { normals } from './body.js?v=239a9c463c';
+import { Flesh, Grid, Pairs } from './flesh.js?v=239a9c463c';
+import { Wind } from './wind.js?v=239a9c463c';
 
-const MAXPUSH = .007, SKIN = .0032;
+const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
 const TIGHT = 1.1; // radians left open between the two sides of the sharpest fold one edge can carry
 const LEAN = .1; // cloth lying on skin gives way this much when something lies on top of it
@@ -179,14 +179,15 @@ export class Cloth {
   /** Ties waistbands, belts and neck edges to the skin under them. b1, bn: the resting body the cloth was cut on; at: cut positions. */
   bind(b1, bn) {
     const H = [], { body } = this;
-    for (const g of this.garments) for (const i of g.mesh.hold) {
+    const S = this.stays = [];
+    for (const g of this.garments) for (const [k, i] of [...g.mesh.hold, ...g.mesh.stay || []].entries()) {
       const p = g.at + i, q = g.mesh.x.slice(i * 3, i * 3 + 3);
       let best = 9, bv = 0;
       for (let v = 0; v < body.meta.bodyVerts; v++) { if ((g.mesh.holdKind === 'waist' || g.mesh.holdKind === 'belt') && (body.region[v] === 1 || body.region[v] === 2)) continue; const d = (b1[v * 3] - q[0]) ** 2 + (b1[v * 3 + 1] - q[1]) ** 2 + (b1[v * 3 + 2] - q[2]) ** 2; if (d < best) { best = d; bv = v; } }
       const r = this.closest(q[0], q[1], q[2], bv, b1), n = [0, 1, 2].map(k => bn[r.a * 3 + k] * r.u + bn[r.b * 3 + k] * r.v + bn[r.c * 3 + k] * r.w);
       const off = (q[0] - r.x) * n[0] + (q[1] - r.y) * n[1] + (q[2] - r.z) * n[2];
-      H.push({ p, a: r.a, b: r.b, c: r.c, u: r.u, v: r.v, w: r.w, off: Math.max(off, SKIN + this.th[p]) });
-      this.w[p] = 0;
+      const tie = { p, a: r.a, b: r.b, c: r.c, u: r.u, v: r.v, w: r.w, off: Math.max(off, SKIN + this.th[p]) };
+      if (k < g.mesh.hold.length) { H.push(tie); this.w[p] = 0; } else S.push(tie);
     }
     this.holds = H; this.cinch(b1);
     // cloth sewn into a band turns sharply at the seam and cannot come free of it, so crossings there are not looked for
@@ -543,7 +544,7 @@ export class Cloth {
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
-    const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
+    const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
@@ -558,6 +559,12 @@ export class Cloth {
       for (let k = 0; k < H.length; k++) {
         const q = H[k], o = q.p * 3, A = q.a * 3, B = q.b * 3, C = q.c * 3; p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
         for (let j = 0; j < 3; j++) { const s0 = b0[A + j] * q.u + b0[B + j] * q.v + b0[C + j] * q.w, s1 = b1[A + j] * q.u + b1[B + j] * q.v + b1[C + j] * q.w; x[o + j] = s0 + (s1 - s0) * f1 + (bn[A + j] * q.u + bn[B + j] * q.v + bn[C + j] * q.w) * q.off; }
+      }
+      // a fitted waist hangs, rises and stands off as it likes, but slides round the body no more than PLAY
+      for (const q of S) {
+        if (!w[q.p]) continue; const o = q.p * 3, A = q.a * 3, B = q.b * 3, C = q.c * 3, on = j => b0[A + j] * q.u + b0[B + j] * q.v + b0[C + j] * q.w, to = j => b1[A + j] * q.u + b1[B + j] * q.v + b1[C + j] * q.w;
+        const nx = bn[A] * q.u + bn[B] * q.v + bn[C] * q.w, nz = bn[A + 2] * q.u + bn[B + 2] * q.v + bn[C + 2] * q.w, l = Math.hypot(nx, nz) || 1, tx = nz / l, tz = -nx / l, s0 = on(0), s2 = on(2);
+        const d = (x[o] - s0 - (to(0) - s0) * f1) * tx + (x[o + 2] - s2 - (to(2) - s2) * f1) * tz, e = d > PLAY ? d - PLAY : d < -PLAY ? d + PLAY : 0; x[o] -= e * tx; x[o + 2] -= e * tz;
       }
       // bending first, stretch last so lengths win
       for (let k = 0; k < nb; k++) {
