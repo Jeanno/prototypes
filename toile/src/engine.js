@@ -1,17 +1,17 @@
-import { Body } from './body.js?v=095b66b6ad';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=095b66b6ad';
-import { MOTIONS } from './poses.js?v=095b66b6ad';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=095b66b6ad';
-import { transfer } from './pattern.js?v=095b66b6ad';
-import { Cloth } from './cloth.js?v=095b66b6ad';
-import { Surface } from './surface.js?v=095b66b6ad';
-import { FABRICS } from './fabrics.js?v=095b66b6ad';
-import { Shoe } from './shoes.js?v=095b66b6ad';
-import { smooth, lerp, clamp } from './math.js?v=095b66b6ad';
+import { Body } from './body.js?v=d4bf8e8cf0';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=d4bf8e8cf0';
+import { MOTIONS } from './poses.js?v=d4bf8e8cf0';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=d4bf8e8cf0';
+import { transfer } from './pattern.js?v=d4bf8e8cf0';
+import { Cloth } from './cloth.js?v=d4bf8e8cf0';
+import { Surface } from './surface.js?v=d4bf8e8cf0';
+import { FABRICS } from './fabrics.js?v=d4bf8e8cf0';
+import { Shoe } from './shoes.js?v=d4bf8e8cf0';
+import { smooth, lerp, clamp } from './math.js?v=d4bf8e8cf0';
 
 const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
-const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
+const DETAIL = 21000, DT = 1 / 60, PAUSE = 10, LOOK = 40, BUDGET = { draft: 3200, normal: 4000, fine: 12500 };
 const BIND = { q: {}, offset: [0, 0, 0], curlL: .15, curlR: .15 };
 
 /** Body, wardrobe and solver behind one small interface; runs in a worker or in a test. */
@@ -42,7 +42,7 @@ export class Engine {
   *refit() {
     this.fit = new Fit(this.body); yield; const S = []; if (this.shoeType) for (const s of ['L', 'R']) { const q = new Shoe(this.body, s, this.shoeType); S.push(q); yield; q.hull(); yield; } this.lace(S); if (this.want) this.ground(this.want); this.ride = null; yield;
     if (this.cloth.nHit > this.cloth.n * .03) { this.stale = false; return this.dress(this.items, this.tuck); } // tangled by now: put on afresh
-    const cut = this.list.length ? yield* this.cutting(this.h) : null; this.stale = false; if (!cut) return; const old = this.list; this.hang(cut); if (!this.carryOver(old)) return this.dress(this.items, this.tuck); this.reload(); this.cloth.easeIn();
+    const cut = this.list.length ? yield* this.cutting(this.h) : null; this.stale = false; if (!cut) return; const old = this.list; this.hang(cut); if (!this.carryOver(old)) return this.dress(this.items, this.tuck); this.reload(); this.cloth.easeIn(); this.look = LOOK;
   }
   /** The same without waiting, for a change that needs the clothes cut now. */
   settle() { if (!this.stale) return; this.stale = false; this.work = null; this.recut = true; this.sk = this.ride = null; this.fit = new Fit(this.body); this.lace(); if (this.want) this.ground(this.want); }
@@ -56,7 +56,7 @@ export class Engine {
 
   /** items: [{type, params, fabric, mat}], tuck: tops go under the waistband. */
   dress(items, tuck, quality = this.quality) {
-    this.settle(); this.recut = false; this.items = items; this.tuck = tuck; this.quality = quality;
+    this.settle(); this.recut = false; this.look = 0; this.items = items; this.tuck = tuck; this.quality = quality;
     this.pose = clonePose(BIND); this.place(this.pose, true);
     this.cutAll(); const C = this.cloth;
     C.load(this.list).bind(this.body.rest, this.body.restNrm);
@@ -245,6 +245,7 @@ export class Engine {
   tick() {
     const C = this.cloth; this.span = 1; this.aside = this.same = false; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++; if (this.morph) this.reform();
     else if (this.stale && ++this.hush > PAUSE && this.phase === 'live' && !this.target) { this.aside = true; if ((this.work ||= this.refit()).next().done) this.work = null; }
+    if (this.look && this.phase === 'live' && !--this.look && !this.stale && C.nHit > C.n * .03) this.dress(this.items, this.tuck); // the new cut got tangled on its way to a very different doll: put on afresh
     C.feel = !this.twice || C.n < HEAVY * this.scale;
     let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.stale && !this.refining && !C.grabs?.size && (this.motion ? !(this.motion.quick && C.nHit) : Math.hypot(...C.wind)) ? 2 : 1;
     if (this.phase === 'dress') {

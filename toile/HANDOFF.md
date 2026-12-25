@@ -216,6 +216,20 @@ Korea and China: women in their early twenties, 479 Korean, [Chang and Sohn 2010
 - `SHAPE='{"shoulders":0.88}'` before `all.mjs` runs it on another doll.
 - The picker thumbnails were not redrawn: they show the wider shoulders.
 
+## Fitting the doll
+
+The owner: "the garment should automatically fit the doll". Girths always came from the doll's own measurements; these did not:
+
+| Fault | Now |
+|---|---|
+| Lengths grew with the doll's total height, so long legs or a large head made a jacket longer, and left jeans short: a T-shirt ended 95% of the way up the thigh on the default doll, 78% with the longest legs | `sizing()` in `garments.js`: lengths are given for the default doll (`MODEL`), and `drop()` ends them at the same place between floor, ankle, knee, crotch, underarm and neck on any other. Slits follow the legs, buttons the trunk |
+| Necklines had fixed depths, so collars sat too high and tight on a thick neck | Neck depths follow the neck's radius, and what is deeper than 7 cm the chest (`neck()`) |
+| Sleeves were as wide as the armhole made them, too narrow for strong arms or broad shoulders | `sleeveCap()` keeps `ROOM` round the thickest part of the arm: first a flatter, wider sleeve head, then a deeper armhole (`deeper`) |
+| Slim jeans had 11 cm to spare at the knee, the blazer 28 at the waist | `close` lets narrow legs follow knee and calf (it fades out by a 42 cm hem, so Straight and Baggy are unchanged); the blazer's `shape` is .9 |
+| A large change of the doll could leave the recut clothes tangled | 40 frames after a recut the engine looks again (`LOOK`, `engine.js`) and puts them on afresh if over 3% of the points are crossed |
+
+The sliders still show the lengths on the default doll. That doll's other clothes are cut as before, to the millimetre. If the default doll changes, measure `MODEL` again. `tools/check/dolls.mjs` checks hems and sleeves on ten dolls.
+
 ## Cloth on shoes
 
 - The solver lands cloth on the foot padded out to the shoe (`Cloth.shod()`), not on the shoe itself. True shoe contact was tried and dropped: a cuff that climbs over the collar or tongue cannot get back down, and rode up over the ankle in up to 48% of the walk. `tools/check/hem.mjs` counts this; no film is long enough to.
@@ -319,6 +333,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |
 | `node toile/tools/check/shapes.mjs circle+shirt,gown` | Clothes after the Doll sliders went to their ends and back; then a pose or motion | `bad 0`, few crossed |
+| `node toile/tools/check/dolls.mjs` | Every garment cut for ten dolls: hems at the same place on the body, sleeves wide enough. Half a minute | `bad 0` |
 | `node toile/tools/check/words.mjs` | Every text in all six languages, about 15 seconds | `wrong 0` |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 

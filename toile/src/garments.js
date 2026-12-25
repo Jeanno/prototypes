@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=095b66b6ad';
-import { Draft, curve, polyLen } from './pattern.js?v=095b66b6ad';
-import { flat, scarf, apron, along } from './draped.js?v=095b66b6ad';
-import { creases } from './creases.js?v=095b66b6ad';
-import { Near } from './flesh.js?v=095b66b6ad';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=d4bf8e8cf0';
+import { Draft, curve, polyLen } from './pattern.js?v=d4bf8e8cf0';
+import { flat, scarf, apron, along } from './draped.js?v=d4bf8e8cf0';
+import { creases } from './creases.js?v=d4bf8e8cf0';
+import { Near } from './flesh.js?v=d4bf8e8cf0';
 
 const PI = Math.PI;
 
@@ -87,8 +87,30 @@ export class Fit {
 }
 
 const cm = x => x / 100;
-/** Lengths are given for a 159 cm doll and follow the doll's size. */
-export const sizing = F => ({ tall: F.m.height / 1.594, arm: F.armLen / .4885 });
+/** The doll every length and neckline is given for: heights of its floor, ankle, knee, crotch, underarm and neck, then waist and hips; its neck's radius. In metres, as Fit measures the default doll. */
+const MODEL = { marks: [0, .0666, .4627, .7557, 1.1704, 1.3426], waist: 1.0258, hips: .7857, neckR: .0464 };
+/**
+ * How this doll differs from the model, so that a garment ends at the same place on both: a knee-length skirt at the knee, a jacket at the hip, however long
+ * the legs and however large the head. drop(L, from, top): the length in cm of what is L cm long on the model and hangs from the height from there, top here.
+ */
+export function sizing(F) {
+  const J = n => F.body.joint(n)[1], A = MODEL.marks, B = [0, J('foot.L'), J('lowerleg01.L'), F.m.crotch, F.m.underarm, F.hps];
+  const at = y => { let i = 1; while (i < A.length - 1 && y > A[i]) i++; return B[i - 1] + (y - A[i - 1]) * (B[i] - B[i - 1]) / (A[i] - A[i - 1]); };
+  const chest = (F.hps - F.m.underarm) / (A[5] - A[4]);
+  return { drop: (L, from, top) => (top - at(from - cm(L))) * 100, leg: B[2] / A[2], torso: (F.hps - F.m.crotch) / (A[5] - A[3]), neck: d => Math.min(d, 7) * F.neckR / MODEL.neckR + Math.max(0, d - 7) * chest, wide: F.neckR / MODEL.neckR, arm: F.armLen / .4885 };
+}
+
+/** The top of a sleeve: its height capH and half its width hw, for an armhole of the given length. An arm too thick for that gets a flatter, wider one. tight: even that is too narrow. */
+function sleeveCap(F, o, xs, height, need) {
+  const over = Math.max(0, xs - F.S[0]) * .9, full = clamp(height * (o.cap ?? .62) * (o.puff ? 1.25 : 1) - over * .4, .035, .2), long = need * (o.puff || 1.02);
+  const bell = (w, H, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const x = lerp(w, -w, i / n); return [x, H * .5 * (1 + Math.cos(PI * x / w))]; });
+  const half = H => { let a = .05, b = .6; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; polyLen(bell(c, H)) < long ? a = c : b = c; } return a; };
+  const want = o.sleeveFlare > 30 ? 0 : PI * F.armRadius(full + over) + ROOM / 2; let H = full, hw = half(H);
+  for (const low = full * .6; hw < want && H > low; hw = half(H)) H = Math.max(low, H - .004);
+  return { capH: H, hw, over, bell: bell(hw, H), tight: hw < want };
+}
+/** Least room round the upper arm, in metres. */
+const ROOM = .03;
 
 /**
  * Bodice, optionally with sleeves, open front, waist seam, hood or collar.
@@ -96,7 +118,7 @@ export const sizing = F => ({ tall: F.m.height / 1.594, arm: F.armLen / .4885 })
  */
 function bodice(D, F, o) {
   const { m } = F, gap = o.gap;
-  const bare = !o.sleeve && !o.open && o.drop == null, ys = m.underarm - cm(o.drop ?? (bare ? 3 : 1.5)) - .01, loopA = bare ? lerp(F.circ(ys), F.circ(ys - .05), .8) : F.circ(ys); // at the armpit the loop takes in the start of the arm: a sleeveless side seam cut to it stands out in a point; the gown's armhole (drop: 4) is clear of it
+  const bare = !o.sleeve && !o.open && o.drop == null, ys = m.underarm - cm(o.drop ?? (bare ? 3 : 1.5)) - (o.deeper || 0) - .01, loopA = bare ? lerp(F.circ(ys), F.circ(ys - .05), .8) : F.circ(ys + (o.deeper || 0)); // at the armpit the loop takes in the start of the arm: a sleeveless side seam cut to it stands out in a point; the gown's armhole (drop: 4) is clear of it
   const C = loopA + cm(o.ease), hwA = C / 4;
   // necklines and cut-in armholes are given for shoulders 31 cm apart at the joints; on narrower ones both keep their share, or straps thin out
   const inset = cm(o.shoulder || 0) * (o.shoulder < 0 ? Math.min(1, F.S[0] / .155) : 1), seam = F.S[0] + .008 + inset - F.hpsX, part = Math.min(1, seam / (.163 + cm(o.shoulder || 0) - F.hpsX));
@@ -149,6 +171,7 @@ function bodice(D, F, o) {
   const trim = o.sleeve ? 0 : .01, tr = y => trim * smooth(yN - .09, yN, y); // straps lie on the skin, so they are cut shorter than the line of the shoulder seam
   const half1 = (dep, v, back) => { const k = back ? kB : kF, drop = back ? trim : fall + trim, low = p => p.map(([x, y]) => [x, y - drop * smooth(yN - .09, yN, y)]), nl = raise(low(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v)), k); return { hole: raise(hole(back).map(([x, y]) => [x, y - tr(y)]), k), sh: raise([[xs, yS - tr(yS)], [neckX, yN - drop]], k), nk: rev(nl) }; };
   const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
+  if (o.sleeve > 0 && (o.deeper || 0) < .045 && sleeveCap(F, o, xs, yS - ys, polyLen(fr.hole) + polyLen(bk.hole)).tight) return bodice(D, F, { ...o, deeper: (o.deeper || 0) + .005 }); // a thick arm needs a deeper armhole
   const x0 = o.wrap ? ov : o.open ? -cm(o.overlap ?? 0) : 0, lapW = cm(o.wrap || o.overlap || 0), up1 = o.lapel ? .016 : o.edging ? .013 : o.overlap ? .007 : .011, xh = o.across ? Math.min(x0, -hemHalf * o.across) : x0, // the edge runs out to the far side seam below the waist
     lapAt = y => lapW && y < yw ? lerp(lapW, -xh, clamp((yw - y) / (yw - hem), 0, 1)) : lapW, lift = (x, y = 9) => lapW ? up1 * smooth(lapAt(y) + .1, lapAt(y) + .04, x) : 0, over = (x, y, g) => place(1)(x, y, g + lift(x, y)); // the left front laps over the right
   // a side seam left open below the slit
@@ -262,11 +285,8 @@ function lapel(D, o, fe, fr, bk, P) {
 
 function sleeve(D, F, o, h) {
   const L0 = cm(o.sleeve), ribL = o.rib ? .055 : cm(o.cuff || 0), need = h.frontHole + h.backHole;
-  const shift = h.xs - F.S[0], over = Math.max(0, shift) * .9;
-  const capH = clamp((h.yS - h.ys) * (o.cap ?? .62) * (o.puff ? 1.25 : 1) - over * .4, .035, .2), L = Math.max(L0 - ribL - capH - over, .02);
-  const bell = (w, n = 24) => { const p = []; for (let i = 0; i <= n; i++) { const x = lerp(w, -w, i / n); p.push([x, capH * .5 * (1 + Math.cos(PI * x / w))]); } return p; };
-  let a = .05, b = .6; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; polyLen(bell(c)) < need * (o.puff || 1.02) ? a = c : b = c; }
-  const hw = a, dEnd = capH + L + over, cuffR = F.armRadius(Math.min(dEnd, F.armLen + .012 - ribL / 2));
+  const { capH, hw, over, bell: cap } = sleeveCap(F, o, h.xs, h.yS - h.ys, need), L = Math.max(L0 - ribL - capH - over, .02);
+  const dEnd = capH + L + over, cuffR = F.armRadius(Math.min(dEnd, F.armLen + .012 - ribL / 2));
   const dCuff = ribL ? Math.min(dEnd, F.armLen + .012 - ribL) : dEnd, pack = (dCuff - capH - over) / L; // a sleeve longer than the arm piles up above its cuff
   const hemW = Math.max(cuffR * PI + cm(o.sleeveEase ?? 6) / 2 + cm(o.sleeveFlare || 0) / 2, .05);
   const hx = Math.min(hemW, o.sleeveFlare ? 9 : hw), w = y => y >= 0 ? hw : lerp(hw, hx, smooth(0, 1, -y / L) * .35 + (-y / L) * .65);
@@ -277,7 +297,7 @@ function sleeve(D, F, o, h) {
       const wave = o.sleeveFlare > 30 ? 1 + .12 * Math.cos(t * 5) * smooth(0, 1, -y / L) : 1;
       return F.arm(d, t, r * wave, sg);
     };
-    const cap = bell(hw), mid = cap.length >> 1, sidePts = k => { const p = []; for (let i = 0; i <= 8; i++) p.push([k * w(-L * i / 8), -L * i / 8]); return p; };
+    const mid = cap.length >> 1, sidePts = k => { const p = []; for (let i = 0; i <= 8; i++) p.push([k * w(-L * i / 8), -L * i / 8]); return p; };
     // gathered at the top of the armhole and into the cuff
     const head = o.puff > 1.05 ? Math.min(1.2, (o.puff - 1) * 2.2) : 0, tight = ribL && !o.rib ? hx / (cuffR * PI + .011) - 1 : 0, end = tight > .25 ? Math.min(1.4, tight) : 0, short = clamp(.45 / (L + capH), 1, 1.7);
     const gather = (head || end) && ((x, y) => { const c = Math.min(1, Math.abs(x) / hw); return [x + sg, Math.max(0, capH * .5 * (1 + Math.cos(PI * c)) - y) * short, end ? (y + L) * short : 9, lerp(end, head * (1 - smooth(.35, .85, c)), smooth(-L, capH * .7, y))]; });
@@ -482,9 +502,9 @@ function band(D, F, o, y) {
 }
 
 function trousers(D, F, o) {
-  const { m } = F, yw = lerp(m.hips.y + .09, m.waist.y, o.riseAt ?? .75) - cm(o.band || 0) * .5, yh = Math.max(m.hips.y, m.crotch + .055), yc = m.crotch - .008 - cm(o.dropCrotch || 0);
+  const { m } = F, yw = waistAt(o, m.waist.y, m.hips.y), yh = Math.max(m.hips.y, m.crotch + .055), yc = m.crotch - .008 - cm(o.dropCrotch || 0);
   const T = o.tight || 1, pad = o.tight ? 0 : .008, e = cm(o.ease), hw = (F.circ(yh) * T + e) / 4, full = o.drawn = Math.max(0, e - .09) * .85, ww = (F.circ(yw) + .008 + full) / 4, thigh = F.thigh * T + e * .55 + pad * 1.5, ext = Math.max(thigh - hw * 2, .07);
-  const rest = !o.cuff && cm(o.hem) < .42 ? .045 : 0, y0 = rest ? Math.max(yw - cm(o.length), rest - .13) : Math.max(yw - cm(o.length), .012), lc = y => (F.leg(y)?.len ?? .22) * T + pad, cuffAt = rest || Math.max(y0, cm(o.cuff || 0) + .068), piled = y0 < cuffAt; // narrow legs that are too long pile up on the foot
+  const rest = !o.cuff && cm(o.hem) < .42 ? .045 : 0, y0 = rest ? Math.max(yw - cm(o.length), rest - .13) : Math.max(yw - cm(o.length), .012), lc = y => (F.leg(y)?.len ?? .22) * T + pad, cuffAt = rest || Math.max(y0, cm(o.cuff || 0) + .068), piled = y0 < cuffAt, close = (o.close || 0) * clamp((.42 - cm(o.hem)) / .06, 0, 1); // narrow legs that are too long pile up on the foot; close: how far a narrow leg follows the knee and calf instead of running straight to the hem
   for (const [bk, f] of [['Front', 1], ['Back', -1]]) {
     const ex = ext * (f > 0 ? .32 : .68), xc = (hw - ex) / 2, wT = hw + ex, kneeY = F.body.joint('lowerleg01.L')[1];
     // crease line runs straight down from xc
@@ -492,7 +512,7 @@ function trousers(D, F, o) {
       if (y >= yc) return wT;
       const need = lc(y) / 2 * (f > 0 ? .97 : 1.03), t = (yc - y) / Math.max(yc - y0, .1), hemW = cm(o.hem) / 2;
       const straight = lerp(wT, Math.max(hemW, lc(Math.max(y0, .1)) / 2), o.flareFrom === 'knee' ? (y > kneeY ? smooth(0, 1, (yc - y) / (yc - kneeY)) * .0 : smooth(0, 1, (kneeY - y) / (kneeY - y0))) : t);
-      const slim = o.flareFrom === 'knee' ? lerp(need + e * .18, straight, smooth(kneeY + .06, y0, y)) : straight;
+      const slim = o.flareFrom === 'knee' ? lerp(need + e * .18, straight, smooth(kneeY + .06, y0, y)) : lerp(straight, Math.min(straight, need + e * .3), close * smooth(yc, yc - .08, y) * smooth(y0, y0 + .12, y));
       return Math.max(slim, need);
     };
     const xo = y => xc + wid(y) / 2, xi = y => xc - wid(y) / 2;
@@ -625,7 +645,7 @@ export const GARMENTS = {
   trousers: { name: 'Trousers', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 30, 110, 1), R('ease', 'Ease', 0, 30, 1), R('hem', 'Hem', 18, 70, 1), R('riseAt', 'Rise', .2, 1, .05, '')],
     def: { length: 100, ease: 9, hem: 36, riseAt: .85, band: 3.8 } },
   jeans: { name: 'Slim jeans', slot: 'bottom', layer: 1, fabric: 'denim', params: [R('length', 'Length', 40, 110, 1), R('ease', 'Ease', 0, 16, 1), R('hem', 'Hem', 18, 60, 1), R('riseAt', 'Rise', .2, 1, .05, '')],
-    def: { length: 95, ease: 3, hem: 31, riseAt: .6, band: 3.8 } },
+    def: { length: 95, ease: 3, hem: 31, close: .8, riseAt: .6, band: 3.8 } },
   wide: { name: 'Wide-leg', slot: 'bottom', layer: 1, fabric: 'linen', params: [R('length', 'Length', 40, 112, 1), R('ease', 'Ease', 4, 40, 1), R('hem', 'Hem', 40, 130, 1)],
     def: { length: 103, ease: 5, hem: 78, riseAt: 1, band: 3.8 } },
   shorts: { name: 'Shorts', slot: 'bottom', layer: 1, fabric: 'cotton', params: [R('length', 'Length', 26, 60, 1), R('ease', 'Ease', 2, 30, 1), R('hem', 'Hem', 48, 90, 1)],
@@ -651,7 +671,7 @@ export const GARMENTS = {
   jacket: { name: 'Jacket', slot: 'over', layer: 4, fabric: 'leather', params: [R('length', 'Length', 42, 80, 1), FITS, R('sleeve', 'Sleeve', 30, 66, 1)],
     def: { length: 50, ease: 16, shape: .5, hemRib: 4, blouse: 1, sleeve: 56, sleeveEase: 8, cap: .9, neck: 7, neckWide: 1.5, neckBack: 1, shoulder: 1.5, open: true, collar: 'band', stand: 4.5 } },
   blazer: { name: 'Blazer', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 55, 95, 1), FITS, R('sleeve', 'Sleeve', 40, 64, 1), R('lapel', 'Lapel width', 4, 11, .5)],
-    def: { length: 62, ease: 16, shape: .5, sleeve: 57, sleeveEase: 9, cap: .95, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 2.5, wrapAt: 0, lapel: 7.5 } },
+    def: { length: 62, ease: 15, shape: .9, sleeve: 57, sleeveEase: 9, cap: .95, neckWide: 1.6, neckBack: 1, shoulder: 1.5, open: true, wrap: 2.5, wrapAt: 0, lapel: 7.5 } },
   waistcoat: { name: 'Waistcoat', slot: 'over', layer: 4, fabric: 'wool', params: [R('length', 'Length', 48, 75, 1), FITS],
     def: { length: 57, ease: 12, shape: .9, sleeve: 0, drop: 5, neckWide: 1.4, neckBack: 1, shoulder: -2.6, open: true, wrap: 2, wrapAt: 7, neck: 20 } },
   labcoat: { name: 'Lab coat', slot: 'over', layer: 4, fabric: 'cotton', params: [R('length', 'Length', 70, 125, 1), FITS, R('sleeve', 'Sleeve', 30, 64, 1), R('lapel', 'Lapel width', 4, 10, .5)],
@@ -689,10 +709,12 @@ export const GARMENTS = {
   scarf: { name: 'Scarf', slot: 'neck', layer: 5, block: 'scarf', fabric: 'wool', params: [R('length', 'Length', 140, 260, 5), R('width', 'Width', 12, 40, 1)], def: { length: 190, width: 22 } },
 };
 
+/** Where the cloth of trousers meets their waistband, for a waist and hips at these heights. */
+const waistAt = (o, waist, hips) => lerp(hips + .09, waist, o.riseAt ?? .75) - cm(o.band || 0) * .5;
 /** Height of the top edge of a skirt's or trousers' waistband. */
 export function waistline(type, params, F) {
   const o = { ...GARMENTS[type].def, ...params }, y = F.m.waist.y;
-  return (o.riseAt === undefined ? y : lerp(F.m.hips.y + .09, y, o.riseAt) - cm(o.band || 0) * .5) + cm(o.band || 0);
+  return (o.riseAt === undefined ? y : waistAt(o, y, F.m.hips.y)) + cm(o.band || 0);
 }
 
 /**
@@ -703,9 +725,13 @@ export function waistline(type, params, F) {
 export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   const G = GARMENTS[type], o = { ...G.def, ...params, gap }, z = sizing(F);
   if (tuckAt) o.tuckY = tuckAt - .024; if (beltAt) o.level = beltAt;
-  for (const k of ['length', 'skirt']) if (o[k]) o[k] *= z.tall;
-  if (o.sleeve) o.sleeve *= z.arm; o.tall = z.tall;
-  const D = new Draft(h), { m } = F;
+  const D = new Draft(h), { m } = F, rise = cm(o.rise || 0);
+  if (o.rise < 0) o.rise = -z.drop(-o.rise, MODEL.waist, m.waist.y); // a seam below the waist, as on a mermaid gown
+  if (o.skirt) o.skirt = z.drop(o.skirt, MODEL.waist + rise, m.waist.y + cm(o.rise || 0));
+  else if (type === 'scarf') o.length *= z.torso;
+  else if (o.length) o.length = o.riseAt !== undefined ? z.drop(o.length, waistAt(o, MODEL.waist, MODEL.hips), waistAt(o, m.waist.y, m.hips.y)) : G.slot === 'bottom' || type === 'apron' ? z.drop(o.length, MODEL.waist, m.waist.y) : z.drop(o.length, MODEL.marks[5], F.hps);
+  if (o.slit) o.slit *= z.leg; if (o.sleeve) o.sleeve *= z.arm; o.tall = z.torso;
+  if (G.block) { if (o.neckWide) o.neckWide *= z.wide; } else { o.neck ??= 8; o.neckBack ??= 2; } for (const k of ['neck', 'neckBack']) if (o[k]) o[k] = z.neck(o[k]); // necklines follow the neck, and deep ones the chest too
   let hold = [], holdK = 'waist', tied, slant;
   if (G.block) { const b = { flat, scarf, apron }[G.block](D, F, o); hold = b.hold; holdK = b.kind; tied = b.tied; }
   else if (G.slot === 'waist') { belt(D, F, o); hold = ['Belt.top', 'Belt.low']; holdK = 'belt'; }
