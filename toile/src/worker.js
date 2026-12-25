@@ -1,9 +1,9 @@
-import { Engine } from './engine.js?v=717b153da3';
+import { Engine } from './engine.js?v=ce97af2407';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
 
-  let E, playing = false, sent = 0, timer = 0, spare = [], cost = 0, due = 0, tried = 0;
+  let E, playing = false, sent = 0, timer = 0, spare = [], cost = 0, due = 0, tried = 0, eased = 0, wait = 300, raised = false;
 
   function send() {
     const o = E.render(), b = E.body, N = o.n * 7 + b.n * 6 + E.surfaces.reduce((s, q) => s + q.marks.length, 0) * 9;
@@ -39,7 +39,9 @@ export function host(post) {
     if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
     const now = performance.now(); due = now - due > 60 ? now : due + E.span * 1000 / 60; timer = soon(E.hidden || E.same ? 5 : due - now); // out of sight nothing has to keep time // by the clock, so that late frames do not add up
     // too slow: first longer steps, which cannot be seen, then clothes cut from larger pieces; sooner the further behind, but not for a single slow frame
-    const over = Math.min(cost, d) / (E.twice ? 15.5 : 11); tried = !live || E.quiet ? 0 : over > 1 ? tried + E.span * Math.min(4, over * over) : Math.max(0, tried - E.span * 2); if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) tried = cost = 0;
+    const over = Math.min(cost, d) / (E.twice ? 15.5 : 11); tried = !live || E.quiet ? 0 : over > 1 ? tried + E.span * Math.min(4, over * over) : Math.max(0, tried - E.span * 2); if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) { tried = cost = eased = 0; if (raised) wait *= 4; raised = false; }
+    // and back after five seconds with time to spare, or longer each time that turned out too much
+    eased = live && !E.quiet && E.scale < 1 && cost < 12.5 ? eased + E.span : 0; if (eased > wait) { eased = 0; if (E.enrich(cost)) { raised = true; tried = cost = 0; } }
   }
   function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
 

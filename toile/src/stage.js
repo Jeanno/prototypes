@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp } from './math.js?v=717b153da3';
+import { clamp, lerp } from './math.js?v=ce97af2407';
 
 export const LENSES = [24, 35, 50, 85, 135];
 export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .08], side: ['Side', Math.PI / 2, .04], back: ['Back', Math.PI, .04], low: ['From below', .5, -.32], high: ['From above', .5, .75] };

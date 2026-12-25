@@ -177,6 +177,7 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 - In a twirl (`quick` in `poses.js`) only while no cloth is crossed (`C.nHit`), as a cape tangles in long steps. Not used while a pose changes or while cloth is pulled, nor in a frame where a limb moves over 10 cm (5 cm with thin fabrics).
 - Twirl, share of real speed: gown 86 to 90% before, 99 to 101% after; with a cape 47% and 99%.
 - The first seconds are still slow, until the switch and the re-cut. Frames count towards both by how far over they are (`tried` in `worker.js`): one at 31 ms counts four times one at 15.5. Only frames that are slow themselves count (`Math.min(cost, d)`); going by the average alone, one slow frame at the start had a dress re-cut from 18,348 to 10,122 drawn points for nothing.
+- `lighten()` used to be for good: one busy moment, or one heavy outfit, left everything worn afterwards coarse until the page was reloaded. After 5 seconds with frames under 12.5 ms, `enrich()` now cuts the clothes finer again, as fine as the time allows. If that turns out too much, the wait grows fourfold (20 s, 80 s), so it does not go back and forth.
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
 
@@ -262,6 +263,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/calm.mjs def,sit,hips` | How soon cloth is still, how much it trembles. Also: `robe coat gown pleat box inv acc cloak hood hak puf slip` | Still before 135 |
 | `node toile/tools/check/all.mjs 0 4` | Every garment and outfit, part 0 of 4 (about 5 minutes for all four at once) | `nan 0`. `!!` marks a case to look at; the stretch marks on trousers, belt, leggings and the accordion skirt are normal |
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
+| `node toile/tools/check/pace.mjs dress 12 "6:4 40:1"` | How finely the clothes are cut on a pretend clock, so a busy Mac does not matter: garments, ms per 10,000 points, then seconds:load | Scale drops under load, comes back 5 to 10 s after, and does not swing |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/hem.mjs` | Trousers on a walking doll: how often a cuff rides up over the ankle. Garments, cut scale, 1 for long steps. |
 | `node toile/tools/check/hands.mjs gown walk 1 1` | Arms of a moving doll against skirts: frames with cloth through a hand, and with a wrist inside. Garments, motion, cut scale, 1 for long steps, frames | all 0% |

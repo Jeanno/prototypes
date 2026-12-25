@@ -1,16 +1,16 @@
-import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=717b153da3';
-import { t, fill, inside } from './i18n.js?v=717b153da3';
-import { FABRICS } from './fabrics.js?v=717b153da3';
-import { GARMENTS } from './garments.js?v=717b153da3';
-import { SHOES } from './shoes.js?v=717b153da3';
-import { POSES, MOTIONS } from './poses.js?v=717b153da3';
-import { PRINTS } from './view.js?v=717b153da3';
-import { GRIPS } from './posing.js?v=717b153da3';
-import { LENSES, VIEWS } from './stage.js?v=717b153da3';
-import { THUMBS } from './thumbs.js?v=717b153da3';
-import { FITS, chosen, choose } from './fits.js?v=717b153da3';
-import { HATS } from './hats.js?v=717b153da3';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=717b153da3';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=ce97af2407';
+import { t, fill, inside } from './i18n.js?v=ce97af2407';
+import { FABRICS } from './fabrics.js?v=ce97af2407';
+import { GARMENTS } from './garments.js?v=ce97af2407';
+import { SHOES } from './shoes.js?v=ce97af2407';
+import { POSES, MOTIONS } from './poses.js?v=ce97af2407';
+import { PRINTS } from './view.js?v=ce97af2407';
+import { GRIPS } from './posing.js?v=ce97af2407';
+import { LENSES, VIEWS } from './stage.js?v=ce97af2407';
+import { THUMBS } from './thumbs.js?v=ce97af2407';
+import { FITS, chosen, choose } from './fits.js?v=ce97af2407';
+import { HATS } from './hats.js?v=ce97af2407';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=ce97af2407';
 
 export const TABS = [['clothes', 'Clothes'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Light & style']];
 /** The parts of the Clothes tab: choosing a garment, then working on it. The first has the tab's own key. */
