@@ -158,7 +158,8 @@ void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
   bool tr = vTrim > .5 && vTrim < 1.5, plk = vTrim > 1.5 && vTrim < 3.5; vec2 E = vEdge; float hw = tr ? 4. : vTrim > 1.5 && vTrim < 5.5 ? vTrim > 4.5 ? 5. : 7. : 18.; vec2 fr = vec2(-99.); if (plk) { E.y = vHem; fr = front(vTrim < 2.5 ? 1. : -1.); } // on shirt fronts only the bottom is a hem
-  float sl = vTrim > 5.5 && vTrim < 6.5 && uSide > 0. ? slant() : 99.; float fl = 99.; if (uPressed > .5 && vTrim > 5.5 && vTrim < 6.5) { if (vUv.y > uSlant.x - uSlant.z - .05) { hw = -99.; fl = sl; } sl = 99.; } if (uPressed > .5 && (vTrim > 11.5 || vTrim > 4.5 && vTrim < 5.5)) hw = -99.; // the school one is cut along that line, and has one row of stitching there, its own hem
+  // a qipao's front is cut along that line: no hem stitches there but, on the school one, one row 12 mm in. The piece under it and the faced school collar show none
+  float fl = 99.; if (vTrim > 5.5 && vTrim < 6.5 && vUv.y > uSlant.x - uSlant.z - .05) { hw = -99.; if (uPressed > .5 && uSide > 0.) fl = slant(); } if (vTrim > 11.5 || uPressed > .5 && vTrim > 4.5 && vTrim < 5.5) hw = -99.;
   vec3 alb = tr ? cTrim : print(vTex);
   // flat braid sewn on along the hem: stripes 7 mm wide, 14 mm apart, the lowest 26 mm up
   float hb = vHem * 1000. - 29.5, hr = floor(hb / 14. + .5), ha = fwidth(vHem) * 1000. + 1e-4; if (!tr && uSide > 0. && hr >= 0. && hr < uHem) alb = mix(alb, cHem, clamp((3.5 - abs(hb - hr * 14.)) / ha + .5, 0., 1.));
@@ -175,7 +176,7 @@ void main() {
   // uniform sleeves are ironed flat, which leaves a sharp fold along the top of each
   float press = uPressed > .5 && vTrim > 9.5 && vTrim < 10.5 ? 8. * exp(-abs(vUv.x) * 1000. / 15.) * uSide : 0.;
   // stitched relief, by screen differences of the seam distances
-  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001, Ns = N;
+  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001, Ns = N;
   if (vGather.w > 0.) { float a = gathers(vGather); vec2 da = vec2(gathers(vGather + dFdx(vGather)), gathers(vGather + dFdy(vGather))) - a; float w = smoothstep(.011, .004, length(vec2(dFdx(vGather.x), dFdy(vGather.x)))); vec3 d = w * uSide * (q1 * da.x + q2 * da.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g += d; Ns = normalize(N - d * min(1., .9 / max(length(d), 1e-4))); alb *= 1. - .22 * w * smoothstep(2.6, 0., uSide > 0. ? a : 6. - a) * smoothstep(.4, 0., min(vGather.y, vGather.z)); }
   g *= min(1., .9 / max(length(g), 1e-4)); Nd = normalize(Nd - g);
   alb *= 1. + k * w0 * .07; alb *= 1. - .42 * kt.y; alb *= 1. - .3 * uCon * smoothstep(1.4 + aa0(px), .3, bd); if (body) alb *= 1. - .4 * uCon * smoothstep(1.1 + aa0(px), .2, abs(fr.y));
@@ -192,10 +193,9 @@ void main() {
   if (plk && uStitch > .5) { float w = .5 + aa * .5, a = max(smoothstep(w, .2, abs(fr.x - 5.)), smoothstep(w, .2, abs(fr.x - uPlacket * 2000. + 5.))), b = max(smoothstep(w, .2, abs(fr.y - 2.5)), fr.y > 0. ? smoothstep(w, .2, abs((uPocket.y - vUv.y) * 1000. - 24.)) : 0.); line = max(line, max(a, b)); if (a > .01) dash = dn; }
   if (plk) alb *= 1. - .4 * uCon * max(smoothstep(.7 + aa * .5, .1, abs(fr.x)), smoothstep(.7 + aa * .5, .1, abs(fr.y)));
   if (vTrim > 1.5 && vTrim < 2.5) alb *= 1. - .45 * uCon * smoothstep(1.6 + aa * .5, .6, uPlacket * 2000. - fr.x); // the edge that lies on top
-  alb *= 1. - .55 * uCon * smoothstep(1.8 + aa * .5, .3, abs(sl + .7)); if (sl < 0.) alb *= 1. - .16 * uCon * smoothstep(-7., 0., sl);
   alb = mix(alb, cThread, line * mix(dash, .6, smoothstep(.5, 1.5, aa)) * (tr ? .75 : .7));
   alb = mix(alb, tr ? cTrim * .35 : c1 * .3, uCon * .8 * step(uPiping, 0.) * smoothstep(3.4 + aa * .5, 2.6, h)); // bound edge
-  if (uPiping > 0.) { float p = min(h, sl < 0. ? 99. : sl); alb = mix(alb, cTrim, smoothstep(uPiping + aa * .5, uPiping - aa * .5, p)); alb *= 1. - .3 * uCon * smoothstep(.5 + aa * .5, .1, abs(p - uPiping)); } // edges bound in the trim colour
+  if (uPiping > 0.) { float p = vTrim > 11.5 ? 99. : h; alb = mix(alb, cTrim, smoothstep(uPiping + aa * .5, uPiping - aa * .5, p)); alb *= 1. - .3 * uCon * smoothstep(.5 + aa * .5, .1, abs(p - uPiping)); } // edges bound in the trim colour
   if (uSide < 0.) alb *= .9;
   vec3 col = shade(vP, Nd, V, alb, uRough, uSheen, uGloss, .12, 0.);
   emit(study(vP, Ns, V, col, vStrain * uSide * uSide), N, uId + (tr ? .5 : 0.));
