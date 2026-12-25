@@ -1,14 +1,14 @@
-import { h, icon, tape, chips, swatch } from './ui.js?v=c68d484250';
-import { FABRICS } from './fabrics.js?v=c68d484250';
-import { GARMENTS } from './garments.js?v=c68d484250';
-import { SHOES } from './shoes.js?v=c68d484250';
-import { POSES, MOTIONS } from './poses.js?v=c68d484250';
-import { PRINTS } from './view.js?v=c68d484250';
-import { GRIPS } from './posing.js?v=c68d484250';
-import { LENSES, VIEWS } from './stage.js?v=c68d484250';
-import { THUMBS } from './thumbs.js?v=c68d484250';
-import { HATS } from './hats.js?v=c68d484250';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf, isSkirt } from './looks.js?v=c68d484250';
+import { h, icon, tape, chips, swatch } from './ui.js?v=82e995fe7a';
+import { FABRICS } from './fabrics.js?v=82e995fe7a';
+import { GARMENTS } from './garments.js?v=82e995fe7a';
+import { SHOES } from './shoes.js?v=82e995fe7a';
+import { POSES, MOTIONS } from './poses.js?v=82e995fe7a';
+import { PRINTS } from './view.js?v=82e995fe7a';
+import { GRIPS } from './posing.js?v=82e995fe7a';
+import { LENSES, VIEWS } from './stage.js?v=82e995fe7a';
+import { THUMBS } from './thumbs.js?v=82e995fe7a';
+import { HATS } from './hats.js?v=82e995fe7a';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, lookOf, isSkirt } from './looks.js?v=82e995fe7a';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
 export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
@@ -63,7 +63,7 @@ export const panels = {
         h('h3', {}, 'Weave'), chips('weave', WEAVES, L.weave, k => app.change(() => { m.look.weave = k; if (!L.depth) m.look.depth = .5; })), T('l-depth', 'Weave strength', L.depth, 0, 1, pct, look('depth'), false)),
       sec('Colour and pattern',
         h('div.dyes', {}, DYES.map((d, i) => h('button.dye', { type: 'button', id: 'dye-' + i, title: d[0], 'aria-label': d[0], style: `background:linear-gradient(135deg,${d[1]} 62%,${d[2]} 62%)`, onclick: () => app.change(() => Object.assign(m.skin, dyed(d))) }))),
-        sw([['c1', 'Main'], ['c2', 'Second'], ['c3', 'Line'], ['trim', 'Trim'], ['thread', 'Thread'], ...(isSkirt(sel) && m.skin.hems > 0 ? [['hem', 'Hem']] : [])]),
+        sw([['c1', 'Main'], ['c2', 'Second'], ['c3', 'Line'], ['trim', 'Trim'], ['thread', 'Thread'], ...(m.skin.button ? [['button', 'Buttons']] : []), ...(isSkirt(sel) && m.skin.hems > 0 ? [['hem', 'Hem']] : [])]),
         chips('print', PRINTS.map((p, i) => [i, p]), m.skin.print, k => app.change(() => { m.skin.print = k; })),
         m.skin.print > 0 && T('s-scale', 'Pattern repeat', m.skin.scale * 100, 2, 30, x => x.toFixed(1) + ' cm', x => skin('scale', x / 100)),
         m.skin.print > 0 && T('s-shift', 'Pattern position', m.skin.shift, 0, 1, pct, x => skin('shift', x), false),
