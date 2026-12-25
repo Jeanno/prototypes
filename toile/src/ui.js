@@ -14,12 +14,15 @@ const P = {
 };
 export function icon(n) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', P[n]); s.append(p); return s; }
 
-/** A slider that pulls out like a tape measure. to/from map the stored value onto the slider. */
-export function tape({ id, label, min, max, step = 'any', value, show = v => v, log, on, done }) {
-  const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), b = to(max), out = h('output', { for: id });
+/** The small button that puts one setting back. to: what gets the focus, as the button goes away. */
+export const back = (id, name, f, to) => h('button.back', { type: 'button', id: 'back-' + id, title: `Reset ${name.toLowerCase()}`, 'aria-label': `Reset ${name.toLowerCase()}`, onclick: () => { document.getElementById(to || id)?.focus({ preventScroll: true }); f(); } }, icon('undo'));
+
+/** A slider that pulls out like a tape measure. to/from map the stored value onto the slider. base: the value it starts with; reset: puts it back. */
+export function tape({ id, label, min, max, step = 'any', value, show = v => v, log, on, done, base, reset }) {
+  const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), b = to(max), gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
   const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { paint(); on(from(+inp.value)); }, onchange: () => done?.() });
-  const paint = () => { const v = from(+inp.value); inp.style.setProperty('--p', (+inp.value - a) / (b - a)); out.textContent = show(v); inp.setAttribute('aria-valuetext', show(v)); };
-  paint(); return h('label.tape', { for: id }, h('span', {}, label), out, inp);
+  const paint = () => { const v = from(+inp.value); inp.style.setProperty('--p', (+inp.value - a) / (b - a)); out.textContent = show(v); inp.setAttribute('aria-valuetext', show(v)); if (undo) undo.classList.toggle('off', home === null || Math.abs(+inp.value - home) < gap * .51); };
+  paint(); return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
 }
 export const chips = (name, list, current, pick, cls = '') => h('div.chips' + (cls && '.' + cls), { role: 'group', 'aria-label': name }, list.map(([k, label, extra]) => h('button.chip', { type: 'button', id: `${name}-${k}`.replace(/\W+/g, '-'), 'aria-pressed': String(k === current), onclick: () => pick(k) }, extra, label)));
-export const swatch = (id, label, value, on, done) => h('label.swatch', { for: id }, h('input', { type: 'color', id, value, oninput: e => on(e.target.value), onchange: () => done() }), h('span', {}, label));
+export const swatch = (id, label, value, on, done, base, reset) => h('div.swatch', {}, h('label', { for: id }, h('input', { type: 'color', id, value, oninput: e => on(e.target.value), onchange: () => done() }), h('span', {}, label)), reset && value !== base && back(id, label + ' colour', reset));

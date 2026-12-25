@@ -1,24 +1,26 @@
-import { Body } from './body.js?v=5f2f24aeba';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=5f2f24aeba';
-import { POSES, MOTIONS } from './poses.js?v=5f2f24aeba';
-import { GARMENTS } from './garments.js?v=5f2f24aeba';
-import { FABRICS } from './fabrics.js?v=5f2f24aeba';
-import { SHOES } from './shoes.js?v=5f2f24aeba';
-import { HATS } from './hats.js?v=5f2f24aeba';
-import { View, PRINTS } from './view.js?v=5f2f24aeba';
-import { Playback } from './playback.js?v=5f2f24aeba';
-import { Stage, LENSES, VIEWS } from './stage.js?v=5f2f24aeba';
-import { Posing, GRIPS } from './posing.js?v=5f2f24aeba';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=5f2f24aeba';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=5f2f24aeba';
-import { h, icon, chips } from './ui.js?v=5f2f24aeba';
-import { clamp } from './math.js?v=5f2f24aeba';
+import { Body } from './body.js?v=4216b2bc5d';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=4216b2bc5d';
+import { POSES, MOTIONS } from './poses.js?v=4216b2bc5d';
+import { GARMENTS } from './garments.js?v=4216b2bc5d';
+import { FABRICS } from './fabrics.js?v=4216b2bc5d';
+import { SHOES } from './shoes.js?v=4216b2bc5d';
+import { HATS } from './hats.js?v=4216b2bc5d';
+import { View, PRINTS } from './view.js?v=4216b2bc5d';
+import { Playback } from './playback.js?v=4216b2bc5d';
+import { Stage, LENSES, VIEWS } from './stage.js?v=4216b2bc5d';
+import { Posing, GRIPS } from './posing.js?v=4216b2bc5d';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=4216b2bc5d';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=4216b2bc5d';
+import { h, icon, chips } from './ui.js?v=4216b2bc5d';
+import { clamp } from './math.js?v=4216b2bc5d';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
   shape: { sex: 0, weight: 0, muscle: 0, legs: 1, head: 1 }, wear: { top: 'shirt', bottom: 'circle', over: null, waist: null, neck: null, hat: null, shoes: 'walk' }, view: 'dress', alone: 'dress', solo: Object.fromEntries(ITEMS.filter(v => v.slot).map(v => [v.key, v.first])), tuck: true, make: {}, pose: 'contrapposto', motion: null, pace: 1,
   wind: { w: 0, from: 60, gust: .5 }, style: { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 }, light: { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }, lens: 85, ground: 'auto', guides: false,
 };
+/** The parts of the state that the settings tabs change, besides each garment's own in make. */
+const SETTINGS = ['shape', 'wind', 'style', 'light', 'tuck', 'pose', 'motion', 'pace', 'lens', 'ground', 'guides'];
 const PAPER = { auto: ['#dfe5ee', '#fbfcfd'], warm: ['#e6dac6', '#faf5ea'], grey: ['#9a9da6', '#c3c5cb'], dark: ['#3a3f4a', '#5d6370'] };
 
 /** What a stored value may be: [lowest, highest, whole], a list of words, or a pattern. */
@@ -47,7 +49,7 @@ function mend(s) {
   if (typeof s?.wear === 'object' && s.wear) for (const k in o.wear) { const w = s.wear[k]; o.wear[k] = (k === 'shoes' ? has(SHOES, w) : k === 'hat' ? has(HATS, w) : has(GARMENTS, w) && GARMENTS[w].slot === k) ? w : null; }
   if (ITEMS.some(v => v.key === s?.view)) o.view = s.view; if (ITEMS.some(v => v.slot && v.key === s?.alone)) o.alone = s.alone; if (itemOf(o).slot) o.alone = o.view; for (const v of ITEMS) if (v.slot && inView(v).includes(s?.solo?.[v.key])) o.solo[v.key] = s.solo[v.key];
   for (const k in s?.make) if (has(GARMENTS, k) || (k.startsWith('hat-') && has(HATS, k.slice(4))) || (k.startsWith('shoe-') && has(SHOES, k.slice(5)))) o.make[k] = remake(k, s.make[k]);
-  if (standing(s?.pose)) o.pose = s.pose; if (has(MOTIONS, s?.motion)) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (has(PAPER, s?.ground)) o.ground = s.ground;
+  if (standing(s?.pose)) o.pose = s.pose; if (has(POSES, s?.stance)) o.stance = s.stance; if (has(MOTIONS, s?.motion)) o.motion = s.motion; if (LENSES.includes(s?.lens)) o.lens = s.lens; if (has(PAPER, s?.ground)) o.ground = s.ground;
   for (const k of ['tuck', 'guides']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; return sift(o, s, { pace: [.2, 1.6] });
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...app.S, cam: stage.cam, tab })); } catch {} };
@@ -55,13 +57,16 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch
 let body, rig, view, stage, posing, post, sent = null, tab = 'clothes', last = null, laid = null, shown = -1, frozen = false, past = [], future = [], pieceLists = [], busy = false;
 
 const app = {
-  S: null, sel: null, joint: null, kind: null,
+  S: null, sel: null, joint: null, kind: null, start: START,
   make: k => app.S.make[k] ||= fresh(k),
   worn: () => { const W = wearing(app.S); return ['top', 'bottom', 'over', 'waist', 'neck', 'hat', 'shoes'].filter(s => W[s]).map(s => keyIn(s, W[s])); },
   /** A slider is moving: show it, but leave the panel and the undo list alone. */
   edit(f) { f(); sync(); },
   commit() { const now = JSON.stringify(app.S); if (now !== past.at(-1)) { past.push(now); if (past.length > 120) past.shift(); future = []; } keep(); app.draw(); },
-  change(f) { f(); sync(); app.commit(); },
+  change(f) { f(); sync(true); app.commit(); },
+  /** Everything the settings tabs hold goes back to how the page first shows it. What the doll has on, and the camera, stay. */
+  resetAll() { app.change(() => { const s = app.S, o = copy(START); for (const k of SETTINGS) s[k] = o[k]; s.make = {}; delete s.stance; app.joint = null; }); say('All settings are reset. Undo brings yours back.'); },
+  changed() { const s = app.S; return SETTINGS.some(k => !same(s[k], START[k])) || Object.keys(s.make).some(k => !same(s.make[k], fresh(k))); },
   draw() { drawPanel(); }, tab(t) { tab = t; keep(); app.draw(); shelf(); },
   wear(slot, k) {
     const S = app.S; if (itemOf(S).slot) { const v = homeOf(slot, k), moved = v.key !== S.view; S.solo[v.key] = k; S.view = S.alone = v.key; app.sel = keyIn(slot, k); app.change(() => {}); if (moved) aim(); return; }
@@ -85,16 +90,20 @@ const app = {
   current: () => last?.pose ? clonePose(last.pose) : poseOf(app.S),
   /** The pose the doll is heading for, which it may not have reached yet. */
   aim: () => app.S.motion ? app.current() : poseOf(app.S),
-  settle(P) { app.S.pose = P; app.S.motion = null; sent.pose = copy(P); sent.motion = null; },
+  /** The named pose that the doll's own pose started from. */
+  stance: () => typeof app.S.pose === 'string' ? app.S.pose : app.S.stance || START.pose,
+  grip: (k, s) => rig.build(POSES[k])['curl' + s] ?? .3,
+  settle(P) { const k = app.S.stance = app.stance(); app.S.pose = alike(P, rig.build(POSES[k])) ? k : P; app.S.motion = null; sent.pose = copy(app.S.pose); sent.motion = null; },
   pick(k) { posing.begin(app.aim()); app.joint = { key: k, v: [0, 0, 0] }; setMode('pose'); app.draw(); },
   turn(i, x) { const j = app.joint; j.v[i] = x; app.live(posing.turn(GRIPS[j.key][1], j.v)); },
   live(P) { thaw(); app.next = P; send('pose', () => post({ t: 'pose', pose: P, live: true })); },
   turned() { const j = app.joint; if (app.next) { app.settle(app.next); app.next = null; } app.commit(); app.joint = j; app.draw(); },
   curl: s => app.aim()['curl' + s] ?? .3,
   setCurl(s, x) { const P = app.next ||= app.aim(); P['curl' + s] = x; app.live(P); if (app.joint) { posing.begin(P); app.joint.v = [0, 0, 0]; } },
-  mirror() { const P = posing.mirror(app.aim()); app.joint = null; app.change(() => { app.S.pose = P; app.S.motion = null; }); },
-  hold() { const P = app.current(); app.change(() => { app.S.pose = P; app.S.motion = null; }); },
+  mirror() { const P = posing.mirror(app.aim()); app.joint = null; app.change(() => { app.S.stance = app.stance(); app.S.pose = P; app.S.motion = null; }); },
+  hold() { const P = app.current(); app.change(() => { app.S.stance = app.stance(); app.S.pose = P; app.S.motion = null; }); },
 };
+const alike = (a, b) => { const near = (x, y) => x === y || Math.abs((x ?? 0) - (y ?? 0)) < 1e-4; return Object.keys({ ...a.q, ...b.q }).every(k => a.q[k] && b.q[k] && a.q[k].every((x, i) => near(x, b.q[k][i]))) && ['curlL', 'curlR'].every(k => near(a[k], b[k])); };
 const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clonePose(s.pose);
 
 /** Sends the worker at most one message of a kind every 90 ms while a slider moves. */
@@ -105,14 +114,14 @@ const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => wearing(s
 const gale = w => { const a = w.from * Math.PI / 180; return { w: [Math.sin(a) * w.w, 0, -Math.cos(a) * w.w], gust: w.gust }; };
 function thaw() { if (frozen) { frozen = false; post({ t: 'freeze', on: false }); bar(); } }
 
-/** Compares the state with what was last sent, and sends the difference. */
-function sync() {
+/** Compares the state with what was last sent, and sends the difference. jump: not a slider on its way, so new sizes may be far from the old ones; the clothes are then put on afresh, as cloth cut much smaller in place can end up tangled. */
+function sync(jump) {
   const s = app.S, o = sent, W = wearing(s), list = items(s), now = { ...copy(s), wear: { ...W }, list: copy(list), skins: copy(app.worn().map(k => [k, app.make(k).skin, app.make(k).look, app.make(k).fabric])) };
   if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
   if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: W.shoes }); shoe(); }
   else {
     if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) })); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
-    if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
+    if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck || jump && !same(list.map(i => i.params), o.list.map(i => i.params))) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
     if (W.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: W.shoes }); shoe(); } else if (W.hat !== o.wear.hat || !same(hatOf(W), o.hat)) hat();
     if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });
     if (!same(s.wind, o.wind)) { thaw(); post({ t: 'wind', ...gale(s.wind) }); }
@@ -150,7 +159,7 @@ function drawPanel() {
 }
 function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
 function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
-function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; const was = app.S.view; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(); const moved = app.S.view !== was; if (moved) { app.sel = app.worn()[0] || null; aim(); } keep(); app.draw(); if (moved) shelf(); }
+function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; const was = app.S.view; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(true); const moved = app.S.view !== was; if (moved) { app.sel = app.worn()[0] || null; aim(); } keep(); app.draw(); if (moved) shelf(); }
 function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
 
 const status = m => busy ? '' : frozen ? 'Frozen' : m.k < 1 ? 'Putting the clothes on' : app.S.motion || app.S.wind.w ? '' : m.detail === 1 ? 'Working out the fine folds' : m.idle ? '' : 'Settling';
@@ -237,8 +246,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=5f2f24aeba'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=5f2f24aeba', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=4216b2bc5d'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=4216b2bc5d', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');

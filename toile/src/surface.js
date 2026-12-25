@@ -1,5 +1,5 @@
-import { smooth } from './math.js?v=5f2f24aeba';
-import { segDist } from './pattern.js?v=5f2f24aeba';
+import { smooth } from './math.js?v=4216b2bc5d';
+import { segDist } from './pattern.js?v=4216b2bc5d';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 
 /** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
