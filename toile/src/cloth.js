@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=98fa82f61a';
-import { normals } from './body.js?v=98fa82f61a';
-import { Flesh, Grid, Pairs } from './flesh.js?v=98fa82f61a';
-import { Wind } from './wind.js?v=98fa82f61a';
+import { smooth, clamp } from './math.js?v=387ca5ebad';
+import { normals } from './body.js?v=387ca5ebad';
+import { Flesh, Grid, Pairs } from './flesh.js?v=387ca5ebad';
+import { Wind } from './wind.js?v=387ca5ebad';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops

@@ -13,6 +13,7 @@ Static files, no build step. Serve the repo and open `toile/`, for example `pyth
 | `src/wind.js` | Air pressure and drag on every triangle, gusts, shelter behind the body |
 | `src/flesh.js` | The body as cloth feels it: skin pressed on skin at bent joints is bridged |
 | `src/fabrics.js` | Fabric presets in SI units |
+| `src/fits.js` | One-tap cuts in the Fit tab: slim, cropped, short sleeves and so on, for every garment and hat |
 | `src/shoes.js` | Running and walking shoes that bend and crease under the ball of the foot |
 | `src/hats.js` | Hats shaped round the head and carried by it; drawn as cloth, not simulated |
 | `src/pose.js`, `poses.js`, `posing.js` | Rig, poses, walk and run cycles, dragging joints |

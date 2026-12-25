@@ -70,6 +70,12 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 - The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
 
+**Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
+
+**A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.
+
+**Resets.** Every slider and colour has its own reset, shown only when it differs from the start (`base` and `reset` in `tape()`, `ui.js`); rows of buttons have it beside the heading (`head()`, `panels.js`). "Reset all" on each settings tab puts back everything in `SETTINGS` and all garments (`main.js`), keeps what is worn and the camera, and is one step to undo. `stance` in the state remembers which named pose a hand-made pose started from.
+
 **Peaky cap.** `newsboy` in `hats.js` is an eight-panel cap, stiff like the other hats. With `gores` a sheet is cut into wedges, each with its own grain, so the print turns at every seam as it does on a real cap; normals are shared across the seams. The front of the crown ends on the peak, wherever Peak droop puts it, so no gap opens between them. The Herringbone print was added for it and works on every garment.
 
 **Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th.
@@ -85,7 +91,8 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
 6. The hanfu still loses an arm in a twirl at 160% speed (`limbs.mjs twirl hanfu 1.6`).
 7. Trousers and harem trousers balloon at the hips in the walk.
-8. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
+8. Dragging the Ease slider very fast from loose to tight can still tangle a shirt, as it recuts in place; any preset, reset or undo clears it.
+9. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 
 ## Decisions already made
 
@@ -107,6 +114,7 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/stress.mjs edits,wind` | Extreme fabrics and live edits. Also: `box inv acc light heavy lightstretch heavystretch stiffcoat thickrobe pull body` | `bad 0` |
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
+| `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 
 `node toile/tools/stamp.mjs --check` tells whether the version stamp is current.
