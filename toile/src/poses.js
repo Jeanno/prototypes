@@ -1,4 +1,4 @@
-import { lerp } from './math.js?v=9200b89b8d';
+import { lerp } from './math.js?v=7497961aa4';
 
 // arm: [upper arm, forearm], leg: [thigh, shin]. Directions, see Rig.build.
 const down = [[.24, -1, -.04], [.16, -1, .2]], stand = [[.1, -1, .02], [.04, -1, -.05]];
@@ -58,7 +58,7 @@ export const MOTIONS = {
     const arm = q => { const k = .5 + .5 * S(q); return [[.34, -1, lerp(-.95, .35, k)], [lerp(.05, -.3, k), lerp(-.75, .55, k), 1]]; };
     return rig.build({ pelvis: [9, 9 * C(a), 2 * S(a)], waist: [2, -8 * C(a), -2 * S(a)], chest: [3, -14 * C(a), 0], neck: [-5, 5 * C(a), 0], head: [-5, 8 * C(a), 0], legL: L.leg, legR: R.leg, footL: L.foot, footR: R.foot, armL: arm(a - TAU / 4), armR: arm(a + TAU / 4), hand: [4, 0, 0], curl: .85 });
   } },
-  twirl: { name: 'Twirl', pose(rig, t) {
+  twirl: { name: 'Twirl', quick: true, pose(rig, t) {
     const w = Math.min(1, t / 1.6), k = w * w * (3 - 2 * w), yaw = (t - 1.6 * Math.min(1, t / 1.6) * .5) * 330 * k, arms = .6 * k;
     return rig.build({ pelvis: [0, yaw % 360, 0], chest: [-4, 0, 0], head: [-3, 0, 0], arm: [[.5 + arms, -1 + arms * 1.5, .1], [.4 + arms, -1 + arms * 1.6, .35]], legL: [[.05, -1, .03], [.02, -1, -.04]], legR: [[.1, -1, .12], [.03, -1, -.2]], footR: [10, 14, 0], footL: [0, 6, 0], curl: .15 });
   } },
