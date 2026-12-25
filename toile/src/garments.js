@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=85b4f3ad2e';
-import { Draft, curve, polyLen } from './pattern.js?v=85b4f3ad2e';
-import { flat, scarf, apron, along } from './draped.js?v=85b4f3ad2e';
-import { creases } from './creases.js?v=85b4f3ad2e';
-import { Near } from './flesh.js?v=85b4f3ad2e';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=26fce3e1d3';
+import { Draft, curve, polyLen } from './pattern.js?v=26fce3e1d3';
+import { flat, scarf, apron, along } from './draped.js?v=26fce3e1d3';
+import { creases } from './creases.js?v=26fce3e1d3';
+import { Near } from './flesh.js?v=26fce3e1d3';
 
 const PI = Math.PI;
 
@@ -154,8 +154,7 @@ function bodice(D, F, o) {
   // a side seam left open below the slit
   const ySlit = o.slit ? Math.min(hem + cm(o.slit), ys - .12) : 0, cutAt = p => { let i = p.findIndex(q => q[1] >= ySlit); const a = p[i - 1], b = p[i], t = (ySlit - a[1]) / (b[1] - a[1]), m = [lerp(a[0], b[0], t), ySlit]; return [p.slice(0, i).concat([m]), [m].concat(p.slice(i))]; };
   const [low, high] = o.slit ? cutAt(sideUp) : [null, sideUp], up = (n, M = p => p) => low ? [['slit' + n, M(low)], ['side' + n, M(high)]] : [['side' + n, M(high)]], down = n => up(n, mir).reverse();
-  const y0 = fr.nk.at(-1)[1], end = o.cross && splitAt(fr.hole, .45 * polyLen(fr.hole))[1][0]; // the school one ends in the armhole, the fitted one runs on under the arm
-  const slant = o.slant ? end ? [y0, end[0], y0 - end[1], o.slant] : [y0, chest + .004, y0 - ys - .012, o.slant] : null, flap = end ? lapped(slant, mir(fr.hole)) : null;
+  const flap = o.slant ? lapped(fr.nk.at(-1)[1], fr.hole, o.slant, o.flapEnd) : null, slant = flap && flap.slant;
   if (o.open) {
     const cf = fr.nk.at(-1), holes = o.buttons ? buttons(D, o, x0, hem, o.wrap ? yw - .008 : cf[1] - (o.collar ? .06 : .018) * o.tall, o.wrap || !o.collar ? 0 : 1, ribH) : null, band = o.band ? cm(o.band) : 0, knit = band && (x => away(fr.nk, x[0], x[1]) < band);
     for (const s of [1, -1]) {
@@ -194,18 +193,23 @@ function bodice(D, F, o) {
   else if (o.edging) edging(D, o, fe, fr, bk, { over, lift, right: place(1), back: place(-1) });
   if (o.hood) hood(D, F, o, fe, neckLen);
   else if (o.collar) collar(D, F, o, fe, neckLen, { neckX, yN, frontDepth });
-  if (o.frogs) for (const t of [.5, .97]) frog(D, slant, t);
+  if (o.frogs) for (const t of [.5, .9]) frog(D, slant, t);
   return { hem, hemHalf, slant };
 }
 
 /** A polyline cut in two, l along it. */
 function splitAt(p, l) { let i = 1, acc = 0, d; for (; i < p.length - 1 && acc + (d = polyLen([p[i - 1], p[i]])) < l; i++) acc += d; const m = mix(p[i - 1], p[i], clamp((l - acc) / polyLen([p[i - 1], p[i]]), 0, 1)).slice(0, 2); return [[...p.slice(0, i), m], [m, ...p.slice(i)]]; }
 /** The slanted opening as cloth: line = the free edge from the neck to where it meets the armhole, high and low = the armhole above and below that point, under = the hidden edge of the piece beneath, up to 5 cm further in, snaps = where the two are held together. */
-function lapped([y, w, d, k], hole) {
-  const line = Array.from({ length: 49 }, (_, i) => { const t = i / 48; return [-w * t, y - d * t * (k + (1 - k) * t * t)]; }), n = 48, end = line[n], [high, low] = splitAt(hole, .55 * polyLen(hole));
+function lapped(y, hole, k, share) {
+  const n = 48, inside = p => { const i = hole.findIndex(q => q[1] >= p[1]); if (i < 1) return true; const a = hole[i - 1], b = hole[i]; return -p[0] < lerp(a[0], b[0], (p[1] - a[1]) / (b[1] - a[1] || 1)) - .0004; }; let low, high, line, w, d;
+  for (;; share += .05) { // share: how far up the armhole it ends; higher on a loose dress, whose armhole bows in across a lower line
+    [low, high] = splitAt(hole, share * polyLen(hole)); w = high[0][0]; d = y - high[0][1]; line = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [-w * t, y - d * t * (k + (1 - k) * t * t)]; });
+    if (share > .6 || line.every((p, i) => i === n || inside(p))) break;
+  }
+  const mir = p => p.map(([a, b]) => [-a, b]).reverse(), end = line[n];
   const inward = (i, q) => { const a = line[i - 1], b = line[i + 1], m = Math.hypot(b[0] - a[0], b[1] - a[1]); return [line[i][0] - (b[1] - a[1]) / m * q, line[i][1] + (b[0] - a[0]) / m * q]; };
   const under = line.map((p, i) => !i || i === n ? p : inward(i, .05 * Math.sin(PI * i / n) ** .6));
-  return { line, under, high, low, end, snaps: [.03, .14, .26, .38, .5, .62, .74, .86].map(t => inward(Math.max(1, Math.round(n * t)), t < .1 ? .002 : .012)) };
+  return { slant: [y, w, d, k], line, under, high: mir(high), low: mir(low), end, snaps: [.03, .14, .26, .38, .5, .62, .74, .86].map(t => inward(Math.max(1, Math.round(n * t)), t < .1 ? .002 : .012)) };
 }
 
 /** Buttons down a front, evenly spaced from y1 down, and the holes they go through. The lowest is left well above the hem. Returns their heights. */
@@ -599,10 +603,10 @@ export const GARMENTS = {
   mermaid: { name: 'Mermaid gown', slot: 'top', layer: 2, fabric: 'taffeta', dress: true, params: [FITS, R('rise', 'Flare height', -58, -20, 1), R('skirt', 'Flare length', 20, 70, 1), R('turn', 'Fullness', .3, 1.5, .05, 'circle')],
     def: { ease: 3, shape: 1, taper: .1, waistSeam: true, rise: -44, skirt: 58, turn: .7, sleeve: 0, neck: 14, neckBack: 16, neckWide: 4.4, shoulder: -4.2, vneck: true } },
   qipao: { name: 'Qipao', slot: 'top', layer: 2, fabric: 'brocade', dress: true, params: [R('length', 'Length', 75, 136, 1), FITS, R('slit', 'Side slit', 0, 70, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 7, .5)],
-    def: { length: 112, ease: 6, shape: 1, taper: .13, tail: 1.5, slit: 32, sleeve: 11, sleeveEase: 4, neck: 6, neckWide: 0, neckBack: 1, shoulder: -.5, collar: 'band', stand: 5.5, slant: .7, hook: .5, frogs: true, piping: 3.5 } },
+    def: { length: 112, ease: 6, shape: 1, taper: .13, tail: 1.5, slit: 32, sleeve: 11, sleeveEase: 4, neck: 6, neckWide: 0, neckBack: 1, shoulder: -.5, collar: 'band', stand: 5.5, slant: .6, flapEnd: .25, hook: .5, frogs: true, piping: 3.5 } },
   // references: qipaos made in Hong Kong in the 1950s and 60s (V&A, collections.vam.ac.uk/item/O86142 and O1287393), and a 1986 press photo of the school uniform
   schoolqipao: { name: 'School qipao', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('length', 'Length', 75, 125, 1), FITS, R('slit', 'Side slit', 0, 40, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 6, .5)],
-    def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 8.8, neckWide: -.7, neckBack: .4, neckLow: 1.4, neckFall: 1, shoulder: 0, collar: 'band', stand: 4, slant: .25, cross: .5, lean: .18, pressed: true } },
+    def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 8.8, neckWide: -.7, neckBack: .4, neckLow: 1.4, neckFall: 1, shoulder: 0, collar: 'band', stand: 4, slant: .25, flapEnd: .45, cross: .5, lean: .18, pressed: true } },
   wrapdress: { name: 'Wrap dress', slot: 'top', layer: 2, fabric: 'jersey', dress: true, params: [R('length', 'Length', 80, 140, 1), FITS, R('flare', 'Flare', 0, 160, 5), R('sleeve', 'Sleeve', 8, 66, 1)],
     def: { length: 108, ease: 5, shape: 1, flare: 60, sleeve: 40, sleeveEase: 6, neckWide: 2.2, neckBack: 1.5, shoulder: 0, open: true, across: .85, wrap: 15 } },
   robe: { name: 'Robe', slot: 'top', layer: 2, fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 150, 1), FITS, R('sleeve', 'Sleeve', 25, 70, 1), R('sleeveFlare', 'Sleeve width', 0, 90, 2)],
