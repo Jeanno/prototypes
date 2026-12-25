@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=9200b89b8d';
+import { Engine } from './engine.js?v=7497961aa4';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
@@ -10,7 +10,7 @@ export function host(post) {
     let f = spare.pop(); while (f && f.length !== N) f = spare.pop(); f ||= new Float32Array(N);
     let at = 0; for (const a of [o.pos, o.nrm, o.str, o.body.pos, o.body.nrm]) { f.set(a, at); at += a.length; }
     E.surfaces.forEach(s => { for (const m of s.marks) { for (const [a, k] of [[o.pos, 0], [o.nrm, 0], [o.pos, 1]]) for (let c = 0; c < 3; c++) f[at++] = m.v.reduce((q, v, i) => q + a[(s.at + v) * 3 + c] * (k ? m.up : m.w)[i], 0); } });
-    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, joints: E.jointPositions(o.body.M), grabs: E.grabPoints(), feet: E.feet(o.body.M), head: E.head(o.body.M), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
+    const info = { t: 'frame', f, v: E.version, worn: E.list.map((_, i) => E.worn(i)), idle: E.idle, busy: E.phase === 'dress' || !!E.target || !!E.morph, detail: E.refined ? 2 : E.refining ? 1 : 0, cost, span: E.span, joints: E.jointPositions(o.body.M), grabs: E.grabPoints(), feet: E.feet(o.body.M), head: E.head(o.body.M), pose: E.pose, k: E.phase === 'dress' ? (E.stage + E.stageT / 31) / (E.stages.length || 1) : 1 };
     if (E.cloth.stool) info.stool = E.cloth.stool;
     post(info, [f.buffer]); sent++;
   }
@@ -34,10 +34,11 @@ export function host(post) {
     if (E.hidden) { if (!quiet) { quiet = true; post({ t: 'detail' }); } }
     else if (quiet = false, shown !== E.version) { const fade = E.refined ? 450 : fine && E.phase !== 'dress' ? 180 : 0; shown = E.version; fine = !!E.refined; layout(fade); send(); }
     else if (live || E.dirty) { E.dirty = false; send(); }
-    const d = performance.now() - t; if (live) cost = cost ? cost * .9 + d * .1 : d;
+    const d = (performance.now() - t) / E.span; if (live) cost = cost ? cost * .9 + d * .1 : d;
     if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
-    const now = performance.now(); due = now - due > 60 ? now : due + 1000 / 60; timer = soon(due - now); // by the clock, so that late frames do not add up
-    tried = live && !E.quiet && cost > 15.5 ? tried + 1 : 0; if (tried > 150 && E.lighten(cost)) tried = cost = 0;
+    const now = performance.now(); due = now - due > 60 ? now : due + E.span * 1000 / 60; timer = soon(due - now); // by the clock, so that late frames do not add up
+    // too slow: first longer steps, which cannot be seen, then clothes cut from larger pieces
+    tried = live && !E.quiet && cost > (E.twice ? 15.5 : 11) ? tried + E.span : 0; if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) tried = cost = 0;
   }
   function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
 

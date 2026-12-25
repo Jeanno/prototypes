@@ -19,7 +19,7 @@ export class Playback {
   next(dt) {
     if (!this.due) return null; let lay = null;
     // as fast as the solver can go, by its own count: measuring arrivals would slow down with a solver that waits for the screen
-    const n = this.queue.length; if (this.b) this.u += Math.min(dt, 100) / Math.max(1000 / 60, this.newest.cost * 1.04) * (n > 2 ? 1.2 : n > 1 ? 1.04 : n ? 1 : .96); // keeps about one frame in hand
+    const n = this.queue.length; if (this.b) this.u += Math.min(dt, 100) / (Math.max(1000 / 60, this.newest.cost * 1.04) * (this.newest.span || 1)) * (n > 2 ? 1.2 : n > 1 ? 1.04 : n ? 1 : .96); // keeps about one frame in hand
     while (this.queue.length && (!this.b || this.u >= 1)) {
       const q = this.queue.shift(); if (this.a) this.back(this.a); this.a = this.b; this.b = q.m; this.u = this.a ? this.u - 1 : 1;
       if (q.lay || this.a?.f.length !== q.m.f.length) { if (this.a) this.back(this.a); this.a = null; this.u = 1; if (q.lay) { lay = q.lay; break; } }
