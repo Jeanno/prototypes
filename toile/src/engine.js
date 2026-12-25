@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=11bc4ecaf1';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=11bc4ecaf1';
-import { MOTIONS } from './poses.js?v=11bc4ecaf1';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=11bc4ecaf1';
-import { transfer } from './pattern.js?v=11bc4ecaf1';
-import { Cloth } from './cloth.js?v=11bc4ecaf1';
-import { Surface } from './surface.js?v=11bc4ecaf1';
-import { FABRICS } from './fabrics.js?v=11bc4ecaf1';
-import { Shoe } from './shoes.js?v=11bc4ecaf1';
-import { smooth, lerp, clamp } from './math.js?v=11bc4ecaf1';
+import { Body } from './body.js?v=e669e24a1b';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=e669e24a1b';
+import { MOTIONS } from './poses.js?v=e669e24a1b';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=e669e24a1b';
+import { transfer } from './pattern.js?v=e669e24a1b';
+import { Cloth } from './cloth.js?v=e669e24a1b';
+import { Surface } from './surface.js?v=e669e24a1b';
+import { FABRICS } from './fabrics.js?v=e669e24a1b';
+import { Shoe } from './shoes.js?v=e669e24a1b';
+import { smooth, lerp, clamp } from './math.js?v=e669e24a1b';
 
 const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
@@ -240,7 +240,7 @@ export class Engine {
     const C = this.cloth; this.span = 1; this.aside = this.same = false; if (this.frozen || this.idle) return false; if (this.refined) return false; this.ticks++; if (this.morph) this.reform();
     else if (this.stale && ++this.hush > PAUSE && this.phase === 'live' && !this.target) { this.aside = true; if ((this.work ||= this.refit()).next().done) this.work = null; }
     C.feel = !this.twice || C.n < HEAVY * this.scale;
-    let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.stale && !this.refining && !C.grabs?.size && (this.motion ? !this.motion.quick : Math.hypot(...C.wind)) ? 2 : 1;
+    let parts = 1, span = this.span = this.twice && this.phase === 'live' && !this.target && !this.stale && !this.refining && !C.grabs?.size && (this.motion ? !(this.motion.quick && C.nHit) : Math.hypot(...C.wind)) ? 2 : 1;
     if (this.phase === 'dress') {
       this.stageT++; C.damping = this.stageT < 10 ? 60 : 6; C.reach = this.stageT < 10 ? .0018 : .003;
       if (this.stageT > (this.list.length ? 30 : 2) && !this.nextStage()) { this.phase = 'live'; C.reach = 0; C.wear(() => true); C.damping = this.drag(); if (this.motion) { this.mt = 0; this.go(this.step(0)); } else if (this.want) this.go(this.want); }

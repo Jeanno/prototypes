@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=11bc4ecaf1';
-import { normals } from './body.js?v=11bc4ecaf1';
-import { Flesh, Grid, Pairs } from './flesh.js?v=11bc4ecaf1';
-import { Wind } from './wind.js?v=11bc4ecaf1';
+import { smooth, clamp } from './math.js?v=e669e24a1b';
+import { normals } from './body.js?v=e669e24a1b';
+import { Flesh, Grid, Pairs } from './flesh.js?v=e669e24a1b';
+import { Wind } from './wind.js?v=e669e24a1b';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -639,23 +639,29 @@ export class Cloth {
     const end = this._end?.length === b1.length ? this._end : this._end = b1.slice(); end.set(b1); for (let i = 0; i < b1.length; i++) b1[i] = (b0[i] + end[i]) / 2;
     this.paired = 2; this.step(dt, sub); b1.set(end); this.moving = this.bodyDirty = true; this.step(dt, sub); this.paired = 1;
   }
+  /** How fast the clothes turn as a whole round the doll: the air between them goes round too, so neither it, nor losses inside the cloth, nor the speed limit hold that turn back. */
+  turning() {
+    const { x, v, n, b1, body } = this, N = body.meta.bodyVerts, A = this.axis ||= [0, 0]; let X = 0, Z = 0, m = 0, L = 0, I = 1e-9; for (let i = 0; i < N; i += 16) { X += b1[i * 3]; Z += b1[i * 3 + 2]; m++; } A[0] = X / m; A[1] = Z / m;
+    for (let i = 0; i < n; i++) { const a = x[i * 3] - A[0], c = x[i * 3 + 2] - A[1]; L += v[i * 3] * c - v[i * 3 + 2] * a; I += a * a + c * c; }
+    this.spin = this.damping > 2 ? 0 : L / I;
+  }
   /** The same with places to stop, for the detailed stage: a step there takes so long that a change made meanwhile would have to wait. */
   *steps(dt, sub, k0 = 0, m0 = 1) {
     if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.pace = dt * m0; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(k0 === m0 - 1, k0 / m0, (k0 + 1) / m0); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
+    this.time += dt; this.pace = dt * m0; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(k0 === m0 - 1, k0 / m0, (k0 + 1) / m0); if (!k0) this.was.set(x); this.turning(); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
-    const g = this.gravity * h;
+    const g = this.gravity * h, { spin, axis } = this;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
       if (s % 5 === 4) yield; const f1 = (k0 + (s + 1) / sub) / m0, f0 = (k0 + s / sub) / m0;
       for (let i = 0; i < n; i++) {
         const o = i * 3; if (!w[i]) { p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2]; continue; }
-        let a = (v[o] + acc[o] * h) * damp, b = (v[o + 1] + acc[o + 1] * h - g * fall[i]) * damp, c = (v[o + 2] + acc[o + 2] * h) * damp;
+        const sx = spin * (x[o + 2] - axis[1]), sz = -spin * (x[o] - axis[0]); let a = (v[o] - sx + acc[o] * h) * damp, b = (v[o + 1] + acc[o + 1] * h - g * fall[i]) * damp, c = (v[o + 2] - sz + acc[o + 2] * h) * damp;
         const m = a * a + b * b + c * c; if (m > vmax * vmax) { const q = i * 9 + 6, top = vmax + (hasC[i] ? Math.hypot(cp[q], cp[q + 1], cp[q + 2]) / (dt * m0) : 0), k = Math.min(1, top / Math.sqrt(m)); a *= k; b *= k; c *= k; } // on top of the speed of the skin beside it
         p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
-        x[o] += a * h; x[o + 1] += b * h; x[o + 2] += c * h;
+        x[o] += (a + sx) * h; x[o + 1] += b * h; x[o + 2] += (c + sz) * h;
       }
       for (let k = 0; k < H.length; k++) {
         const q = H[k], o = q.p * 3, A = q.a * 3, B = q.b * 3, C = q.c * 3; p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2];
