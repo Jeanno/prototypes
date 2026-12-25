@@ -76,7 +76,9 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Resets.** Every slider and colour has its own reset, shown only when it differs from the start (`base` and `reset` in `tape()`, `ui.js`); rows of buttons have it beside the heading (`head()`, `panels.js`). "Reset all" on each settings tab puts back everything in `SETTINGS` and all garments (`main.js`), keeps what is worn and the camera, and is one step to undo. `stance` in the state remembers which named pose a hand-made pose started from.
 
-**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
+**Peaky cap.** `newsboy` in `hats.js` is an eight-panel cap, stiff like the other hats. With `gores` a sheet is cut into wedges, each with its own grain, so the print turns at every seam as it does on a real cap; normals are shared across the seams. The front of the crown ends on the peak, wherever Peak droop puts it, so no gap opens between them. The Herringbone print was added for it and works on every garment.
+
+**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th.
 
 **Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body: 130° for the gown, 46 to 78° for the dress, empire, mermaid, slip and qipao. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Now 23° for the gown, 35° for the empire (measured at the natural waist, well below its seam) and 6 to 14° for the rest. Only the sideways direction is held. Pinning the points completely gave 0 to 2°, but pressed a visible line into the slip, qipao and mermaid.
 

@@ -1,5 +1,5 @@
-import { GARMENTS } from './garments.js?v=a53dfd3e02';
-import { HATS } from './hats.js?v=a53dfd3e02';
+import { GARMENTS } from './garments.js?v=387ca5ebad';
+import { HATS } from './hats.js?v=387ca5ebad';
 
 /**
  * One-tap cuts. Each garment has a few rows, such as Fit, Length and Sleeves. A choice lists the Cut sliders it moves;
@@ -76,7 +76,7 @@ export const FITS = {
   apron: { Length: long({ Short: 32, Regular: null, Long: 78 }), Shape: flare({ Straight: 0, Regular: null, Flared: 20 }) },
   scarf: { Length: long({ Short: 150, Regular: null, Long: 250 }), Width: row('width', { Narrow: 14, Regular: null, Wide: 36 }) },
   'hat-sun': { Brim: row('brim', { Narrow: 8, Regular: null, Wide: 18 }), Worn: TILT }, 'hat-fedora': { Brim: row('brim', { Narrow: 3.5, Regular: null, Wide: 10 }), Worn: TILT }, 'hat-bucket': { Brim: row('brim', { Narrow: 3.5, Regular: null, Wide: 8.5 }), Worn: TILT },
-  'hat-cap': { Peak: row('brim', { Short: 5, Regular: null, Long: 9.5 }), Worn: TILT }, 'hat-beanie': { Crown: row('height', { Close: 10, Regular: null, Slouchy: 19 }), Worn: TILT },
+  'hat-cap': { Peak: row('brim', { Short: 5, Regular: null, Long: 9.5 }), Worn: TILT }, 'hat-newsboy': { Crown: row('full', { Trim: 1.5, Regular: null, Full: 5 }), Peak: row('brim', { Short: 4, Regular: null, Long: 7.5 }), Worn: TILT }, 'hat-beanie': { Crown: row('height', { Close: 10, Regular: null, Slouchy: 19 }), Worn: TILT },
 };
 
 export const cutOf = key => key.startsWith('hat-') ? HATS[key.slice(4)] : GARMENTS[key];
