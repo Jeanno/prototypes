@@ -236,7 +236,7 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 
 ## Gathers
 
-Cloth points sit about 27 mm apart, so the solver cannot fold cloth narrower than about 8 cm: a gathered skirt hung in a few fat folds, and starting it with more waves only made them merge. The narrow folds under a gathered seam are drawn per pixel instead: `Surface.gather` holds how far along the seam a point lies, how far below it, and how much fuller the cloth is, and `gathers()` in `shaders.js` turns that into relief. It changes the light only, never the outline, so ink lines ignore it. A panel gets it through `gather` in `skirt()`. Sleeves gathered into a cuff or armhole do not have it yet.
+Cloth points sit about 27 mm apart, so the solver cannot fold cloth narrower than about 8 cm: a gathered skirt hung in a few fat folds, and starting it with more waves only made them merge. The narrow folds under a gathered seam are drawn per pixel instead: `Surface.gather` holds how far along the seam a point lies, how far below it and above the next gathered seam (9 for none), and how much fuller the cloth is, and `gathers()` in `shaders.js` turns that into relief. It changes the light only, never the outline, so ink lines ignore it. A panel gets it through `gather`, a function of the pattern point, in `skirt()` and `sleeve()`: the head of a puffed sleeve and a wide sleeve sewn into a plain cuff. Harem trousers and shirt cuffs do not have it.
 
 ## Open
 
