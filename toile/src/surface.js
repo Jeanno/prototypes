@@ -1,5 +1,5 @@
-import { smooth } from './math.js?v=8c3a6337d4';
-import { segDist } from './pattern.js?v=8c3a6337d4';
+import { smooth } from './math.js?v=baacf30cc2';
+import { segDist } from './pattern.js?v=baacf30cc2';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 
 /** Distance on the flat pattern from q to the nearest open edge (hem) or sewn seam of a panel, up to 50 mm. */
@@ -92,7 +92,8 @@ export class Surface {
     for (let t = 0; t < R.length; t += 3) {
       const a = R[t], b = R[t + 1], c = R[t + 2]; if (panel[a] !== k.panel) continue;
       const x1 = uv[b * 2] - uv[a * 2], y1 = uv[b * 2 + 1] - uv[a * 2 + 1], x2 = uv[c * 2] - uv[a * 2], y2 = uv[c * 2 + 1] - uv[a * 2 + 1], d = x1 * y2 - x2 * y1, px = k.x - uv[a * 2], py = k.y - uv[a * 2 + 1], u = (px * y2 - x2 * py) / d, v = (x1 * py - px * y1) / d, m = Math.min(u, v, 1 - u - v);
-      if (m > best) { best = m; out = { ...k, v: [a, b, c], w: [1 - u - v, u, v] }; if (m >= 0) break; }
+      if (m > best) { // up: weights that give the pattern's own upward direction, turned by k.turn
+        const X = -Math.sin(k.turn || 0), Y = Math.cos(k.turn || 0), p = (X * y2 - x2 * Y) / d, q = (x1 * Y - X * y1) / d; best = m; out = { ...k, v: [a, b, c], w: [1 - u - v, u, v], up: [-p - q, p, q] }; if (m >= 0) break; }
     }
     return out;
   }

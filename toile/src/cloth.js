@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=8c3a6337d4';
-import { normals } from './body.js?v=8c3a6337d4';
-import { Flesh, Grid, Pairs } from './flesh.js?v=8c3a6337d4';
-import { Wind } from './wind.js?v=8c3a6337d4';
+import { smooth, clamp } from './math.js?v=baacf30cc2';
+import { normals } from './body.js?v=baacf30cc2';
+import { Flesh, Grid, Pairs } from './flesh.js?v=baacf30cc2';
+import { Wind } from './wind.js?v=baacf30cc2';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -79,7 +79,7 @@ export class Cloth {
         // orient the second triangle's edge like the first
         const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]];
         const c1 = cot(a, b, c), c2 = cot(e0, e1, d), c3 = cot(b, a, c), c4 = cot(e1, e0, d);
-        const stiff = (pn.stiff || 1) * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
+        const stiff = (pn.stiff || 1) * (pn.firm ? pn.firm((uv[a * 2] + uv[b * 2]) / 2, (uv[a * 2 + 1] + uv[b * 2 + 1]) / 2) : 1) * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
         bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff)); bR.push(across(a, b, c, e0, e1, d, TIGHT));
       }
     });
@@ -92,6 +92,7 @@ export class Cloth {
         const o = L.get(k + 1); if (o) for (const q of a) { const r = o.find(z => z.w === q.w && Math.abs(z.l - q.l) < 1e-3); if (r) add(q, r, Math.hypot(m.uv[q.i * 2] - m.uv[r.i * 2], m.uv[q.i * 2 + 1] - m.uv[r.i * 2 + 1]), 900); }
       }
     }
+    this.pins = list.flatMap(g => (g.mesh.pins || []).map(([a, b]) => ({ i: [...a.i, ...b.i].map(i => i + g.at), k: [...a.w, ...b.w.map(w => -w)], gap: g.fabric.thick + .0022 }))); // buttons that are done up
     this.eI = Uint32Array.from(eI); this.eL = Float64Array.from(eL); this.eC = Float64Array.from(eC); this.eQ = Float64Array.from(eQ);
     this.bI = Uint32Array.from(bI); this.bK = Float64Array.from(bK); this.bC = Float64Array.from(bC); this.bR = Float64Array.from(bR);
     // vertex -> triangles
@@ -538,7 +539,7 @@ export class Cloth {
 
   step(dt, sub) {
     if (!this.n) return;
-    const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc } = this;
+    const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
     this.time += dt; this.refreshNormals(); this.collide(); if (!(this.frames & 1) || this.moving || this.speed > .2) this.pairUp(); this.was.set(x); this.breeze.blow(this, dt);
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
@@ -577,6 +578,11 @@ export class Cloth {
       for (let i = 0; i < n; i++) {
         const j = tS[i]; if (j < 0 || !w[i]) continue; const a = i * 3, b = j * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], q = dx * dx + dy * dy + dz * dz, L = tL[i] * slack;
         if (q > L * L) { const l = Math.sqrt(q), m = .6 * (l - L) / l; x[a] += dx * m; x[a + 1] += dy * m; x[a + 2] += dz * m; }
+      }
+      for (const { i, k, gap } of this.pins) { // a button keeps the two fronts one cloth apart at one point
+        let S = 0, ex = 0, ey = 0, ez = 0, nx = 0, ny = 0, nz = 0; for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = k[c]; S += w[i[c]] * m * m; ex += x[o] * m; ey += x[o + 1] * m; ez += x[o + 2] * m; if (c > 2) { nx -= nrm[o] * m; ny -= nrm[o + 1] * m; nz -= nrm[o + 2] * m; } }
+        if (!S) continue; const l = gap / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); ex = (ex - nx * l) / S; ey = (ey - ny * l) / S; ez = (ez - nz * l) / S; const far = MAXPUSH / Math.max(MAXPUSH, S * Math.sqrt(ex * ex + ey * ey + ez * ez));
+        for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = w[i[c]] * k[c] * far; x[o] -= ex * m; x[o + 1] -= ey * m; x[o + 2] -= ez * m; }
       }
       if (this.grabs) for (const g of this.grabs.values()) for (const q of g.P) { const a = q.i * 3, k = .22 * q.k; for (let c = 0; c < 3; c++) x[a + c] += (g.at[c] + q.o[c] * .85 - x[a + c]) * k; }
       for (let k = 0; k < nPairs; k++) {
