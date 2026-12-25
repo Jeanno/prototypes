@@ -19,10 +19,11 @@ export const back = (id, name, f, to) => h('button.back', { type: 'button', id: 
 
 /** A slider that pulls out like a tape measure. to/from map the stored value onto the slider. base: the value it starts with; reset: puts it back. */
 export function tape({ id, label, min, max, step = 'any', value, show = v => v, log, on, done, base, reset }) {
-  const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), b = to(max), gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
+  let b = (log ? Math.log : x => x)(max); const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
   const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { paint(); on(from(+inp.value)); }, onchange: () => done?.() });
   const paint = () => { const v = from(+inp.value); inp.style.setProperty('--p', (+inp.value - a) / (b - a)); out.textContent = show(v); inp.setAttribute('aria-valuetext', show(v)); if (undo) undo.classList.toggle('off', home === null || Math.abs(+inp.value - home) < gap * .51); };
-  paint(); return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
+  paint(); inp.limit = m => { if (to(m) === b) return; b = to(m); inp.max = String(b); inp.value = String(Math.min(b, to(value))); paint(); }; // the end of the tape can move
+  return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
 }
 export const chips = (name, list, current, pick, cls = '') => h('div.chips' + (cls && '.' + cls), { role: 'group', 'aria-label': name }, list.map(([k, label, extra]) => h('button.chip', { type: 'button', id: `${name}-${k}`.replace(/\W+/g, '-'), 'aria-pressed': String(k === current), onclick: () => pick(k) }, extra, label)));
 export const swatch = (id, label, value, on, done, base, reset) => h('div.swatch', {}, h('label', { for: id }, h('input', { type: 'color', id, value, oninput: e => on(e.target.value), onchange: () => done() }), h('span', {}, label)), reset && value !== base && back(id, label + ' colour', reset));

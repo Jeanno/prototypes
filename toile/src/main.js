@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=7497961aa4';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=7497961aa4';
-import { POSES, MOTIONS } from './poses.js?v=7497961aa4';
-import { GARMENTS } from './garments.js?v=7497961aa4';
-import { FABRICS } from './fabrics.js?v=7497961aa4';
-import { SHOES } from './shoes.js?v=7497961aa4';
-import { HATS } from './hats.js?v=7497961aa4';
-import { View, PRINTS } from './view.js?v=7497961aa4';
-import { Playback } from './playback.js?v=7497961aa4';
-import { Stage, LENSES, VIEWS } from './stage.js?v=7497961aa4';
-import { Posing, GRIPS } from './posing.js?v=7497961aa4';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=7497961aa4';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=7497961aa4';
-import { h, icon, chips } from './ui.js?v=7497961aa4';
-import { clamp } from './math.js?v=7497961aa4';
+import { Body } from './body.js?v=16ca5f0676';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=16ca5f0676';
+import { POSES, MOTIONS } from './poses.js?v=16ca5f0676';
+import { GARMENTS } from './garments.js?v=16ca5f0676';
+import { FABRICS } from './fabrics.js?v=16ca5f0676';
+import { SHOES } from './shoes.js?v=16ca5f0676';
+import { HATS } from './hats.js?v=16ca5f0676';
+import { View, PRINTS } from './view.js?v=16ca5f0676';
+import { Playback } from './playback.js?v=16ca5f0676';
+import { Stage, LENSES, VIEWS } from './stage.js?v=16ca5f0676';
+import { Posing, GRIPS } from './posing.js?v=16ca5f0676';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=16ca5f0676';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=16ca5f0676';
+import { h, icon, chips } from './ui.js?v=16ca5f0676';
+import { clamp } from './math.js?v=16ca5f0676';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -157,7 +157,8 @@ function drawPanel() {
   for (const e of box.querySelectorAll('.kinds,.worn')) { const c = e.querySelector('[aria-pressed=true]'); if (c && (c.offsetLeft < e.scrollLeft || c.offsetLeft + c.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = c.offsetLeft - 40; }
   if (at && document.activeElement?.id !== at) ($(at) || box).focus({ preventScroll: true }); if (tab === 'fit') cutting(); bar();
 }
-function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel); if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
+function cutting() { const i = pieceLists.findIndex(g => g.type === app.sel), n = pieceLists[i]?.shirt?.count; if (n) $('p-undone')?.limit(n); // no more to undo than there are buttons
+  if ($('pieces') && i >= 0) pieces($('pieces'), pieceLists[i].panels); }
 function bar() { $('undo').disabled = past.length < 2; $('redo').disabled = !future.length; const f = $('freeze'); f.replaceChildren(icon(frozen ? 'play' : 'pause'), h('span', {}, frozen ? 'Play' : 'Freeze')); f.title = frozen ? 'Play' : 'Freeze'; f.setAttribute('aria-pressed', String(frozen)); $('gust').setAttribute('aria-pressed', String(app.S.wind.w > 0)); if (app.S.wind.w) gale.last = app.S.wind.w; }
 function step(from, to) { if (!from.length || (from === past && past.length < 2)) return; const was = app.S.view; if (from === past) { to.push(past.pop()); app.S = mend(JSON.parse(past.at(-1))); } else { const s = from.pop(); to.push(s); app.S = mend(JSON.parse(s)); } app.joint = null; sync(true); const moved = app.S.view !== was; if (moved) { app.sel = app.worn()[0] || null; aim(); } keep(); app.draw(); if (moved) shelf(); }
 function setMode(m) { stage.mode = m; $('stage').dataset.mode = m; for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.id === 'mode-' + m)); if (m !== 'pose' && app.joint) { app.joint = null; app.draw(); } $('tip').textContent = { look: 'Drag to turn. Pinch or scroll to zoom. Drag with two fingers or Shift to move.', pull: 'Drag the cloth to pull it. Tap an orange dot to let go.', pose: 'Drag a dot to move that part of the doll.' }[m]; stage.moved = true; }
@@ -246,8 +247,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=7497961aa4'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=7497961aa4', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=16ca5f0676'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=16ca5f0676', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');
