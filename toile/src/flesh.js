@@ -1,4 +1,4 @@
-import { normals } from './body.js?v=16ca5f0676';
+import { normals } from './body.js?v=451156bee5';
 
 /** Hash grid over points. */
 export class Grid {
@@ -40,6 +40,23 @@ export class Grid {
     const x = X < B[o] ? B[o] - X : X > B[o + 6] ? X - B[o + 6] : 0, y = Y < B[o + 1] ? B[o + 1] - Y : Y > B[o + 7] ? Y - B[o + 7] : 0, z = Z < B[o + 2] ? B[o + 2] - Z : Z > B[o + 8] ? Z - B[o + 8] : 0; return x * x + y * y + z * z <= r;
   }
 }
+
+/** Finds the nearest of a fixed set of points, up to 14 cm away. */
+export class Near {
+  constructor(x, ids) {
+    this.x = x; const lo = this.lo = [9, 9, 9], hi = [-9, -9, -9]; for (const i of ids) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], x[i * 3 + k]); hi[k] = Math.max(hi[k], x[i * 3 + k]); }
+    const n = this.n = hi.map((h, k) => Math.max(1, Math.floor((h - lo[k]) / WIDE) + 1)), cell = i => { let c = 0; for (let k = 0; k < 3; k++) c = c * n[k] + Math.floor((x[i * 3 + k] - lo[k]) / WIDE); return c; };
+    const S = this.start = new Uint32Array(n[0] * n[1] * n[2] + 1); for (const i of ids) S[cell(i) + 1]++; for (let c = 1; c < S.length; c++) S[c] += S[c - 1]; const at = S.slice(), L = this.items = new Uint32Array(ids.length); for (const i of ids) L[at[cell(i)]++] = i;
+  }
+  nearest(X, Y, Z) {
+    const { x, lo, n: [A, B, C], start: S, items: L } = this, a = Math.floor((X - lo[0]) / WIDE), b = Math.floor((Y - lo[1]) / WIDE), c = Math.floor((Z - lo[2]) / WIDE); let best = .02, v = -1;
+    for (let r = 0; r < 2 || ((r - 1) * WIDE) ** 2 < best; r++) for (let i = Math.max(0, a - r); i <= Math.min(A - 1, a + r); i++) for (let j = Math.max(0, b - r); j <= Math.min(B - 1, b + r); j++) for (let k = c - r, inner = Math.abs(i - a) < r && Math.abs(j - b) < r; k <= c + r; k += inner ? 2 * r : 1) {
+      if (k < 0 || k >= C) continue; const o = (i * B + j) * C + k; for (let e = S[o], z = S[o + 1]; e < z; e++) { const q = L[e], dx = x[q * 3] - X, dy = x[q * 3 + 1] - Y, dz = x[q * 3 + 2] - Z, d = dx * dx + dy * dy + dz * dz; if (d < best) { best = d; v = q; } }
+    }
+    return v;
+  }
+}
+const WIDE = .05;
 
 /** Distances for pairs of points i < j < 65536; -1 for pairs it does not hold. A Map here cost a tenth of each frame. */
 export class Pairs {
