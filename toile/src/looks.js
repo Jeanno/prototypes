@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=c1bb1e8cb6';
-import { GARMENTS } from './garments.js?v=c1bb1e8cb6';
-import { SHOES } from './shoes.js?v=c1bb1e8cb6';
-import { HATS } from './hats.js?v=c1bb1e8cb6';
+import { FABRICS } from './fabrics.js?v=cf2e80245d';
+import { GARMENTS } from './garments.js?v=cf2e80245d';
+import { SHOES } from './shoes.js?v=cf2e80245d';
+import { HATS } from './hats.js?v=cf2e80245d';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -40,7 +40,7 @@ const SKINS = {
   camp: dye('#2f6a63', { c2: '#e9dcc0', thread: '#7fa9a2', button: '#d9c49a' }), grandad: dye('#e6dac2', { c2: '#a88f66', thread: '#c2b08e', button: '#7a5b3c' }), shirtdress: dye('#3f5f86', { c2: '#e9e4d6', thread: '#9cb3cd', button: '#efe9dc' }), sweater: dye('#d3a045', { c2: '#8a5a24', thread: '#e6c98f' }), hoodie: dye('#7e8794', { thread: '#aab1bb' }),
   slip: dye('#8b2f45', { thread: '#b06a7a' }), dress: dye('#c43c33', { c2: '#f4e6d8', thread: '#e08e84' }), robe: dye('#3f5f86', { c2: '#e9e4d6', thread: '#8ca6c4' }),
   trousers: dye('#c0ab8a', { c2: '#8b7552', thread: '#a08c6b' }), jeans: dye('#3f5c88', { thread: '#d99a4a', stitch: 2 }), wide: dye('#dcd3c0', { c2: '#a5977b', thread: '#bdb196' }), shorts: dye('#2e3c56', { thread: '#6d7a94' }),
-  circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#2b3a63', { c2: '#8d9ab5', print: 5, shift: .36, trim: '#2b3658', thread: '#b9c2d6' }),
+  circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#24523f', { c2: '#8fb09b', c3: '#dcb760', print: 5, shift: .36, trim: '#1f4636', thread: '#b3cbbd' }),
   boxpleats: dye('#7a2f36', { c2: '#d9b9a6', thread: '#b27a7c' }), invpleats: dye('#5a6270', { c2: '#a9b1bf', thread: '#8c94a3' }), accordion: dye('#c7a9b8', { c2: '#f5ebf0', thread: '#e0cbd6' }),
   coat: dye('#b48e60', { c2: '#7b5c37', thread: '#8d6d45' }), jacket: dye('#3b2b27', { thread: '#6b534c' }), cape: dye('#5d2140', { thread: '#8f4d6e' }), cloak: dye('#37484f', { c2: '#71858c', thread: '#667a82' }),
   blouse: dye('#f4efe4', { c2: '#b9a37c', thread: '#d6cbb4' }), gi: dye('#f1efe8', { c2: '#9aa3b5', thread: '#cfcabc' }), empire: dye('#eef0ec', { c2: '#a9bcc9', thread: '#cdd2cb' }), gown: dye('#8f1f33', { c2: '#e7c98d', thread: '#b8586a' }),
