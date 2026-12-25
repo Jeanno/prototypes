@@ -1,4 +1,4 @@
-import { clamp, lerp, smooth } from './math.js?v=3662b9eec3';
+import { clamp, lerp, smooth } from './math.js?v=bde93bc2ff';
 
 /**
  * Creases that wear has set into the cloth, finer than the simulated mesh can carry: a height
