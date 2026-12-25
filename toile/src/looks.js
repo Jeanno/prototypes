@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=3e29f2eea4';
-import { GARMENTS } from './garments.js?v=3e29f2eea4';
-import { SHOES } from './shoes.js?v=3e29f2eea4';
-import { HATS } from './hats.js?v=3e29f2eea4';
+import { FABRICS } from './fabrics.js?v=6c3a4bc2cb';
+import { GARMENTS } from './garments.js?v=6c3a4bc2cb';
+import { SHOES } from './shoes.js?v=6c3a4bc2cb';
+import { HATS } from './hats.js?v=6c3a4bc2cb';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -40,11 +40,11 @@ const SKINS = {
   camp: dye('#2f6a63', { c2: '#e9dcc0', thread: '#7fa9a2', button: '#d9c49a' }), grandad: dye('#e6dac2', { c2: '#a88f66', thread: '#c2b08e', button: '#7a5b3c' }), shirtdress: dye('#3f5f86', { c2: '#e9e4d6', thread: '#9cb3cd', button: '#efe9dc' }), sweater: dye('#d3a045', { c2: '#8a5a24', thread: '#e6c98f' }), hoodie: dye('#7e8794', { thread: '#aab1bb' }),
   slip: dye('#8b2f45', { thread: '#b06a7a' }), dress: dye('#c43c33', { c2: '#f4e6d8', thread: '#e08e84' }), robe: dye('#3f5f86', { c2: '#e9e4d6', thread: '#8ca6c4' }),
   trousers: dye('#c0ab8a', { c2: '#8b7552', thread: '#a08c6b' }), jeans: dye('#3f5c88', { thread: '#d99a4a', stitch: 2 }), wide: dye('#dcd3c0', { c2: '#a5977b', thread: '#bdb196' }), shorts: dye('#2e3c56', { thread: '#6d7a94' }),
-  circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#2b3a63', { c2: '#8d9ab5', print: 5, shift: .36, trim: '#2b3658', thread: '#b9c2d6' }),
+  circle: dye('#d4603a', { c2: '#fbe9d6', thread: '#f0a586' }), pencil: dye('#4a4e59', { c2: '#8d93a1', thread: '#7d8290' }), pleats: dye('#24523f', { c2: '#8fb09b', c3: '#dcb760', print: 5, shift: .36, trim: '#1f4636', thread: '#b3cbbd' }),
   boxpleats: dye('#7a2f36', { c2: '#d9b9a6', thread: '#b27a7c' }), invpleats: dye('#5a6270', { c2: '#a9b1bf', thread: '#8c94a3' }), accordion: dye('#c7a9b8', { c2: '#f5ebf0', thread: '#e0cbd6' }),
   coat: dye('#b48e60', { c2: '#7b5c37', thread: '#8d6d45' }), jacket: dye('#3b2b27', { thread: '#6b534c' }), cape: dye('#5d2140', { thread: '#8f4d6e' }), cloak: dye('#37484f', { c2: '#71858c', thread: '#667a82' }),
   blouse: dye('#f4efe4', { c2: '#b9a37c', thread: '#d6cbb4' }), gi: dye('#f1efe8', { c2: '#9aa3b5', thread: '#cfcabc' }), empire: dye('#eef0ec', { c2: '#a9bcc9', thread: '#cdd2cb' }), gown: dye('#8f1f33', { c2: '#e7c98d', thread: '#b8586a' }),
-  tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#e9c06a' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
+  tiered: dye('#e3c25c', { c2: '#fbf3da', thread: '#f0dc9c' }), mermaid: dye('#1f4a46', { c2: '#6fa39a', thread: '#4c7d77' }), qipao: dye('#b3202f', { c2: '#e9c06a', trim: '#e0b45c', thread: '#c4505c', stitch: 0 }), schoolqipao: dye('#a9c9e6', { c2: '#f2f6fa', thread: '#cfe1f1' }), wrapdress: dye('#3a6b5a', { c2: '#e6dcc2', thread: '#7fa796' }),
   kimono: dye('#33507f', { c2: '#e8e0cf', trim: '#efe7d6', thread: '#7f97bd' }), hanfu: dye('#c7d9d4', { c2: '#4f8076', trim: '#2f5f5a', thread: '#a3bfb8' }), kurta: dye('#e9dcc3', { c2: '#a9793c', thread: '#c9a873' }), chiton: dye('#f3efe5', { c2: '#b08d4c', thread: '#d8cfba' }), kaftan: dye('#d9793b', { c2: '#fbe6c6', thread: '#efb084' }),
   leggings: dye('#25272e', { c2: '#5b606d', thread: '#565b68' }), joggers: dye('#9aa1ac', { thread: '#c1c6ce' }), harem: dye('#7b2f4a', { c2: '#e2b659', thread: '#ab6a81' }), bell: dye('#5b7ca6', { thread: '#dca55a', stitch: 2 }), hakama: dye('#2c2f3c', { c2: '#6c7183', thread: '#555a6c' }),
   gathered: dye('#6d8f5f', { c2: '#eaf0dc', thread: '#a3bd97' }), tiers: dye('#c98a94', { c2: '#fbeeee', thread: '#e2b8be' }), points: dye('#4b3a72', { c2: '#b9a5dd', thread: '#8574ad' }), hilow: dye('#25584f', { c2: '#9cc7bb', thread: '#5e8f85' }),
@@ -60,8 +60,8 @@ export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 const plain = (c, thread) => ({ c1: c, trim: c, thread, print: 0 });
 /** Ways to browse: what each kind of clothing is good for drawing, and the pieces in it. */
 export const KINDS = [
-  ['daily', 'Everyday', 'tee tank shirt flannel camp fitted grandad shirtdress sweater hoodie dress trousers jeans bell wide shorts circle pleats boxpleats invpleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt fitted shirtdress blazer waistcoat trousers pencil boxpleats invpleats trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
-  ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow accordion cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao kurta sash'],
+  ['daily', 'Everyday', 'tee tank shirt flannel camp fitted grandad shirtdress schoolqipao sweater hoodie dress trousers jeans bell wide shorts circle pleats boxpleats invpleats cardigan belt scarf'], ['tailored', 'Tailored', 'shirt fitted shirtdress blazer waistcoat trousers pencil boxpleats invpleats trench coat belt'], ['gathered', 'Gathers and tiers', 'blouse empire tiered gathered tiers harem apron'],
+  ['gowns', 'Gowns', 'gown mermaid slip dress empire hilow accordion cape'], ['draped', 'Draped and wrapped', 'wrapdress chiton kaftan points hilow poncho scarf sash'], ['asia', 'East and South Asian', 'kimono haori hakama gi hanfu qipao schoolqipao kurta sash'],
   ['past', 'Historical', 'chiton empire blouse tabard waistcoat cape tiers'], ['hoods', 'Hoods and scarves', 'hoodie scarf poncho cloak'], ['sport', 'Sport and stretch', 'tee tank leggings joggers shorts gi hoodie puffer'],
   ['work', 'Workwear', 'labcoat apron shirt flannel trousers jeans jacket tee'], ['outer', 'Outerwear', 'coat trench puffer jacket poncho cape cloak cardigan scarf'], ['lounge', 'Sleep and lounge', 'gownrobe slip robe camp grandad wide kaftan joggers cardigan'], ['fantasy', 'Fantasy', 'tatters cloak tabard robe hanfu cape harem hilow sash belt'],
 ].map(([key, name, list]) => ({ key, name, has: new Set(list.split(' ')) }));
@@ -92,6 +92,7 @@ export const OUTFITS = [
   { name: 'Gi and hakama', kind: 'asia sport', wear: { top: 'gi', bottom: 'hakama' }, tuck: true },
   { name: 'Hanfu', star: 1, kind: 'asia fantasy', wear: { top: 'hanfu', waist: 'sash' }, make: { sash: { params: { width: 9 }, skin: plain('#2f5f5a', '#6b9a92') } } },
   { name: 'Qipao', kind: 'asia gowns', wear: { top: 'qipao' } },
+  { name: 'School qipao', kind: 'asia daily', wear: { top: 'schoolqipao', shoes: 'walk' }, make: { 'shoe-walk': { skin: { c1: '#24252a', c2: '#1b1c20', c3: '#2e2f35', c4: '#17181b', lace: '#24252a', lining: '#5b5d66' } } } },
   { name: 'Kurta', kind: 'asia', wear: { top: 'kurta', bottom: 'wide' }, make: { wide: { skin: plain('#f1ebdc', '#cfc6af') } } },
   { name: 'Chiton', star: 1, kind: 'past draped', wear: { top: 'chiton', waist: 'belt' }, make: { belt: { params: { width: 3 } } } },
   { name: 'Regency gown', kind: 'past gathered', wear: { top: 'empire' } },

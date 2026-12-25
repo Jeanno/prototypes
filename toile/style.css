@@ -1,7 +1,8 @@
 :root{color-scheme:light dark;--panel:light-dark(#fff,#25272b);--ink:light-dark(#1b2133,#f1f1ee);--dim:light-dark(#5a6177,#b3b6bd);--line:light-dark(#dcdfe6,#41444b);--well:light-dark(#f1f2f5,#32353b);--tile:light-dark(#eef0f4,#d9dce2);--tape:#ffd02e;--tick:#1b2133;--on:light-dark(#1b2133,#ffd02e);--on-ink:light-dark(#fff,#1b2133);--pull:#ff6417;--paper:#fbfcfd;--glass:light-dark(rgb(255 255 255/.88),rgb(37 39 43/.9))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-ground=warm]{--paper:#faf5ea}:root[data-ground=grey]{--paper:#c3c5cb}:root[data-ground=dark]{--paper:#5d6370}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+/* manipulation: no zoom on a double tap, anywhere; pinching still works */
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--panel);color:var(--ink);font:400 16px/1.45 Jost,Futura,"Century Gothic","Avenir Next",system-ui,sans-serif;overflow:hidden}
 button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button:disabled{cursor:default;opacity:.4}
@@ -53,7 +54,7 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 .wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:500;margin:6px 0 10px}.wide:hover:not(:disabled){background:var(--well)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .tile{display:grid;gap:3px;font-size:13px;line-height:1.2;text-align:center;align-content:start;padding-bottom:4px}
-.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=3e29f2eea4) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
+.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=6c3a4bc2cb) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
 .tile[aria-pressed=true]{font-weight:600}.tile[aria-pressed=true] i{background-color:var(--tape);box-shadow:0 0 0 2.5px var(--ink)}
 
 .back{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}.back:hover{background:var(--well);color:var(--ink)}.back.off{visibility:hidden}.back svg{width:17px;height:17px}
@@ -61,9 +62,10 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 .all{float:right;position:relative;z-index:1;display:flex;align-items:center;gap:6px;min-height:36px;margin:10px 0 0 10px;padding:0 11px 0 9px;border-radius:9px;border:1.5px solid var(--line);font-size:15px;font-weight:500}.all:hover:not(:disabled){background:var(--well)}.all svg{width:18px;height:18px}.all+.worn{clear:both}
 .fits h2{font-size:15px;font-weight:500;margin-bottom:7px}.fits .chips{margin-bottom:14px}
 .tape{display:grid;grid-template-columns:auto minmax(28px,1fr) auto;align-items:center;column-gap:10px;margin-bottom:9px;font-size:15px}.tape output{font-weight:600;font-variant-numeric:tabular-nums}
-.tape input{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:34px;margin:0;background:none;cursor:pointer;--p:0;
---rule:repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 7px) 0 100%/calc(var(--p)*(100% - 12px) + 6px) 6px no-repeat,repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 35px) 0 100%/calc(var(--p)*(100% - 12px) + 6px) 11px no-repeat,linear-gradient(var(--tape),var(--tape)) 0 0/calc(var(--p)*(100% - 12px) + 6px) 100% no-repeat,var(--well)}
-.tape input::-webkit-slider-runnable-track{height:18px;border-radius:3px;background:var(--rule)}.tape input::-moz-range-track{height:18px;border-radius:3px;background:var(--rule)}
+/* --k: width of the knob that can be grabbed, --e: how much of it on each side is empty. The tape ends under the knob's middle. */
+.tape input{--k:12px;--e:0px;--th:18px;grid-column:1/-1;appearance:none;-webkit-appearance:none;width:calc(100% + 2*var(--e));height:34px;margin:0 calc(-1*var(--e));background:none;cursor:pointer;--p:0;--out:calc(var(--p)*(100% - var(--k)) + var(--k)/2 - var(--e));
+--rule:repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 7px) var(--e) 100%/var(--out) 6px no-repeat,repeating-linear-gradient(90deg,var(--tick) 0 1px,transparent 1px 35px) var(--e) 100%/var(--out) 11px no-repeat,linear-gradient(var(--tape),var(--tape)) var(--e) 0/var(--out) 100% no-repeat,linear-gradient(var(--well),var(--well)) var(--e) 0/calc(100% - 2*var(--e)) 100% no-repeat}
+.tape input::-webkit-slider-runnable-track{height:var(--th);border-radius:3px;background:var(--rule)}.tape input::-moz-range-track{height:var(--th);border-radius:3px;background:var(--rule)}
 .tape input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:30px;margin-top:-6px;border-radius:3px;background:var(--ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--ink)}
 .tape input::-moz-range-thumb{box-sizing:border-box;width:12px;height:30px;border-radius:3px;background:var(--ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--ink)}
 .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:8px;margin-bottom:14px}
@@ -89,5 +91,14 @@ aside{border:0;border-top:1px solid var(--line);grid-template-columns:minmax(0,1
 #stage header{padding:10px 12px}h1{font-size:28px}#stage footer{padding:10px 8px;gap:8px;flex-wrap:nowrap}.group button{height:44px;min-width:42px;padding:0 10px}#notes{top:52px;left:12px;max-width:45%}#status{margin:0}
 .tiles{display:flex;overflow-x:auto;margin:0 -18px;padding:3px 18px 6px;scrollbar-width:none}.tile{flex:0 0 80px}}
 @media(max-width:400px){#modes button{gap:4px;font-size:14px;padding:0 7px}#tabs button span{font-size:12.500px}}
-@media(pointer:coarse){.back{width:40px;height:40px;margin:-6px 0}.swatch .back{width:32px;height:32px;margin:0}.all{min-height:44px}.chip{min-height:44px}.tape input{height:44px}}
+/* Fingers: everything that can be tapped or dragged is at least 44px. Safari on iPhone moves a slider only by its knob, so the knob is 44px too, 28 by 38 of it drawn. */
+@media(pointer:coarse){button,input,.lamp{-webkit-tap-highlight-color:transparent}button,.lamp{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tape input{--k:44px;--e:8px;--th:22px;height:44px;touch-action:pan-y}
+.tape input::-webkit-slider-thumb{box-sizing:border-box;width:44px;height:44px;margin-top:-11px;border:solid transparent;border-width:3px 8px;border-radius:16px/11px;box-shadow:none;background:linear-gradient(var(--panel),var(--panel)) 50%/2px 18px no-repeat padding-box,var(--ink) padding-box}
+.tape input::-moz-range-thumb{width:44px;height:44px;border:solid transparent;border-width:3px 8px;border-radius:16px/11px;box-shadow:none;background:linear-gradient(var(--panel),var(--panel)) 50%/2px 18px no-repeat padding-box,var(--ink) padding-box}
+.back{width:44px;height:44px;margin:-4px 0}.back svg{width:20px;height:20px}.head .back{margin:-8px 0}
+.swatches{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}.swatch:has(.back) input{width:calc(100% - 48px);justify-self:start}.swatch:has(.back) label span{text-align:start}.swatch .back{top:0;right:0;width:44px;height:44px;margin:0;border-radius:10px;background:var(--well);box-shadow:none}.swatch .back svg{width:20px;height:20px}
+.all,.chip,.dye,#save-list button{min-height:44px}#mode button,#kinds button{height:44px}.group button{min-width:44px}
+.sun{width:44px;height:44px;margin:-22px}.lamp{width:min(230px,80%)}
+.dot::before{width:21px;height:21px}.dot.joint::before{width:18px;height:18px}.dot.joint.sel::before{width:22px;height:22px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

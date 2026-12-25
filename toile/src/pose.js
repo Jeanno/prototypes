@@ -1,4 +1,4 @@
-import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=3e29f2eea4';
+import { qid, qaxis, qnorm, qmul, qinv, qrot, qpow, slerp, euler, swingTwist, qframe, orth, norm, cross, dot, len, sub, add, mul, mix, clamp, smooth, lerp } from './math.js?v=6c3a4bc2cb';
 
 export const JOINTS = ['pelvis', 'waist', 'chest', 'neck', 'head',
   ...['L', 'R'].flatMap(s => ['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toe'].map(j => j + s))];
@@ -95,10 +95,11 @@ export class Rig {
 
   /**
    * Expands an authored pose. Limb directions are in the torso's (arms) or
-   * pelvis's (legs) frame: +x is the doll's left, +y up, +z forward.
+   * pelvis's (legs) frame: +x is outwards, +y up, +z forward. With p.level the legs
+   * are aimed in the doll's own frame instead, however the pelvis tips or turns.
    */
   build(p) {
-    const q = {}, e = a => a ? euler(...a) : qid();
+    const q = {}, e = a => a ? euler(...a) : qid(), hip = p.level ? qinv(e(p.pelvis)) : qid();
     for (const k of ['pelvis', 'waist', 'chest', 'neck', 'head']) q[k] = e(p[k]);
     for (const [s, m] of [['L', 1], ['R', -1]]) {
       const flip = d => [d[0] * m, d[1], d[2]], arm = p['arm' + s] || p.arm, leg = p['leg' + s] || p.leg;
@@ -108,7 +109,7 @@ export class Rig {
         const inv = qinv(q['clav' + s]);
         [q['arm' + s], q['fore' + s]] = this.limb(s, 'arm', qrot(inv, flip(up)), qrot(inv, flip(norm(arm[1]))));
       }
-      if (leg) [q['thigh' + s], q['shin' + s]] = this.limb(s, 'leg', flip(leg[0]), flip(leg[1]));
+      if (leg) [q['thigh' + s], q['shin' + s]] = this.limb(s, 'leg', qrot(hip, flip(leg[0])), qrot(hip, flip(leg[1])));
       q['hand' + s] = this.handTurn(s, p['hand' + s] || p.hand || [0, 0, 0]);
       const f = p['foot' + s] || p.foot || [0, 0, 0];
       q['foot' + s] = euler(f[0], m * f[1], m * f[2]);

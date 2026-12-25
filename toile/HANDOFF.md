@@ -70,6 +70,15 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 - The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
 
+**Qipaos.** `qipao` is the fitted dress, `schoolqipao` the loose cotton one worn as a uniform at some Hong Kong girls' schools. The owner said the first cut was wrong and asked for online references, so both follow photographs:
+
+| Garment | Reference | What was taken from it |
+|---|---|---|
+| Fitted | Made in Hong Kong, 1950s to 1961: V&A [O86142](https://collections.vam.ac.uk/item/O86142/qipao-unknown), [O1287393](https://collections.vam.ac.uk/item/O1287393/qipao-unknown); knotted buttons and bound edges from [O86008](https://collections.vam.ac.uk/item/O86008/qipao-qipao-unknown) | Closing from the neck to the right armhole, high collar with rounded corners, skirt narrowing to mid-calf, slits of about 30 cm, hem a little higher at the sides |
+| School | [Press photo of 1986](https://www.scmp.com/postmag/culture/article/3369177/pictures-evolution-school-uniforms-hong-kong) | Straight and loose, hem at the knee, short set-in sleeves, lower collar, no binding or visible buttons. No school's badge |
+
+The closing is drawn, not cut: `slant()` in `shaders.js` and `frog()` in `garments.js` share one curve, so change both. `hook` is the share of the collar's height that is sewn shut. The front neckline has to be 6 to 7 cm deep: at 4.5 the front rides up in a fold under the collar.
+
 **Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
 
 **A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.
@@ -78,7 +87,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Peaky cap.** `newsboy` in `hats.js` is an eight-panel cap, stiff like the other hats. With `gores` a sheet is cut into wedges, each with its own grain, so the print turns at every seam as it does on a real cap; normals are shared across the seams. The front of the crown ends on the peak, wherever Peak droop puts it, so no gap opens between them. The Herringbone print was added for it and works on every garment.
 
-**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th.
+**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th. So was the pleated skirt's when it went from navy to bottle green plaid; `mend()` in `main.js` moves stored navy skirts nobody recoloured to the new colours.
 
 **Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body, 130° for the gown. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Up, down and outwards stay free: pinning the points completely pressed a visible line into the slip, qipao and mermaid. The limit has to run after the stretch pass and before skin contact: before the stretch the waist creeps on (34° after 25 seconds of twirl, now 16°, both without `lighten()`), after the contact it ends up under the skin. `slip` and `dress` hold at 5 and 9°, `mermaid` and `qipao` at 21 and 14°. The empire shows 50° at the natural waist, because its seam sits well above it.
 
@@ -98,6 +107,21 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 | The side seam went from hip to waist in a plain S-curve. For the trousers that left 7.8 cm spare at one height and was 1.4 cm too tight 8 cm above it, so the spare cloth was pushed out in one place | `trousers()` in `garments.js` follows the body's own girth, and what is spare tapers evenly. Ease over 9 cm (harem, hakama, joggers) is mostly kept at the waist and gathered into the band (`o.drawn`) |
 | In the walk the hands passed 1 mm from the thigh. Skin that close to other skin is ignored by the solver (`squeeze()`), so the hand slid under wide trousers and skirts and held them out | The arms swing a little wider, 3.7 cm clear at the nearest (`MOTIONS.walk` in `poses.js`). A pose made by hand can still put a hand under the cloth |
 
+**Feminine poses.** The owner found the poses very manly, and the feet and stride too wide. All poses and motions in `poses.js` were redrawn: weight on one hip with the shoulders tilted the other way, knees close, hands open and soft.
+
+| | Before | Now |
+|---|---|---|
+| Ankles apart, standing poses | 27 to 38 cm | 10 to 17 cm |
+| Ankles apart, walk and run | 23 to 35 cm | 8 cm |
+| Length of a walking step | 54 cm | 48 cm |
+
+- `level: true` in a pose aims the legs from the floor's point of view (`build()` in `pose.js`), so a hip can tip or turn without moving the feet. Before, tipping a hip pushed both feet sideways.
+- In the walk and run the hips and chest turned the wrong way: the hip went back as its leg went forward. Now the hip goes with its leg, and the shoulder with its arm.
+- Hands stay 3.5 cm clear of the body in the walk (the fault under Trousers at the hip). Check this again after changing the arms or hips.
+- The poses are the same for a masculine figure (Body, Feminine to masculine).
+
+**Touch.** The owner found the knobs too small for a finger. Under `pointer:coarse` (`style.css`) every button, slider and colour is at least 44 px. The slider knob is 44 px to grab with 28 by 38 drawn (`--k`, `--e`), because iPhone sliders are dragged by the knob. A slider touched by a finger never keeps the focus (`tape()`, `ui.js`), as WebKit bug 266283 stops a focused one from being dragged. The touch areas of joint dots overlap on a phone, so a press goes to the dot whose middle is nearest (`nearest()`, `stage.js`). A double tap never zooms the page: `touch-action:manipulation` on everything. Checked with touch input in Chromium at 390 by 760, not in Safari.
+
 ## Longer steps for slow outfits
 
 A solver frame spends most of its time on work done once a frame (finding contacts, posing the body, building the surface), not on the substeps. So when a frame costs more than 11 ms, `worker.js` sets `E.twice` and `tick()` does two frames' worth in one: 16 substeps, but the once-a-frame work only once. `Playback` draws the frames between, still 60 a second. Only if that is not enough does `lighten()` cut the clothes from larger pieces.
@@ -114,6 +138,21 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 - The first seconds are still slow, until the switch and the re-cut.
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
+
+## Changing the doll
+
+"When changing the doll, the change is really slow." A Doll slider restarted a 22-frame ease with every message, so the doll barely moved until the slider was let go. Then everything stopped while the clothes were cut again, and the detailed stage held up the next change.
+
+| Now | Where |
+|---|---|
+| The doll takes the slider's shape in the next frame and the clothes are carried along: each point goes with the skin round it, and threads grow or shrink with the doll | `reform()` in `engine.js`, `carry()` in `cloth.js` |
+| The clothes are cut to the new sizes only after a pause of `PAUSE` frames, one piece a frame while the picture goes on. A new change drops that work. Anything that needs the cut at once calls `settle()` | `refit()`, `cutting()` in `engine.js` |
+| New cloth starts at the size of the carried cloth and takes its own over about half a second. Without this the gown's deep folds went through each other (87 crossed edges, now 0) | `easeIn()` in `cloth.js` |
+| The detailed stage is cut and solved in parts, so a change does not wait for it | `fining()`, `steps()` |
+| Cutting is about 5 times faster with the same result: searches skip what cannot be near | `Border` in `pattern.js`, `Near` in `flesh.js`, `levels()` in `body.js` |
+| A frame of a new shape is shown at once, without the 1 2 1 blend. The hidden stage and cutting no longer count as frame time, which had slowed playback after every rest | `anew`, `aside` in `engine.js`, `worker.js`, `playback.js` |
+
+`shape.mjs` runs with a slowed solver too: at a third of the speed the leg slider was still 18 cm behind on letting go and took 4.3 s to catch up; now it is 1.3 cm behind and there in the next picture. A hanfu with a sash still tangles when its doll changes shape in a twirl; if over 3% of the points are crossed, the clothes are put on afresh.
 
 ## Cloth on shoes
 
@@ -157,6 +196,8 @@ Run from the repo root with a recent Node. Each script takes about a minute; run
 | `node toile/tools/check/interrupt.mjs pose` | Interrupts the hidden detailed stage. Also: `dress alter fabric wind shoes shape grab` | `ok`, `mismatched 0` |
 | `node toile/tools/check/limbs.mjs walk,run` | Puts clothes on a moving doll and looks for arms and legs outside them. Also: `twirl sway`; then garments, then speed (1.6 is the slider's top) | `bad 0` |
 | `node toile/tools/check/fits.mjs 0 7` | Every Fit preset, part 0 of 7, each dressed afresh. `data` instead of a part checks only the table | `wrong 0`, no `nan`. `!!` marks a case to look at |
+| `node toile/tools/check/shape.mjs circle contrapposto 3` | How fast the doll follows a Doll slider, here with a solver 3 times slower. `PLAIN=1` leaves out the detailed stage | Little to go on letting go; `bad 0` |
+| `node toile/tools/check/shapes.mjs circle+shirt,gown` | Clothes after the Doll sliders went to their ends and back; then a pose or motion | `bad 0`, few crossed |
 | `node toile/tools/check/page.mjs 1280 800 out wait:20000 shot:1` | The real page in Chromium, with a screenshot | No errors. Needs `playwright` and `three@0.170.0` installed; software rendering is slow |
 
 `node toile/tools/stamp.mjs --check` tells whether the version stamp is current.

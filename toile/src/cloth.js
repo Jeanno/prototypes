@@ -1,8 +1,8 @@
-import { smooth, clamp } from './math.js?v=3e29f2eea4';
-import { normals } from './body.js?v=3e29f2eea4';
-import { Flesh, Grid, Pairs } from './flesh.js?v=3e29f2eea4';
-import { Wind } from './wind.js?v=3e29f2eea4';
-import { Shoe } from './shoes.js?v=3e29f2eea4';
+import { smooth, clamp } from './math.js?v=6c3a4bc2cb';
+import { normals } from './body.js?v=6c3a4bc2cb';
+import { Flesh, Grid, Pairs } from './flesh.js?v=6c3a4bc2cb';
+import { Wind } from './wind.js?v=6c3a4bc2cb';
+import { Shoe } from './shoes.js?v=6c3a4bc2cb';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008, SHOE = .004;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -30,6 +30,7 @@ export class Cloth {
 
   /** garments: [{mesh, fabric, layer, x?, v?}] with x as starting positions (default: the cut's). */
   load(list) {
+    this.grow = null;
     this.garments = list; if (this.grabs?.size) this.regrab = [...this.grabs]; let n = 0, nt = 0;
     for (const g of list) { g.at = n; n += g.mesh.n; nt += g.mesh.tri.length; }
     this.n = n;
@@ -238,13 +239,14 @@ export class Cloth {
   }
   /** Contact with a shoe takes the place of contact with the skin where the shoe is nearer. late: halfway through a long step, as a toe can cross 10 cm in one. */
   tread(late = 0) {
-    const { n, x, w, cp, hasC, cpad, lift, clip, snug, sunk, feet } = this, p = [0, 0, 0], N = [0, 0, 0], at = [0, 0, 0], q = [0, 0, 0];
+    const { n, x, w, cp, hasC, cpad, lift, clip, snug, sunk, home, feet } = this, p = [0, 0, 0], N = [0, 0, 0], at = [0, 0, 0], q = [0, 0, 0];
     const shod = this.onShoe?.length === n ? this.onShoe : this.onShoe = new Uint8Array(n); if (!late) shod.fill(0);
     for (const { S, M, M0, b, b0: B } of feet || []) {
       const A = late ? M0.map((v, k) => (v + M[k]) / 2) : M0, b0 = late ? (B + b) / 2 : B;
-      const F = S.foot, c = [0, 1, 2].map(k => A[k * 4 + 2] * .06 + A[k * 4 + 3]);
+      const F = S.foot, other = S.m > 0 ? 16 : 8, c = [0, 1, 2].map(k => A[k * 4 + 2] * .06 + A[k * 4 + 3]);
       for (let i = 0; i < n; i++) {
-        const a = i * 3, X = x[a] - A[3], Y = x[a + 1] - A[7], Z = x[a + 2] - A[11]; if (!w[i] || (x[a] - c[0]) ** 2 + (x[a + 1] - c[1]) ** 2 + (x[a + 2] - c[2]) ** 2 > .053) continue;
+        // a trouser leg feels its own shoe only: where the feet pass, the other one would push it off
+        const a = i * 3, X = x[a] - A[3], Y = x[a + 1] - A[7], Z = x[a + 2] - A[11]; if (!w[i] || (home[i] & 24) === other || (x[a] - c[0]) ** 2 + (x[a + 1] - c[1]) ** 2 + (x[a + 2] - c[2]) ** 2 > .053) continue;
         p[0] = A[0] * X + A[4] * Y + A[8] * Z + F[0]; p[1] = A[1] * X + A[5] * Y + A[9] * Z + F[1]; p[2] = A[2] * X + A[6] * Y + A[10] * Z + F[2]; if (!S.near(p, b0, N, at)) continue;
         const o = i * 9, d = S.gap; if (hasC[i] && !(late && shod[i]) && (x[a] - cp[o] - cp[o + 6] * late) * cp[o + 3] + (x[a + 1] - cp[o + 1] - cp[o + 7] * late) * cp[o + 4] + (x[a + 2] - cp[o + 2] - cp[o + 8] * late) * cp[o + 5] < d) continue;
         const nx = A[0] * N[0] + A[1] * N[1] + A[2] * N[2], ny = A[4] * N[0] + A[5] * N[1] + A[6] * N[2], nz = A[8] * N[0] + A[9] * N[1] + A[10] * N[2];
@@ -261,6 +263,32 @@ export class Cloth {
   moveBody(pos, nrm, snap) {
     const f = this.flesh.run(pos, nrm); this.b0.set(snap ? f.pos : this.b1); this.b1.set(f.pos); this.bn.set(f.nrm); this.bodyDirty = true; if (!snap) { this.moving = true; this.still = 0; }
   }
+
+  /**
+   * The doll has changed shape under its clothes, and moveBody() has just been given the new skin; old: the skin before.
+   * Every point goes the way the skin round it went, and threads grow or shrink with the doll, so the drape stays as it is.
+   */
+  carry(old) {
+    const { n, x, cp, hasC, home, limb, b1, body, eI, eL, bI, bR, tS, tL } = this; if (!n) return;
+    const M = this.spots ||= (() => { const seen = new Set(), L = []; for (let i = 0; i < body.meta.bodyVerts; i++) { const k = [0, 1, 2].map(c => Math.floor(body.rest[i * 3 + c] / .045)).join() + limb[i]; if (!seen.has(k)) { seen.add(k); L.push(i); } } return L; })(), W = M.length, S = new Float64Array(W * 6), side = Uint8Array.from(M, i => limb[i]);
+    let far = 0; M.forEach((v, k) => { for (let c = 0; c < 3; c++) { S[k * 6 + c] = old[v * 3 + c]; far = Math.max(far, Math.abs(S[k * 6 + 3 + c] = b1[v * 3 + c] - old[v * 3 + c])); } }); if (far < 1e-6) return;
+    const D = new Float64Array(n * 3), ratio = (i, j) => { const a = i * 3, b = j * 3, X = x[a] - x[b], Y = x[a + 1] - x[b + 1], Z = x[a + 2] - x[b + 2], l = X * X + Y * Y + Z * Z; return l > 1e-10 ? Math.sqrt(((X + D[a] - D[b]) ** 2 + (Y + D[a + 1] - D[b + 1]) ** 2 + (Z + D[a + 2] - D[b + 2]) ** 2) / l) : 1; };
+    for (let i = 0; i < n; i++) {
+      const o = i * 3, X = x[o], Y = x[o + 1], Z = x[o + 2], h = home[i], m = h & 6 ? h & 6 | 1 : h & 24 ? h & 24 | 1 : 25; let w = 0, a = 0, b = 0, c = 0; // a sleeve goes with its arm, a skirt with both legs
+      for (let k = 0, e = 0; k < W; k++, e += 6) { if (!(side[k] & m)) continue; const dx = S[e] - X, dy = S[e + 1] - Y, dz = S[e + 2] - Z, q = 1 / (dx * dx + dy * dy + dz * dz + 9e-4), f = q * q; w += f; a += f * S[e + 3]; b += f * S[e + 4]; c += f * S[e + 5]; }
+      D[o] = a / w; D[o + 1] = b / w; D[o + 2] = c / w;
+    }
+    const more = this.grow?.list.map(l => l[1]), scale = (L, g, k, r) => { L[k] *= r; if (more) more[g][k] *= r; };
+    for (let k = 0; k < eL.length; k++) scale(eL, 0, k, ratio(eI[k * 2], eI[k * 2 + 1])); for (let k = 0; k < bR.length; k++) scale(bR, 1, k, ratio(bI[k * 4 + 2], bI[k * 4 + 3])); for (let i = 0; i < n; i++) if (tS[i] >= 0) scale(tL, 2, i, ratio(i, tS[i]));
+    for (let i = 0; i < n * 3; i++) x[i] += D[i]; for (let i = 0; i < n; i++) if (hasC[i]) for (let c = 0; c < 3; c++) { cp[i * 9 + c] += D[i * 3 + c]; cp[i * 9 + 6 + c] = 0; }
+  }
+
+  /** New cloth, cut for the new doll, starts at the size the carried cloth has now and takes its own over half a second: pulled small at once, deep folds would go through each other. */
+  easeIn() {
+    const { x, eI, eL, bI, bR, tS, tL } = this, far = (i, j) => Math.hypot(x[i * 3] - x[j * 3], x[i * 3 + 1] - x[j * 3 + 1], x[i * 3 + 2] - x[j * 3 + 2]);
+    this.grow = { t: 1, list: [[eL, eL.map((l, k) => clamp(far(eI[k * 2], eI[k * 2 + 1]), l * .75, l * 1.35) - l)], [bR, bR.map((l, k) => Math.min(0, far(bI[k * 4 + 2], bI[k * 4 + 3]) - l))], [tL, tL.map((l, i) => tS[i] < 0 ? 0 : Math.max(0, far(i, tS[i]) - l))]] }; this.grown(1);
+  }
+  grown(t) { const { grow } = this, d = t - (grow.at ?? 0); grow.at = t; for (const [L, D] of grow.list) for (let k = 0; k < L.length; k++) L[k] += D[k] * d; if (!t) this.grow = null; }
 
   /** Skin pressed against other skin (armpit, groin, bent knee) leaves no room for cloth: only cloth that belongs to that limb still feels it. */
   thin() {
@@ -569,20 +597,19 @@ export class Cloth {
 
   refreshNormals() { normals(this.x, this.tri, this.nrm); }
 
-  step(dt, sub, halves = 1) {
-    if (!this.n) return; if (halves < 2) return this.half(dt, sub, 0, 1);
-    this.half(dt / 2, sub / 2, 0, 2); this.half(dt / 2, sub / 2, 1, 2);
-  }
-  /** Step k of m on the way to the body's new pose. Where the skin lies is worked out in the first; cloth on cloth, which can move further, in each. */
-  half(dt, sub, k0, m0) {
+  /** halves = 2: a long step. Where the skin lies is worked out once; cloth on cloth and cloth on shoes, which can move further, in each half. */
+  step(dt, sub, halves = 1) { for (let k = 0; k < halves; k++) { const w = this.steps(dt / halves, sub / halves, k, halves); while (!w.next().done); } }
+  /** The same with places to stop, for the detailed stage: a step there takes so long that a change made meanwhile would have to wait. */
+  *steps(dt, sub, k0 = 0, m0 = 1) {
+    if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.refreshNormals(); k0 ? this.tread(.5) : this.collide(); if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt);
+    this.time += dt; this.refreshNormals(); k0 ? this.tread(.5) : this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
-      const f1 = (k0 + (s + 1) / sub) / m0, f0 = (k0 + s / sub) / m0;
+      if (s % 5 === 4) yield; const f1 = (k0 + (s + 1) / sub) / m0, f0 = (k0 + s / sub) / m0;
       for (let i = 0; i < n; i++) {
         const o = i * 3; if (!w[i]) { p[o] = x[o]; p[o + 1] = x[o + 1]; p[o + 2] = x[o + 2]; continue; }
         let a = (v[o] + acc[o] * h) * damp, b = (v[o + 1] + acc[o + 1] * h - g * fall[i]) * damp, c = (v[o + 2] + acc[o + 2] * h) * damp;
@@ -683,8 +710,8 @@ export class Cloth {
       }
     }
     if (k0 < m0 - 1) return;
-    this.steady();
-    this.guard(dt * m0); this.crossings();
+    this.steady(); yield;
+    this.guard(dt * m0); yield; this.crossings();
     if (this.moving) { this.b0.set(this.b1); if (this.feet) for (const f of this.feet) { f.M0 = f.M; f.b0 = f.b; } this.moving = false; this.bodyDirty = true; }
     let e = 0; for (let i = 0; i < n * 3; i++) e += v[i] * v[i];
     this.speed = Math.sqrt(e / n); this.frames++;

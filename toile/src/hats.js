@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth } from './math.js?v=3e29f2eea4';
-import { normals } from './body.js?v=3e29f2eea4';
+import { lerp, clamp, smooth } from './math.js?v=6c3a4bc2cb';
+import { normals } from './body.js?v=6c3a4bc2cb';
 
 const P = (key, label, min, max, step, unit) => ({ key, label, min, max, step, unit });
 const BRIM = (a, b) => P('brim', 'Brim', a, b, .5, 'cm'), HEIGHT = (a, b) => P('height', 'Crown height', a, b, .5, 'cm'), TILT = P('tilt', 'Tilt back', -12, 25, 1, '°'), SLOPE = P('slope', 'Brim droop', -20, 60, 1, '°');

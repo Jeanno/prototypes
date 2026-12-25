@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp } from './math.js?v=3e29f2eea4';
+import { clamp, lerp } from './math.js?v=6c3a4bc2cb';
 
 export const LENSES = [24, 35, 50, 85, 135];
 export const VIEWS = { front: ['Front', 0, .04], three: ['Three-quarter', .62, .08], side: ['Side', Math.PI / 2, .04], back: ['Back', Math.PI, .04], low: ['From below', .5, -.32], high: ['From above', .5, .75] };
@@ -64,10 +64,12 @@ export class Stage {
     }
     for (const [id, b] of this.dots) if (!seen.has(id)) { b.remove(); this.dots.delete(id); }
   }
-  wire(b, id) {
-    let on = null; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.focus({ preventScroll: true }); const q = this.drag(e, b.p); on = { p: b.p.slice(), off: b.p.map((x, k) => x - q[k]), far: 0, x: e.clientX, y: e.clientY }; this.on.handle('down', id, on.p); });
-    b.addEventListener('pointermove', e => { if (!on) return; on.far = Math.max(on.far, Math.hypot(e.clientX - on.x, e.clientY - on.y)); if (on.far < 4) return; const q = this.drag(e, on.p); this.on.handle('move', id, q.map((x, k) => x + on.off[k])); });
-    for (const k of ['pointerup', 'pointercancel']) b.addEventListener(k, () => { if (!on) return; const tap = on.far < 4; on = null; this.on.handle(tap ? 'tap' : 'up', id); });
-    b.addEventListener('keydown', e => { const s = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (s) { e.preventDefault(); const m = this.view.cam.matrixWorld.elements, d = .02; this.on.handle('down', id, b.p); this.on.handle('move', id, b.p.map((x, k) => x + (m[k] * s[0] + m[4 + k] * s[1]) * d)); this.on.handle('up', id); } else if (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.on.handle('tap', id); } });
+  /** The handle whose middle is nearest the pointer: on a small screen their touch areas overlap. */
+  nearest(e) { let best, d = Infinity; for (const [id, b] of this.dots) { if (b.hidden) continue; const r = b.getBoundingClientRect(), q = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); if (q < d) { d = q; best = [id, b]; } } return best; }
+  wire(b, own) {
+    let on = null, id = own, slop = 4; b.addEventListener('pointerdown', e => { e.preventDefault(); if (on) return; let to; [id, to] = this.nearest(e); slop = e.pointerType === 'touch' ? 8 : 4; b.setPointerCapture(e.pointerId); to.focus({ preventScroll: true }); const q = this.drag(e, to.p); on = { pid: e.pointerId, p: to.p.slice(), off: to.p.map((x, k) => x - q[k]), far: 0, x: e.clientX, y: e.clientY }; this.on.handle('down', id, on.p); });
+    b.addEventListener('pointermove', e => { if (on?.pid !== e.pointerId) return; on.far = Math.max(on.far, Math.hypot(e.clientX - on.x, e.clientY - on.y)); if (on.far < slop) return; const q = this.drag(e, on.p); this.on.handle('move', id, q.map((x, k) => x + on.off[k])); });
+    for (const k of ['pointerup', 'pointercancel']) b.addEventListener(k, e => { if (on?.pid !== e.pointerId) return; const tap = on.far < slop; on = null; this.on.handle(tap ? 'tap' : 'up', id); });
+    b.addEventListener('keydown', e => { const s = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (s) { e.preventDefault(); const m = this.view.cam.matrixWorld.elements, d = .02; this.on.handle('down', own, b.p); this.on.handle('move', own, b.p.map((x, k) => x + (m[k] * s[0] + m[4 + k] * s[1]) * d)); this.on.handle('up', own); } else if (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.on.handle('tap', own); } });
   }
 }
