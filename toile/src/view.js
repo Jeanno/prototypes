@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=a3f99ee2bb';
-import { Shoe, SHOES } from './shoes.js?v=a3f99ee2bb';
-import { Hat } from './hats.js?v=a3f99ee2bb';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=a3f99ee2bb';
+import { smooth, lerp } from './math.js?v=f51ed5c710';
+import { Shoe, SHOES } from './shoes.js?v=f51ed5c710';
+import { Hat } from './hats.js?v=f51ed5c710';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=f51ed5c710';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6, chunky: 7, cable: 8 };
@@ -74,7 +74,7 @@ export class View {
     list.forEach((l, i) => {
       const geo = new THREE.BufferGeometry(), n = l.count;
       this.attr(geo, 'position', new Float32Array(n * 3), 3, true); this.attr(geo, 'normal', new Float32Array(n * 3), 3, true); this.attr(geo, 'strain', new Float32Array(n), 1, true);
-      this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'hem', l.hem, 1); this.attr(geo, 'gather', l.gather || new Float32Array(n * 3), 3); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
+      this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'hem', l.hem, 1); this.attr(geo, 'gather', l.gather || new Float32Array(n * 4), 4); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
       const u = { ...CLOTH_U(), uId: 2 + i }; if (l.shirt) { u.uPlacket = l.shirt.placket; if (l.shirt.pocket) { u.uPocket.set(...l.shirt.pocket); u.uPockets = l.shirt.pocket[4]; } }
       if (l.knit) { u.uBand = l.knit.band; u.uRib = l.knit.rib; if (l.knit.pocket) { u.uPocket.set(...l.knit.pocket); u.uPockets = 2; } }
       if (l.slant) u.uSlant.set(...l.slant); u.uPiping = l.piping || 0; u.uPressed = l.pressed ? 1 : 0;

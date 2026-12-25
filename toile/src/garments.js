@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=a3f99ee2bb';
-import { Draft, curve, polyLen } from './pattern.js?v=a3f99ee2bb';
-import { flat, scarf, apron, along } from './draped.js?v=a3f99ee2bb';
-import { creases } from './creases.js?v=a3f99ee2bb';
-import { Near } from './flesh.js?v=a3f99ee2bb';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=f51ed5c710';
+import { Draft, curve, polyLen } from './pattern.js?v=f51ed5c710';
+import { flat, scarf, apron, along } from './draped.js?v=f51ed5c710';
+import { creases } from './creases.js?v=f51ed5c710';
+import { Near } from './flesh.js?v=f51ed5c710';
 
 const PI = Math.PI;
 
@@ -253,11 +253,14 @@ function sleeve(D, F, o, h) {
       return F.arm(d, t, r * wave, sg);
     };
     const cap = bell(hw), mid = cap.length >> 1, sidePts = k => { const p = []; for (let i = 0; i <= 8; i++) p.push([k * w(-L * i / 8), -L * i / 8]); return p; };
+    // gathered at the top of the armhole and into the cuff
+    const head = o.puff > 1.05 ? Math.min(1.2, (o.puff - 1) * 2.2) : 0, tight = ribL && !o.rib ? hx / (cuffR * PI + .011) - 1 : 0, end = tight > .25 ? Math.min(1.4, tight) : 0, short = clamp(.45 / (L + capH), 1, 1.7);
+    const gather = (head || end) && ((x, y) => { const c = Math.min(1, Math.abs(x) / hw); return [x + sg, Math.max(0, capH * .5 * (1 + Math.cos(PI * c)) - y) * short, end ? (y + L) * short : 9, lerp(end, head * (1 - smooth(.35, .85, c)), smooth(-L, capH * .7, y))]; });
     // split the cap where front and back armholes meet the shoulder seam
     const total = polyLen(cap), cut = total * h.frontHole / need; let acc = 0, ci = mid;
     for (let i = 1; i < cap.length; i++) { acc += Math.hypot(cap[i][0] - cap[i - 1][0], cap[i][1] - cap[i - 1][1]); if (acc >= cut) { ci = i; break; } }
     D.panel(n, [['hem', [[-hx, -L], [hx, -L]]], ['under1', sidePts(1).reverse()], ['front', cap.slice(0, ci + 1)], ['back', cap.slice(ci)], ['under2', sidePts(-1)]], place,
-      (x, y) => [x / w(y), y > 0 ? 1 + y / capH : 1 + y / L], { label: s === 'L' ? 'Left sleeve' : 'Right sleeve' });
+      (x, y) => [x / w(y), y > 0 ? 1 + y / capH : 1 + y / L], { label: s === 'L' ? 'Left sleeve' : 'Right sleeve', gather });
     D.sew(n + '.under1', '-' + n + '.under2');
     D.sew(h.fe('hole', s), (sg > 0 ? '' : '-') + n + '.front'); // right-hand edges run the other way
     D.sew('Back.hole' + s, (sg > 0 ? '-' : '') + n + '.back');
@@ -362,7 +365,7 @@ function skirt(D, F, o, y0, circ, pre = 'Skirt') {
     const arc = (r, a, b) => { const p = [], N = Math.max(2, Math.ceil(Math.abs(b - a) * r / .02)); for (let i = 0; i <= N; i++) p.push(P(r, lerp(a, b, i / N))); return p; };
     const hem = o.hemAt ? Array.from({ length: 121 }, (_, i) => { const a = lerp(-half, half, i / 120); return P(r0 + reach(fr(a, k)), a); }) : arc(r0 + L, -half, half);
     D.panel(name, [['hem', hem], ['b', [hem.at(-1), P(r0, half)]], ['waist', arc(r0, half, -half)], ['a', [P(r0, -half), hem[0]]]], place,
-      (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, { label: 'Skirt ' + name.slice(pre.length).toLowerCase(), gather: fuller > 1.05 && { r: r0, from: k * 2 * half * r0, by: fuller } });
+      (x, y) => { const [l, a] = pol(x, y); return [a / half, 1 - l / L]; }, { label: 'Skirt ' + name.slice(pre.length).toLowerCase(), gather: fuller > 1.05 && ((x, y) => { const [l, a] = pol(x, y); return [(k * 2 * half + a) * r0, Math.max(0, l), 9, fuller - 1]; }) });
   }
   const N = D.panels.slice(-n).map(p => p.name);
   for (let k = 0; k < n; k++) D.sew(N[k] + '.b', '-' + N[(k + 1) % n] + '.a');
