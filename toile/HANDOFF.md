@@ -107,6 +107,19 @@ On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, 
 | The side seam went from hip to waist in a plain S-curve. For the trousers that left 7.8 cm spare at one height and was 1.4 cm too tight 8 cm above it, so the spare cloth was pushed out in one place | `trousers()` in `garments.js` follows the body's own girth, and what is spare tapers evenly. Ease over 9 cm (harem, hakama, joggers) is mostly kept at the waist and gathered into the band (`o.drawn`) |
 | In the walk the hands passed 1 mm from the thigh. Skin that close to other skin is ignored by the solver (`squeeze()`), so the hand slid under wide trousers and skirts and held them out | The arms swing a little wider, 3.7 cm clear at the nearest (`MOTIONS.walk` in `poses.js`). A pose made by hand can still put a hand under the cloth |
 
+**Feminine poses.** The owner found the poses very manly, and the feet and stride too wide. All poses and motions in `poses.js` were redrawn: weight on one hip with the shoulders tilted the other way, knees close, hands open and soft.
+
+| | Before | Now |
+|---|---|---|
+| Ankles apart, standing poses | 27 to 38 cm | 10 to 17 cm |
+| Ankles apart, walk and run | 23 to 35 cm | 8 cm |
+| Length of a walking step | 54 cm | 48 cm |
+
+- `level: true` in a pose aims the legs from the floor's point of view (`build()` in `pose.js`), so a hip can tip or turn without moving the feet. Before, tipping a hip pushed both feet sideways.
+- In the walk and run the hips and chest turned the wrong way: the hip went back as its leg went forward. Now the hip goes with its leg, and the shoulder with its arm.
+- Hands stay 3.5 cm clear of the body in the walk (the fault under Trousers at the hip). Check this again after changing the arms or hips.
+- The poses are the same for a masculine figure (Body, Feminine to masculine).
+
 **Touch.** The owner found the knobs too small for a finger. Under `pointer:coarse` (`style.css`) every button, slider and colour is at least 44 px. The slider knob is 44 px to grab with 28 by 38 drawn (`--k`, `--e`), because iPhone sliders are dragged by the knob. A slider touched by a finger never keeps the focus (`tape()`, `ui.js`), as WebKit bug 266283 stops a focused one from being dragged. The touch areas of joint dots overlap on a phone, so a press goes to the dot whose middle is nearest (`nearest()`, `stage.js`). A double tap never zooms the page: `touch-action:manipulation` on everything. Checked with touch input in Chromium at 390 by 760, not in Safari.
 
 ## Longer steps for slow outfits
