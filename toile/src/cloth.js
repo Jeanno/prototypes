@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=1b76ca51bb';
-import { normals } from './body.js?v=1b76ca51bb';
-import { Flesh, Grid, Pairs } from './flesh.js?v=1b76ca51bb';
-import { Wind } from './wind.js?v=1b76ca51bb';
+import { smooth, clamp } from './math.js?v=11bc4ecaf1';
+import { normals } from './body.js?v=11bc4ecaf1';
+import { Flesh, Grid, Pairs } from './flesh.js?v=11bc4ecaf1';
+import { Wind } from './wind.js?v=11bc4ecaf1';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -25,6 +25,7 @@ export class Cloth {
     // which limb each patch of skin belongs to, as a bit: torso and head 1, arms 2 and 4, legs 8 and 16
     this.limb = Uint8Array.from({ length: body.n }, (_, i) => { const b = body.meta.bones[body.a.skinIndex[i * 4]], r = b.endsWith('.R'); return /^(upperarm|lowerarm|wrist|finger)/.test(b) ? r ? 4 : 2 : /leg|foot|toes/.test(b) ? r ? 16 : 8 : 1; });
     this.shin = this.limb.map((l, i) => /^(lowerleg|foot|toes)/.test(body.meta.bones[body.a.skinIndex[i * 4]]) ? l : 0);
+    this.hand = Uint8Array.from({ length: body.n }, (_, i) => /^(lowerarm|wrist|finger)/.test(body.meta.bones[body.a.skinIndex[i * 4]]) ? 1 : 0);
     this.off = Uint8Array.from({ length: body.n }, (_, i) => i >= body.meta.bodyVerts ? 1 : 0);
   }
 
@@ -310,8 +311,8 @@ export class Cloth {
 
   collide() {
     const { n, x, near, hasC, cp, b0, b1, bn, body, bodyGrid: G, onV, onW } = this;
-    if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.cells = G.bounds(G.sort(b0), 3, this.cells); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
-    const { off, home, limb, shin, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
+    if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.cells = G.bounds(G.sort(b0), 3, this.cells); this.squeeze(this.moving ? 3 * (this.paired || 1) : 1); this.bodyDirty = this.moving; }
+    const { gid, nrm, palm, off, home, limb, hand, shin, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
     const c = G.c, { start, items, at } = G, B = this.cells, { start: rS, ring: rV } = this.flesh;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
@@ -341,6 +342,7 @@ export class Cloth {
       let nx = bn[a * 3] * u + bn[b * 3] * v + bn[cc * 3] * w, ny = bn[a * 3 + 1] * u + bn[b * 3 + 1] * v + bn[cc * 3 + 1] * w, nz = bn[a * 3 + 2] * u + bn[b * 3 + 2] * v + bn[cc * 3 + 2] * w;
       const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
       nx *= l; ny *= l; nz *= l; let px = r.x, py = r.y, pz = r.z;
+      if (hand[a] && palm && !(hm & 6)) { const s = palm[gid[i] * 2 + (limb[a] >> 2)]; if (s && s * (nx * nrm[i * 3] + ny * nrm[i * 3 + 1] + nz * nrm[i * 3 + 2]) > .3) continue; } // the far side of a finger would pull it through: digits() sends it back
       if (had && nx * cp[o + 3] + ny * cp[o + 4] + nz * cp[o + 5] > -.2) { // the skin under a point turns gradually, or cloth near a knee or an elbow would be thrown back and forth
         const A = .4, m = 1 - A; px = px * A + (cp[o] + cp[o + 6]) * m; py = py * A + (cp[o + 1] + cp[o + 7]) * m; pz = pz * A + (cp[o + 2] + cp[o + 8]) * m; nx = nx * A + cp[o + 3] * m; ny = ny * A + cp[o + 4] * m; nz = nz * A + cp[o + 5] * m; const g = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= g; ny *= g; nz *= g;
       }
@@ -362,8 +364,55 @@ export class Cloth {
     return own[i] = v;
   }
 
+  /**
+   * Fingers against triangles. A finger is 16 mm thick and the points of a wide skirt lie 32 mm apart, so skin against points
+   * lets it through between them. Each finger remembers which side of a garment it is on, and can change it only round an edge.
+   */
+  digits(from, to) {
+    const { body, limb, b0, b1, bn, x, nrm, tri, vt, vtS, gid, home, off, garments } = this, F = this._rim === tri ? this.tips : this.tips = this.knuckles(), ng = garments.length; this.nTip = 0;
+    if (this._rim !== tri) { // points on an open edge, and what each finger knows, start anew with the cloth
+      this._rim = tri; const E = new Map(), R = this.rimmed = new Uint8Array(this.n), N = this.n; for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + (k + 1) % 3], e = a < b ? a * N + b : b * N + a; E.set(e, (E.get(e) || 0) + 1); } for (const [e, k] of E) if (k === 1) R[e % N] = R[Math.floor(e / N)] = 1;
+      this.sideOf = new Int8Array(F.length * ng); this.gone = new Uint8Array(ng * 2); this.tipI = new Uint32Array(F.length * ng * 3); this.tipF = new Float64Array(F.length * ng * 13);
+    }
+    const palm = this._rim === tri && this.palm?.length === ng * 2 ? this.palm : this.palm = new Int8Array(ng * 2), { rimmed, sideOf, tipI, tipF, grid: G } = this, { items, at } = G, c = G.c, far = c * 1.3, D = new Float64Array(ng), T = new Int32Array(ng), W = new Float64Array(ng * 3), P = [0, 0, 0], Q = [0, 0, 0];
+    for (let f = 0; f < F.length; f++) {
+      const { v, r } = F[f]; let shut = 0; P.fill(0); Q.fill(0); for (const i of v) { shut += off[i] ? 1 : 0; for (let k = 0; k < 3; k++) { P[k] += b0[i * 3 + k]; Q[k] += b1[i * 3 + k]; } } for (let k = 0; k < 3; k++) { P[k] /= v.length; Q[k] /= v.length; }
+      const m = (from + to) / 2, X = P[0] + (Q[0] - P[0]) * m, Y = P[1] + (Q[1] - P[1]) * m, Z = P[2] + (Q[2] - P[2]) * m, K = G.around(Math.floor(X / c), Math.floor(Y / c), Math.floor(Z / c)), { runs } = G; D.fill(far * far); T.fill(-1); this.seen = (this.seen || 0) + 1; const mark = this._tm?.length === tri.length / 3 ? this._tm : this._tm = new Int32Array(tri.length / 3);
+      for (let q = K + 1, l = K + 1 + runs[K] * 2; q < l; q += 2) for (let e = runs[q]; e < runs[q + 1]; e++) {
+        const j = items[e]; if (home[j] & 6) continue; const g = gid[j];
+        for (let h = vtS[j]; h < vtS[j + 1]; h++) { const t = vt[h]; if (mark[t / 3] === this.seen) continue; mark[t / 3] = this.seen; const d = triPoint(X, Y, Z, x, tri[t], tri[t + 1], tri[t + 2]); if (d < D[g] && this.faced(t, P, Q, from, sideOf[f * ng + g] % 2 || palm[g * 2 + F[f].h])) { D[g] = d; T[g] = t; W[g * 3] = R.u; W[g * 3 + 1] = R.v; W[g * 3 + 2] = R.w; } }
+      }
+      for (let g = 0; g < ng; g++) {
+        const S = f * ng + g, t = T[g]; if (t < 0) { if (sideOf[S] !== 2) sideOf[S] = 0; continue; }
+        const A = tri[t], B = tri[t + 1], C = tri[t + 2], u = W[g * 3], w = W[g * 3 + 1], z = W[g * 3 + 2], a = A * 3, b = B * 3, d = C * 3; if (rimmed[A] * u + rimmed[B] * w + rimmed[C] * z > .98) { sideOf[S] = 2; continue; }
+        let nx = nrm[a] * u + nrm[b] * w + nrm[d] * z, ny = nrm[a + 1] * u + nrm[b + 1] * w + nrm[d + 1] * z, nz = nrm[a + 2] * u + nrm[b + 2] * w + nrm[d + 2] * z; const h = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= h; ny *= h; nz *= h;
+        const px = x[a] * u + x[b] * w + x[d] * z, py = x[a + 1] * u + x[b + 1] * w + x[d + 1] * z, pz = x[a + 2] * u + x[b + 2] * w + x[d + 2] * z, on = (P[0] + (Q[0] - P[0]) * from - px) * nx + (P[1] + (Q[1] - P[1]) * from - py) * ny + (P[2] + (Q[2] - P[2]) * from - pz) * nz;
+        let s = sideOf[S]; if (!s || s === 2) s = sideOf[S] = !s && palm[g * 2 + F[f].h] || (on > 0 ? 1 : -1); // one that comes into view may be past the cloth already: the hand knows better, unless it went round an edge
+         if (shut === v.length) continue; const o = this.nTip * 3, q = this.nTip++ * 13;
+        tipI[o] = A; tipI[o + 1] = B; tipI[o + 2] = C; tipF[q] = u; tipF[q + 1] = w; tipF[q + 2] = z; tipF[q + 3] = -nx * s; tipF[q + 4] = -ny * s; tipF[q + 5] = -nz * s; for (let k = 0; k < 3; k++) { tipF[q + 6 + k] = P[k]; tipF[q + 9 + k] = Q[k] - P[k]; } tipF[q + 12] = r + SKIN + this.th[A] * .5;
+      }
+    }
+    for (let g = 0; g < ng; g++) for (let h = 0; h < 2; h++) { let k = 0, m = 0; const o = g * 2 + h; for (let f = 0; f < F.length; f++) if (F[f].h === h) { const s = sideOf[f * ng + g]; if (s) m++; if (s < 2) k += s; } if (k || m) palm[o] = Math.sign(k), this.gone[o] = 0; else if (this.gone[o]++ > 90) palm[o] = this.gone[o] = 0; }
+  }
+  /** Whether a finger can have come to this triangle from its own side. Past the first layer of a fold the second is nearest, seen from inside: holding on to that one would draw the fold over the hand. */
+  faced(t, P, Q, from, side) {
+    if (!side) return true; const { tri, x, v, nrm } = this, { u, v: w, w: z } = R, a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3; let on = 0, go = 0;
+    for (let k = 0; k < 3; k++) { const m = (nrm[a + k] * u + nrm[b + k] * w + nrm[c + k] * z) * side, d = Q[k] - P[k]; on += (P[k] + d * from - x[a + k] * u - x[b + k] * w - x[c + k] * z) * m; go += (d / this.pace - v[a + k] * u - v[b + k] * w - v[c + k] * z) * m; }
+    return on > 0 || go < .05;
+  }
+  /** Spots along the middle of each finger and arm and across the palm, each as the ring of skin round it. */
+  knuckles() {
+    const { body } = this, L = new Map(), out = []; for (let i = 0; i < body.meta.bodyVerts; i++) { const b = body.meta.bones[body.a.skinIndex[i * 4]]; if (/^(finger|wrist|lowerarm)/.test(b)) L.has(b) ? L.get(b).push(i) : L.set(b, [i]); }
+    const R = body.rest, mid = V => [0, 1, 2].map(c => V.reduce((s, i) => s + R[i * 3 + c], 0) / V.length);
+    const cut = (V, m) => { const o = mid(V), far = V.reduce((a, i) => { const d = Math.hypot(R[i * 3] - o[0], R[i * 3 + 1] - o[1], R[i * 3 + 2] - o[2]); return d > a[0] ? [d, i] : a; }, [0, 0])[1] * 3, d = [0, 1, 2].map(c => R[far + c] - o[c]), S = V.map(i => [i, d[0] * R[i * 3] + d[1] * R[i * 3 + 1] + d[2] * R[i * 3 + 2]]).sort((a, b) => a[1] - b[1]); return Array.from({ length: m }, (_, k) => S.slice(Math.floor(k * S.length / m), Math.floor((k + 1) * S.length / m)).map(e => e[0])).filter(v => v.length > 2); };
+    for (const [b, V] of L) if (b.startsWith('finger')) for (const v of cut(V, 2)) out.push({ v, r: .0085, h: b.endsWith('R') ? 1 : 0 });
+    for (const s of ['L', 'R']) for (const v of cut([...L].filter(e => e[0].startsWith('lowerarm') && e[0].endsWith(s)).flatMap(e => e[1]), 9)) { const o = mid(v); out.push({ v, h: s === 'R' ? 1 : 0, r: .9 * v.reduce((a, i) => a + Math.hypot(R[i * 3] - o[0], R[i * 3 + 1] - o[1], R[i * 3 + 2] - o[2]), 0) / v.length }); }
+    for (const s of ['L', 'R']) for (let f = 2; f < 6; f++) { const a = L.get(`finger${f}-1.${s}`), w = L.get(`wrist.${s}`); if (a && w) { const o = mid(a), near = w.slice().sort((i, j) => Math.hypot(R[i * 3] - o[0], R[i * 3 + 1] - o[1], R[i * 3 + 2] - o[2]) - Math.hypot(R[j * 3] - o[0], R[j * 3 + 1] - o[1], R[j * 3 + 2] - o[2])).slice(0, 10); out.push({ v: near, r: .009, h: s === 'R' ? 1 : 0 }); } }
+    return out;
+  }
+
   /** Self-contact pairs within a garment and ordered contacts between layers. list: also what scan() needs, which looks only at the end of a step. */
-  pairUp(list = true) {
+  pairUp(list = true, from = 0, to = 1) {
     const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x); G.fresh(n);
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle, { ringS, ring, face, knot } = this, M = this._mr?.length === n ? this._mr.fill(-1) : this._mr = new Int32Array(n).fill(-1); let np = 0, nl = 0, nc = 0; const { cand, cnt } = this, maxC = cand.length - 2; cnt.fill(0); const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     const H = this.size, reach = (H + .0025) ** 2, tight = (H * .9) ** 2, far = Math.min(c, H * .75 + .0085), far2 = far * far;
@@ -416,7 +465,7 @@ export class Cloth {
         this.layF[f] = nx * s; this.layF[f + 1] = ny * s; this.layF[f + 2] = nz * s; this.layF[f + 3] = u; this.layF[f + 4] = v; this.layF[f + 5] = ww; this.layF[f + 6] = (this.th[i] + this.th[A]) * .5 + .0022 + up; nl++;
       }
     }
-    this.nPairs = np; this.nLay = nl; if (!list) return;
+    this.nPairs = np; this.nLay = nl; if (this.feel) this.digits(from, to); else { this.nTip = 0; this.palm = this._rim = null; } if (!list) return;
     for (let i = 0; i < n; i++) cnt[i + 1] += cnt[i]; const A = this._ca?.length === n + 1 ? this._ca : this._ca = new Uint32Array(n + 1), L = this.close; A.set(cnt);
     for (let k = 0; k < nc; k += 2) { const i = cand[k], j = cand[k + 1]; L[A[i]++] = j; L[A[j]++] = i; }
     // the triangles round those neighbours, each once: what scan() tests every edge at the point against
@@ -584,11 +633,17 @@ export class Cloth {
 
   /** halves = 2: a long step. Where the skin lies is worked out once; touching cloth, which can move further, is looked for again in the second half. */
   step(dt, sub, halves = 1) { for (let k = 0; k < halves; k++) { const w = this.steps(dt / halves, sub / halves, k, halves); while (!w.next().done); } }
+  /** A long step as two in full, for cloth at a hand: in the two halves of one it folds over the fingers. The doll is posed only for the end; halfway its skin is taken to be halfway. */
+  pair(dt, sub) {
+    const { b0, b1 } = this; if (!this.moving) { this.step(dt, sub); this.step(dt, sub); return; }
+    const end = this._end?.length === b1.length ? this._end : this._end = b1.slice(); end.set(b1); for (let i = 0; i < b1.length; i++) b1[i] = (b0[i] + end[i]) / 2;
+    this.paired = 2; this.step(dt, sub); b1.set(end); this.moving = this.bodyDirty = true; this.step(dt, sub); this.paired = 1;
+  }
   /** The same with places to stop, for the detailed stage: a step there takes so long that a change made meanwhile would have to wait. */
   *steps(dt, sub, k0 = 0, m0 = 1) {
     if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(k0 === m0 - 1); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
+    this.time += dt; this.pace = dt * m0; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(k0 === m0 - 1, k0 / m0, (k0 + 1) / m0); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
@@ -662,6 +717,12 @@ export class Cloth {
         let S = 0, ex = 0, ey = 0, ez = 0, nx = 0, ny = 0, nz = 0; for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = k[c]; S += w[i[c]] * m * m; ex += x[o] * m; ey += x[o + 1] * m; ez += x[o + 2] * m; if (c > 2) { nx -= nrm[o] * m; ny -= nrm[o + 1] * m; nz -= nrm[o + 2] * m; } }
         if (!S) continue; const l = gap / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); ex = (ex - nx * l) / S; ey = (ey - ny * l) / S; ez = (ez - nz * l) / S; const far = MAXPUSH / Math.max(MAXPUSH, S * Math.sqrt(ex * ex + ey * ey + ez * ez));
         for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = w[i[c]] * k[c] * far; x[o] -= ex * m; x[o + 1] -= ey * m; x[o + 2] -= ez * m; }
+      }
+      for (let k = 0; k < this.nTip; k++) {
+        const { tipI, tipF: F } = this, q = k * 13, a = tipI[k * 3] * 3, b = tipI[k * 3 + 1] * 3, c = tipI[k * 3 + 2] * 3, u = F[q], t = F[q + 1], r = F[q + 2], nx = F[q + 3], ny = F[q + 4], nz = F[q + 5];
+        const d = F[q + 12] - (x[a] * u + x[b] * t + x[c] * r - F[q + 6] - F[q + 9] * f1) * nx - (x[a + 1] * u + x[b + 1] * t + x[c + 1] * r - F[q + 7] - F[q + 10] * f1) * ny - (x[a + 2] * u + x[b + 2] * t + x[c + 2] * r - F[q + 8] - F[q + 11] * f1) * nz; if (d <= 0) continue;
+        const wa = w[a / 3] * u, wb = w[b / 3] * t, wc = w[c / 3] * r, S = wa * u + wb * t + wc * r; if (!S) continue; const m = Math.min(d, MAXPUSH + Math.max(0, F[q + 9] * nx + F[q + 10] * ny + F[q + 11] * nz) / (sub * m0)) / S;
+        x[a] += nx * m * wa; x[a + 1] += ny * m * wa; x[a + 2] += nz * m * wa; x[b] += nx * m * wb; x[b + 1] += ny * m * wb; x[b + 2] += nz * m * wb; x[c] += nx * m * wc; x[c + 1] += ny * m * wc; x[c + 2] += nz * m * wc;
       }
       // a fitted waist hangs, rises and stands off as it likes, but slides round the body no more than PLAY; after the stretch, which would drag it on
       for (const q of S) {

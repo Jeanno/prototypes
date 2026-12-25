@@ -6,7 +6,7 @@ precision highp float; precision highp int;
 `;
 export const VERT = /* glsl */`
 uniform float uPush, uBack, uUnder;
-in vec2 tex; in vec2 edge; in float strain, trim, part, hem;
+in vec2 tex; in vec2 edge; in float strain, trim, part, hem, deep;
 out vec3 vP, vN; out vec2 vUv, vTex, vEdge; out float vStrain, vTrim, vPart, vDist, vHem;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); w.xyz += n * uPush;
@@ -14,7 +14,7 @@ void main() {
   vec4 v = viewMatrix * w; vDist = -v.z; gl_Position = projectionMatrix * v;
   // inner layers and skin sit a touch deeper than drawn, so they never graze through what covers them
   float d = max(length(v.xyz), .01), f = uUnder * smoothstep(0., .3, -dot(mat3(viewMatrix) * n, v.xyz) / d);
-  vec4 b = projectionMatrix * vec4(v.xyz * (1. + (uBack * (part < -.5 ? .25 : 1.) + f) / d), 1.); gl_Position.z = b.z / b.w * gl_Position.w;
+  vec4 b = projectionMatrix * vec4(v.xyz * (1. + (uBack * (part < -.5 ? .25 : 1.) + deep + f) / d), 1.); gl_Position.z = b.z / b.w * gl_Position.w;
 }`;
 
 export const DEPTH_VERT = /* glsl */`
