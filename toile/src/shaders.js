@@ -12,9 +12,9 @@ void main() { vGather = gather;
   vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); w.xyz += n * uPush;
   vP = w.xyz; vN = n; vUv = uv; vTex = tex; vEdge = edge; vStrain = strain; vTrim = trim; vPart = part; vHem = hem;
   vec4 v = viewMatrix * w; vDist = -v.z; gl_Position = projectionMatrix * v;
-  // inner layers and skin sit a touch deeper than drawn, so they never graze through what covers them
-  float d = max(length(v.xyz), .01), f = uUnder * smoothstep(0., .3, -dot(mat3(viewMatrix) * n, v.xyz) / d);
-  vec4 b = projectionMatrix * vec4(v.xyz * (1. + (uBack * (part < -.5 ? .25 : 1.) + deep + f) / d), 1.); gl_Position.z = b.z / b.w * gl_Position.w;
+  // inner layers and skin sit a touch deeper than drawn, so they never graze through what covers them; every face by the same amount, or the inside of a fold shows through its outside
+  float d = max(length(v.xyz), .01);
+  vec4 b = projectionMatrix * vec4(v.xyz * (1. + (uBack * (part < -.5 ? .25 : 1.) + deep + uUnder) / d), 1.); gl_Position.z = b.z / b.w * gl_Position.w;
 }`;
 
 export const DEPTH_VERT = /* glsl */`
