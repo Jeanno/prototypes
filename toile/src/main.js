@@ -106,8 +106,8 @@ const app = {
 const alike = (a, b) => { const near = (x, y) => x === y || Math.abs((x ?? 0) - (y ?? 0)) < 1e-4; return Object.keys({ ...a.q, ...b.q }).every(k => a.q[k] && b.q[k] && a.q[k].every((x, i) => near(x, b.q[k][i]))) && ['curlL', 'curlR'].every(k => near(a[k], b[k])); };
 const poseOf = s => typeof s.pose === 'string' ? rig.build(POSES[s.pose]) : clonePose(s.pose);
 
-/** Sends the worker at most one message of a kind every 90 ms while a slider moves. */
-const queue = {}; function send(kind, f) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + 90 - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
+/** Sends the worker at most one message of a kind every 90 ms while a slider moves, or as often as every says. */
+const queue = {}; function send(kind, f, every = 90) { const q = queue[kind] ||= { t: 0, id: 0 }; clearTimeout(q.id); const wait = q.t + every - performance.now(); if (wait <= 0) { q.t = performance.now(); f(); } else q.id = setTimeout(() => { q.t = performance.now(); f(); }, wait); }
 const drop = kind => clearTimeout(queue[kind]?.id);
 
 const items = s => ['bottom', 'top', 'waist', 'over', 'neck'].map(k => wearing(s)[k]).filter(Boolean).map(type => { const m = app.make(type); return { type, params: m.params, fabric: m.fabric, mat: m.mat }; });
@@ -120,7 +120,7 @@ function sync(jump) {
   if (!app.worn().includes(app.sel)) app.sel = app.worn()[0] || null;
   if (!o) { reshape(s.shape); post({ t: 'set', shape: s.shape, items: list, tuck: s.tuck, quality: 'normal', pose: poseOf(s), motion: s.motion, pace: s.pace, wind: gale(s.wind), detail: true, shoes: W.shoes }); shoe(); }
   else {
-    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) })); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
+    if (!same(s.shape, o.shape)) { thaw(); reshape(s.shape); send('shape', () => post({ t: 'shape', shape: copy(app.S.shape) }), 16); clearTimeout(app.cobbler); app.cobbler = setTimeout(shoe, 160); const e = $('heads'); if (e) e.textContent = app.heads(); }
     if (!same(list.map(i => i.type), o.list.map(i => i.type)) || s.tuck !== o.tuck || jump && !same(list.map(i => i.params), o.list.map(i => i.params))) { thaw(); drop('alter'); post({ t: 'dress', items: list, tuck: s.tuck }); } else if (!same(list, o.list)) { thaw(); send('alter', () => post({ t: 'alter', items: items(app.S) })); }
     if (W.shoes !== o.wear.shoes) { thaw(); post({ t: 'shoes', type: W.shoes }); shoe(); } else if (W.hat !== o.wear.hat || !same(hatOf(W), o.hat)) hat();
     if (!same(s.pose, o.pose) || s.motion !== o.motion) { thaw(); drop('pose'); app.joint = null; s.motion ? post({ t: 'motion', name: s.motion, pace: s.pace }) : post({ t: 'pose', pose: poseOf(s) }); } else if (s.pace !== o.pace) post({ t: 'motion', pace: s.pace });

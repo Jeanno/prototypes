@@ -18,6 +18,8 @@ export class Playback {
   /** Moves on by dt milliseconds. Returns what to draw, or null when the picture stays as it is; lay is set when the cloth itself is new. */
   next(dt) {
     if (!this.due) return null; let lay = null;
+    // a doll that has just changed shape is shown at once: there is no motion to keep even, only a slider to keep up with
+    if (this.b && this.newest.anew && !this.queue.some(q => q.lay)) { for (const m of [this.a, this.b, ...this.queue.slice(0, -1).map(q => q.m)]) if (m && m !== this.newest) this.back(m); this.b = this.newest; this.b.anew = false; this.a = null; this.queue = []; this.u = 1; return { ...this.b, lay }; }
     // as fast as the solver can go, by its own count: measuring arrivals would slow down with a solver that waits for the screen
     const n = this.queue.length; if (this.b) this.u += Math.min(dt, 100) / (Math.max(1000 / 60, this.newest.cost * 1.04) * (this.newest.span || 1)) * (n > 2 ? 1.2 : n > 1 ? 1.04 : n ? 1 : .96); // keeps about one frame in hand
     while (this.queue.length && (!this.b || this.u >= 1)) {
