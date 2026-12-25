@@ -267,13 +267,6 @@ let size = 2000; const sizes = () => $('save-size').replaceChildren(chips('size'
 for (const [k, t, d] of [['png', 'Picture', 'What you see, with the backdrop'], ['clear', 'No background', 'Doll and clothes on transparency'], ['sheet', 'Turnaround', 'Front, three-quarter, side and back']]) $('save-list').append(h('button', { type: 'button', id: 'save-' + k, onclick: () => picture(k, size) }, h('b', {}, t), h('span', {}, d)));
 document.addEventListener('pointerdown', e => { if (!$('save-menu').hidden && !e.target.closest('#save-menu,#save')) menu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('save-menu').hidden) menu(false, true); if (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
-// Safari zooms on a double tap over some elements in spite of touch-action, so the second tap is stopped here; controls keep their taps
-{
-  let last = { t: -1e4 }; document.addEventListener('touchend', e => {
-    const p = e.changedTouches[0], near = e.timeStamp - last.t < 400 && Math.hypot(p.clientX - last.x, p.clientY - last.y) < 40; last = { t: e.timeStamp, x: p.clientX, y: p.clientY };
-    if (near && e.cancelable && !e.touches.length && !e.target.closest('button,input,label,a')) e.preventDefault();
-  }, { passive: false });
-}
 function lower(on) { $('app').classList.toggle('low', on); $('fold').setAttribute('aria-expanded', String(!on)); $('fold').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); } $('fold').append(icon('chevron')); $('fold').onclick = () => lower(!$('app').classList.contains('low'));
 $('shot-close').onclick = () => $('shot').close();
 const boot = d => start(d).catch(e => { console.error(e); $('load-text').textContent = document.createElement('canvas').getContext('webgl2') ? 'Something stopped the studio from opening. Reload to try again.' : 'This browser can’t draw 3D (WebGL 2 is off), so the studio can’t open here.'; });
