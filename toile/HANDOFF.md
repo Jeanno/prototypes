@@ -64,6 +64,12 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Hem stripes.** Any skirt can have two stripes along its hem, following its shape (Fabric tab, `hems` and `hem` in the skin). The pattern stores each point's distance to the bottom hem (`dL`), and the cloth shader draws the stripes from it.
 
+**Button-up shirts.** Six styles share one front (`BUTTONED`, `fasten()` and `rows()` in `garments.js`): `shirt`, `flannel`, `fitted`, `camp`, `grandad` (band collar) and `shirtdress`. What to know:
+- The two fronts overlap by 1.7 cm past the middle. Each done-up button is a `pin`: the solver keeps those two points together, one cloth thickness apart. `undone` opens buttons from the top down.
+- Buttons and buttonholes are small meshes on the cloth (`trimming()` in `view.js`), coloured by `button` in the skin. The placket, its stitching and the chest pocket are drawn by the cloth shader.
+- The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
+- `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
+
 **Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes.
 
 ## Open

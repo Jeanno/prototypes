@@ -1,5 +1,5 @@
-import { lerp, clamp, smooth } from './math.js?v=93b92f1981';
-import { curve, polyLen } from './pattern.js?v=93b92f1981';
+import { lerp, clamp, smooth } from './math.js?v=84b395b9f4';
+import { curve, polyLen } from './pattern.js?v=84b395b9f4';
 
 const PI = Math.PI, cm = x => x / 100;
 /** Point and direction at distance d along a polyline. */

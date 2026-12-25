@@ -9,6 +9,7 @@ export const FABRICS = {
   satin:   { name: 'Heavy satin', density: .24, stretch: 1200, shear: 40, bend: 2.4e-5, thick: .0014, mu: .22, crease: .4, look: { rough: .3, sheen: .4, weave: 'none', depth: 0, gloss: 1 } },
   wool:    { name: 'Wool suiting', density: .27, stretch: 700, shear: 45, bend: 2.8e-5, thick: .002, mu: .45, crease: .45, look: { rough: .95, sheen: .5, weave: 'twill', depth: .4 } },
   fleece:  { name: 'Sweatshirt fleece', density: .3, stretch: 260, shear: 90, bend: 3.2e-5, thick: .003, mu: .5, crease: .55, look: { rough: .97, sheen: .45, weave: 'knit', depth: .35 } },
+  flannel: { name: 'Brushed flannel', density: .2, stretch: 700, shear: 55, bend: 2e-5, thick: .0018, mu: .5, crease: .75, look: { rough: .97, sheen: .55, weave: 'twill', depth: .3 } },
   denim:   { name: 'Denim', density: .4, stretch: 2000, shear: 220, bend: 9e-5, thick: .002, mu: .45, crease: .9, look: { rough: .88, sheen: .1, weave: 'twill', depth: .8 } },
   melton:  { name: 'Coat melton', density: .5, stretch: 900, shear: 160, bend: 1.3e-4, thick: .0035, mu: .5, crease: .3, look: { rough: 1, sheen: .7, weave: 'felt', depth: .4 } },
   velvet:  { name: 'Velvet', density: .3, stretch: 600, shear: 40, bend: 1.6e-5, thick: .0024, mu: .5, crease: .35, look: { rough: .75, sheen: 1.6, weave: 'felt', depth: .15 } },

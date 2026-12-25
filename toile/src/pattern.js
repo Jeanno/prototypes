@@ -1,4 +1,4 @@
-import { lerp, clamp, rng, sub } from './math.js?v=93b92f1981';
+import { lerp, clamp, rng, sub } from './math.js?v=84b395b9f4';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -79,12 +79,14 @@ const inside = (p, poly) => {
  *   st     (x, y) => normalised coordinates, used to carry a drape over to a resized panel
  */
 export class Draft {
-  constructor(h) { this.h = h; this.panels = []; this.seams = []; this.marks = []; }
+  constructor(h) { this.h = h; this.panels = []; this.seams = []; this.marks = []; this.pins = []; }
   panel(name, edges, place, st, opt = {}) {
     this.panels.push({ name, edges: edges.map(([n, p]) => ({ name: n, pts: p, n: 0 })), place, st: st || ((x, y) => [x, y]), ...opt });
   }
   /** Buttons and other fittings: r = radius in metres, at panel coordinates x, y. */
-  button(panel, x, y, r = .006, kind = 'button') { this.marks.push({ panel, x, y, r, kind }); }
+  button(panel, x, y, r = .006, kind = 'button', turn = 0) { this.marks.push({ panel, x, y, r, kind, turn }); }
+  /** Holds a point of one panel on top of a point of another, as a closed button does. */
+  pin(over, a, under, b) { this.pins.push([[over, ...a], [under, ...b]]); }
   edge(ref) { const [p, e] = ref.split('.'); const P = this.panels.find(q => q.name === p), E = P?.edges.find(q => q.name === e); if (!E) throw Error('no edge ' + ref); return E; }
   /** Edges are matched start to start; prefix the second with '-' to reverse it. */
   sew(a, b, kind = 'seam') {
@@ -114,10 +116,10 @@ export class Draft {
         let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
         for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const dy = h * .866, cols = Math.ceil((x1 - x0) / 2 / h) + 1, cx = (x0 + x1) / 2;
-        let row = 0;
+        let row = 0; const fix = p.fix ? p.fix(h) : []; pts.push(...fix); // points the mesh has to have
         for (let y = y0 + dy * .8; y < y1; y += dy, row++) for (let i = -cols; i <= cols; i++) {
           const q = [cx + (i + (row & 1) / 2) * h + (rand() - .5) * h * .16, y + (rand() - .5) * h * .16];
-          if (!inside(q, poly)) continue;
+          if (!inside(q, poly) || fix.some(f => d2(f, q) < .62 * h)) continue;
           let near = 1e9; for (let j = 0; j < N && near > .5 * h; j++) near = Math.min(near, segDist(q, poly[j], poly[(j + 1) % N]));
           if (near > .55 * h) pts.push(q);
         }
@@ -162,6 +164,11 @@ export class Draft {
     for (let i = 0; i < uv.length; i++) { const p = part[i]; cnt[p]++; for (let k = 0; k < 3; k++) x[p * 3 + k] += start[i][k]; }
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) x[i * 3 + k] /= cnt[i];
 
+    const spot = ([name, X, Y]) => { // the three particles round a point of a panel, and their shares
+      const k = this.panels.findIndex(p => p.name === name); let best = -1e9, out;
+      for (let t = 0; t < tri.length; t += 3) { if (panelOf[tri[t]] !== k) continue; const [a, b, c] = [uv[tri[t]], uv[tri[t + 1]], uv[tri[t + 2]]], x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = c[0] - a[0], y2 = c[1] - a[1], d = x1 * y2 - x2 * y1, u = ((X - a[0]) * y2 - x2 * (Y - a[1])) / d, v = (x1 * (Y - a[1]) - (X - a[0]) * y1) / d, m = Math.min(u, v, 1 - u - v); if (m > best) { best = m; out = { i: [part[tri[t]], part[tri[t + 1]], part[tri[t + 2]]], w: [1 - u - v, u, v] }; } }
+      return out;
+    };
     const free = new Set(); // hinges with no bending stiffness: collar rolls
     for (const s of this.seams) if (s.kind === 'fold') for (let i = 0; i < s.a.n; i++) { const a = part[s.a.ids[i]], b = part[s.a.ids[i + 1]]; free.add(a < b ? a * 65536 + b : b * 65536 + a); }
     const edgeIds = {};
@@ -169,7 +176,7 @@ export class Draft {
     return {
       n, x, part, uv: Float32Array.from(uv.flat()), tex: Float32Array.from(tex.flat()), st: Float32Array.from(st.flat()), marks: this.marks.map(m => ({ ...m, panel: this.panels.findIndex(p => p.name === m.panel) })), panelOf: Uint8Array.from(panelOf),
       rtri: Uint32Array.from(tri), tri: Uint32Array.from(tri, i => part[i]), dS: Float32Array.from(dS), dH: Float32Array.from(dH), dL: Float32Array.from(dL), // to the nearest seam, the nearest edge and the bottom hem
-      edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, base: p.base, count: p.count, outline: p.outline, kinds: p.kinds, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
+      pins: this.pins.map(p => p.map(spot)), edgeIds, free, panels: this.panels.map(p => ({ name: p.name, label: p.label, rib: p.rib, stiff: p.stiff, firm: p.firm, trim: p.trim, pleat: p.pleat, lift: p.lift, lap: p.lap, narrow: p.narrow, placket: p.placket, base: p.base, count: p.count, outline: p.outline, kinds: p.kinds, edges: p.edges.map(e => ({ name: e.name, kind: e.kind, len: polyLen(e.pts), pts: e.pts })) })),
     };
   }
 }

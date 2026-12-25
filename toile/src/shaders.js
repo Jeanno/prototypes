@@ -87,7 +87,7 @@ const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain
 
 /** Woven cloth: print, weave, seams, hems and stitching, all in pattern space. */
 export const CLOTH = HEAD + IN + OUT + LIGHT + /* glsl */`
-uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem;
+uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem, uPlacket; uniform vec4 uPocket; uniform float uPockets;
 float band(float x, float c, float w) { float f = abs(fract(x - c + .5) - .5), a = max(fwidth(x), 1e-5); return mix(clamp((w - f) / a + .5, 0., 1.), 2. * w, smoothstep(.35, 1., a)); }
 vec3 sett(vec3 c, float t) {
   vec3 lo = c1 * .45;
@@ -119,16 +119,24 @@ float weave(vec2 p) {
   return 0.;
 }
 /** Relief in millimetres from seams, hems and top-stitching. */
-float relief(vec2 e) {
+float relief(vec2 e, float hw) {
   float s = e.x * 1000., h = e.y * 1000., r = 0.;
   r -= .9 * exp(-s * s / 1.6) ; r += .35 * smoothstep(9., 5., s);
-  if (uStitch > .5) r += .5 * smoothstep(20.5, 19.5, h);
+  if (uStitch > .5) r += .5 * smoothstep(hw + 2.5, hw + 1.5, h);
+  return r;
+}
+/** Shirt fronts: x = how far inside the placket's fold line, y = inside the edge of the chest pocket, in mm. */
+vec2 front(float side) {
+  float x = vUv.x * side; vec2 r = vec2(uPlacket * 2000. - (x + uPlacket) * 1000., -99.);
+  if (side < 0.) r.x = -99.; // the lower front is hemmed plainly
+  if (uPockets > (side > 0. ? .5 : 1.5)) { vec2 q = vec2(abs(x - uPocket.x), uPocket.y - vUv.y) * 1000.; float w = uPocket.z * 1000., l = uPocket.w * 1000.; r.y = min(min(w - q.x, q.y), (l - q.y - q.x * .3) * .958); }
   return r;
 }
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
-  bool tr = vTrim > .5; vec3 alb = tr ? cTrim : print(vTex);
+  bool tr = vTrim > .5 && vTrim < 1.5, plk = vTrim > 1.5 && vTrim < 3.5; vec2 E = vEdge; float hw = vTrim > 1.5 ? vTrim > 4.5 ? 5. : 7. : 18.; vec2 fr = vec2(-99.); if (plk) { E.y = vHem; fr = front(vTrim < 2.5 ? 1. : -1.); } // on shirt fronts only the bottom is a hem
+  vec3 alb = tr ? cTrim : print(vTex);
   // flat braid sewn on along the hem: stripes 7 mm wide, 14 mm apart, the lowest 26 mm up
   float hb = vHem * 1000. - 29.5, hr = floor(hb / 14. + .5), ha = fwidth(vHem) * 1000. + 1e-4; if (!tr && uSide > 0. && hr >= 0. && hr < uHem) alb = mix(alb, cHem, clamp((3.5 - abs(hb - hr * 14.)) / ha + .5, 0., 1.));
   // tangent frame from the pattern itself
@@ -136,15 +144,19 @@ void main() {
   float e = max(px * .5, .0002), k = uDepth * smoothstep(.0011, .00025, px), w0 = weave(vUv); vec2 dw = vec2(weave(vUv + vec2(e, 0)), weave(vUv + vec2(0, e))) - w0;
   vec3 Nd = N - (T * dw.x + B * dw.y) * k * .16 * min(1., .0003 / e);
   // stitched relief, by screen differences of the seam distances
-  float r0 = relief(vEdge); vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
+  float r0 = relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y); vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
   Nd = normalize(Nd - g);
   alb *= 1. + k * w0 * .07;
-  float s = vEdge.x * 1000., h = vEdge.y * 1000., aa = px * 1000.;
+  float s = vEdge.x * 1000., h = E.y * 1000., aa = px * 1000.;
   alb *= 1. - .5 * uCon * smoothstep(.9 + aa * .5, .2, s); // the seam line itself
   // top-stitching: dashes 3 mm long
   float along = dot(vUv, normalize(vec2(-dFdy(vEdge.x + vEdge.y) * 0. + 1., 1.))) * 1000., dash = smoothstep(.12, .2, abs(fract(along / 3.4) - .5));
-  float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - (tr ? 4. : 18.))));
+  float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - (tr ? 4. : hw))));
   if (tr) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - 4.)));
+  float dn = smoothstep(.12, .2, abs(fract(vUv.y * 1000. / 3.4) - .5));
+  if (plk && uStitch > .5) { float w = .5 + aa * .5, a = max(smoothstep(w, .2, abs(fr.x - 5.)), smoothstep(w, .2, abs(fr.x - uPlacket * 2000. + 5.))), b = max(smoothstep(w, .2, abs(fr.y - 2.5)), fr.y > 0. ? smoothstep(w, .2, abs((uPocket.y - vUv.y) * 1000. - 24.)) : 0.); line = max(line, max(a, b)); if (a > .01) dash = dn; }
+  if (plk) alb *= 1. - .4 * uCon * max(smoothstep(.7 + aa * .5, .1, abs(fr.x)), smoothstep(.7 + aa * .5, .1, abs(fr.y)));
+  if (vTrim > 1.5 && vTrim < 2.5) alb *= 1. - .45 * uCon * smoothstep(1.6 + aa * .5, .6, uPlacket * 2000. - fr.x); // the edge that lies on top
   alb = mix(alb, cThread, line * mix(dash, .6, smoothstep(.5, 1.5, aa)) * (tr ? .75 : .7));
   alb = mix(alb, tr ? cTrim * .35 : c1 * .3, uCon * .8 * smoothstep(3.4 + aa * .5, 2.6, h)); // bound edge
   if (uSide < 0.) alb *= .9;
@@ -209,7 +221,7 @@ void main() {
 export const PLAIN = HEAD + IN + OUT + LIGHT + /* glsl */`
 uniform vec3 c1, c2; uniform float uRough, uSheen, uGloss, uSide;
 void main() {
-  vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide, alb = c1;
+  vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide, alb = vPart > 1.5 ? c2 : vPart > .5 ? c1 * .2 : c1;
   vec3 col = shade(vP, N, V, alb, uRough, uSheen, uGloss, .15, 0.);
   emit(study(vP, N, V, col, 0.), N, uId);
 }`;
