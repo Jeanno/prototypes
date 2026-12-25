@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=cf2e80245d';
-import { Shoe, SHOES } from './shoes.js?v=cf2e80245d';
-import { Hat } from './hats.js?v=cf2e80245d';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=cf2e80245d';
+import { smooth, lerp } from './math.js?v=4db8d55a50';
+import { Shoe, SHOES } from './shoes.js?v=4db8d55a50';
+import { Hat } from './hats.js?v=4db8d55a50';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=4db8d55a50';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };
@@ -93,18 +93,20 @@ export class View {
 
   /** Puts a pair of shoes on the current body, or takes them off. */
   shoes(type, skin) {
-    if (this.pair) for (const q of this.pair) { q.mesh.removeFromParent(); q.geo.dispose(); q.mesh.material.dispose(); }
+    const same = this.pair?.type === type && this.pair; // a new fit of the same shoes keeps its material: making another holds the page up while its shader is built
+    if (this.pair) for (const q of this.pair) { q.mesh.removeFromParent(); q.geo.dispose(); if (!same) q.mesh.material.dispose(); }
     this.dollMat.uniforms.uShod.value = type ? 1 : 0; this.pair = type ? ['L', 'R'].map((s, i) => {
       const shoe = new Shoe(this.body, s, type), geo = new THREE.BufferGeometry(); this.attr(geo, 'position', shoe.pos, 3, true); this.attr(geo, 'normal', shoe.nrm, 3, true); for (const [k, n] of [['uv', 2], ['tex', 2], ['edge', 2], ['part', 1], ['trim', 1]]) this.attr(geo, k, shoe[k], n); geo.setIndex(new THREE.BufferAttribute(shoe.index, 1));
-      const c = { ...SHOES[type].skin, ...skin }, mesh = new THREE.Mesh(geo, this.mat(SHOE, { c1: rgb(c.c1), c2: rgb(c.c2), c3: rgb(c.c3), c4: rgb(c.c4), cLace: rgb(c.lace), cLining: rgb(c.lining), uLeather: SHOES[type].leather ? 1 : 0, uCon: 1, uId: 20 + i * 4 }, { side: THREE.DoubleSide })); mesh.frustumCulled = false; this.scene.add(mesh); return { shoe, geo, mesh };
-    }) : null; if (this.feet) this.step(this.feet); this.touch();
+      const c = { ...SHOES[type].skin, ...skin }, mesh = new THREE.Mesh(geo, same ? same[i].mesh.material : this.mat(SHOE, { c1: rgb(c.c1), c2: rgb(c.c2), c3: rgb(c.c3), c4: rgb(c.c4), cLace: rgb(c.lace), cLining: rgb(c.lining), uLeather: SHOES[type].leather ? 1 : 0, uCon: 1, uId: 20 + i * 4 }, { side: THREE.DoubleSide })); mesh.frustumCulled = false; this.scene.add(mesh); return { shoe, geo, mesh };
+    }) : null; if (this.pair) this.pair.type = type; if (same) this.dye({ ...SHOES[type].skin, ...skin }); if (this.feet) this.step(this.feet); this.touch();
   }
   /** Puts a hat on the current body, or takes it off. Drawn as cloth, so it takes the same fabrics and prints. */
   hat(type, params) {
-    if (this.cap) { for (const m of this.cap.group.children) m.material.dispose(); this.cap.group.removeFromParent(); this.cap.geo.dispose(); this.cap = null; } if (!type) { this.touch(); return; }
+    const same = this.cap?.type === type && this.cap.group.children.map(m => m.material);
+    if (this.cap) { if (!same) for (const m of this.cap.group.children) m.material.dispose(); this.cap.group.removeFromParent(); this.cap.geo.dispose(); this.cap = null; } if (!type) { this.touch(); return; }
     const hat = new Hat(this.body, type, params), geo = new THREE.BufferGeometry(); this.attr(geo, 'position', hat.pos, 3, true); this.attr(geo, 'normal', hat.nrm, 3, true); for (const [k, n] of [['uv', 2], ['tex', 2], ['edge', 2], ['trim', 1]]) this.attr(geo, k, hat[k], n); geo.setIndex(new THREE.BufferAttribute(hat.index, 1));
-    const f = this.mat(CLOTH, { ...CLOTH_U(), uId: 40 }), b = this.mat(CLOTH, { ...CLOTH_U(), uSide: -1, uId: 40 }, { side: THREE.BackSide }); for (const k in CLOTH_U()) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
-    const group = new THREE.Group().add(new THREE.Mesh(geo, f), new THREE.Mesh(geo, b)); for (const m of group.children) m.frustumCulled = false; this.extras.add(group); this.cap = { hat, geo, group, u: f.uniforms }; if (this.headM) this.nod(this.headM); this.touch();
+    const [f, b] = same || [this.mat(CLOTH, { ...CLOTH_U(), uId: 40 }), this.mat(CLOTH, { ...CLOTH_U(), uSide: -1, uId: 40 }, { side: THREE.BackSide })]; if (!same) for (const k in CLOTH_U()) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
+    const group = new THREE.Group().add(new THREE.Mesh(geo, f), new THREE.Mesh(geo, b)); for (const m of group.children) m.frustumCulled = false; this.extras.add(group); this.cap = { type, hat, geo, group, u: f.uniforms }; if (this.headM) this.nod(this.headM); this.touch();
   }
   nod(M) { this.headM = M; if (!this.cap) return; const { hat, geo } = this.cap; hat.pose(M); geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true; }
   dyeHat(m) { if (this.cap) this.paint(this.cap.u, m); }
