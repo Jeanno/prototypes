@@ -1,5 +1,5 @@
-import { qmul, qinv, qrot, qpow, euler, qaxis, norm, orth, cross, dot, len, sub, add, mul, clamp, qid } from './math.js?v=3662b9eec3';
-import { clonePose } from './pose.js?v=3662b9eec3';
+import { qmul, qinv, qrot, qpow, euler, qaxis, norm, orth, cross, dot, len, sub, add, mul, clamp, qid } from './math.js?v=bde93bc2ff';
+import { clonePose } from './pose.js?v=bde93bc2ff';
 
 /** Draggable joints: what to call them and which turn sliders they get. */
 export const GRIPS = {
