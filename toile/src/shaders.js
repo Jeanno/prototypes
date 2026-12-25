@@ -87,7 +87,7 @@ const IN = /* glsl */`in vec3 vP, vN; in vec2 vUv, vTex, vEdge; in float vStrain
 
 /** Woven cloth: print, weave, seams, hems and stitching, all in pattern space. */
 export const CLOTH = HEAD + IN + OUT + LIGHT + /* glsl */`
-uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem, uPlacket; uniform vec4 uPocket; uniform float uPockets; uniform vec3 uSlant; uniform float uPiping, uBand, uRib;
+uniform vec3 c1, c2, c3, cTrim, cThread, cHem; uniform int uPrint, uWeave; uniform float uScale, uShift, uRough, uSheen, uGloss, uDepth, uAlpha, uSide, uStitch, uCon, uSeed, uHem, uPlacket; uniform vec4 uPocket; uniform float uPockets; uniform vec4 uSlant; uniform float uPiping, uPressed, uBand, uRib;
 float band(float x, float c, float w) { float f = abs(fract(x - c + .5) - .5), a = max(fwidth(x), 1e-5); return mix(clamp((w - f) / a + .5, 0., 1.), 2. * w, smoothstep(.35, 1., a)); }
 vec3 sett(vec3 c, float t) {
   vec3 lo = c1 * .45;
@@ -145,8 +145,8 @@ vec2 front(float side) {
   if (uPockets > (side > 0. ? .5 : 1.5)) { vec2 q = vec2(abs(x - uPocket.x), uPocket.y - vUv.y) * 1000.; float w = uPocket.z * 1000., l = uPocket.w * 1000.; r.y = min(min(w - q.x, q.y), (l - q.y - q.x * .3) * .958); }
   return r;
 }
-/** A qipao's front laps over from the middle of the neck to the right armhole: how far inside that edge, in mm. uSlant: its height at the neck, how far out it runs, how far it falls. */
-float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSlant.y; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (.7 + .3 * t * t) - vUv.y) / sqrt(1. + pow(k * (.7 + .9 * t * t), 2.)) * 1000.; }
+/** A qipao's front laps over from the middle of the neck to the right armhole: how far inside that edge, in mm. uSlant: its height at the neck, how far out it runs, how far it falls, and how much of the fall is even (the rest comes near the arm). */
+float slant() { float t = clamp(-vUv.x / uSlant.y, 0., 1.2), k = uSlant.z / uSlant.y, a = uSlant.w, b = 1. - a; return vUv.x > 0. ? 99. : (uSlant.x - uSlant.z * t * (a + b * t * t) - vUv.y) / sqrt(1. + pow(k * (a + 3. * b * t * t), 2.)) * 1000.; }
 void main() {
   vec3 V = normalize(cameraPosition - vP), N = normalize(vN) * uSide; float px = max(length(fwidth(vUv)), 1e-6);
   if (uAlpha < 1.) { float a = mix(uAlpha, 1., pow(1. - abs(dot(N, V)), 2.) * .8); a = min(1., a + .3 * smoothstep(.02, .018, vEdge.y)); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(.06711056, .00583715)))) > a) discard; }
@@ -165,8 +165,10 @@ void main() {
   float bd = uSide > 0. ? body ? abs(vEdge.y - uBand) * 1000. : 99. : 99.;
   if (ribbed) kt = ribbing(vTrim > 10.5 ? vTex.x : vEdge.y < uBand ? vEdge.y : vUv.x, px); else if (uWeave > 6) kt = knitting(vUv, uWeave == 8, px);
   if (uWeave > 6 && !ribbed) kt *= uDepth; kt.x -= 1.2 * exp(-bd * bd / 1.5);
+  // school uniforms are ironed flat: a sharp fold down the middle of the front, the back and the top of each sleeve
+  float px0 = abs(vUv.x) * 1000., press = uPressed > .5 && (vTrim < .5 || vTrim > 5.5) ? (vTrim < .5 ? 3. : 1.7) * exp(-px0 / 7.) * uSide : 0.;
   // stitched relief, by screen differences of the seam distances
-  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl); vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
+  float r0 = kt.x + relief(E, hw) + .5 * smoothstep(-.4, .6, fr.x) + .5 * smoothstep(-.4, .6, fr.y) + .7 * smoothstep(-.4, .6, sl) + press; vec2 dr = vec2(dFdx(r0), dFdy(r0)); vec3 g = (q1 * dr.x + q2 * dr.y) / max(abs(dot(p1, q1)), 1e-12) * .001; g *= min(1., .9 / max(length(g), 1e-4));
   Nd = normalize(Nd - g);
   alb *= 1. + k * w0 * .07; alb *= 1. - .42 * kt.y; alb *= 1. - .3 * uCon * smoothstep(1.4 + aa0(px), .3, bd); if (body) alb *= 1. - .4 * uCon * smoothstep(1.1 + aa0(px), .2, abs(fr.y));
   float s = vEdge.x * 1000., h = E.y * 1000., aa = px * 1000.;
@@ -175,6 +177,8 @@ void main() {
   float along = dot(vUv, normalize(vec2(-dFdy(vEdge.x + vEdge.y) * 0. + 1., 1.))) * 1000., dash = smoothstep(.12, .2, abs(fract(along / 3.4) - .5));
   float line = 0.; if (uStitch > .5) line = max(uStitch > 1.5 ? max(smoothstep(.55 + aa * .5, .25, abs(s - 3.)), smoothstep(.55 + aa * .5, .25, abs(s - 8.))) : 0., smoothstep(.5 + aa * .5, .2, abs(h - (tr ? 4. : hw))));
   if (tr) line = max(line, smoothstep(.5 + aa * .5, .2, abs(h - 4.)));
+  // sewn twice: a second row along every free edge, and two along the slanted opening
+  if (uPressed > .5 && uStitch > .5) { float w = .5 + aa * .5; line = max(line, smoothstep(w, .2, abs(h - (hw < 6. ? 1.8 : hw - 6.)))); line = max(line, max(smoothstep(w, .2, abs(sl - 3.)), smoothstep(w, .2, abs(sl - 9.)))); }
   float dn = smoothstep(.12, .2, abs(fract(vUv.y * 1000. / 3.4) - .5));
   if (plk && uStitch > .5) { float w = .5 + aa * .5, a = max(smoothstep(w, .2, abs(fr.x - 5.)), smoothstep(w, .2, abs(fr.x - uPlacket * 2000. + 5.))), b = max(smoothstep(w, .2, abs(fr.y - 2.5)), fr.y > 0. ? smoothstep(w, .2, abs((uPocket.y - vUv.y) * 1000. - 24.)) : 0.); line = max(line, max(a, b)); if (a > .01) dash = dn; }
   if (plk) alb *= 1. - .4 * uCon * max(smoothstep(.7 + aa * .5, .1, abs(fr.x)), smoothstep(.7 + aa * .5, .1, abs(fr.y)));
