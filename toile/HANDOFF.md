@@ -176,7 +176,7 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 
 - In a twirl (`quick` in `poses.js`) only while no cloth is crossed (`C.nHit`), as a cape tangles in long steps. Not used while a pose changes or while cloth is pulled, nor in a frame where a limb moves over 10 cm (5 cm with thin fabrics).
 - Twirl, share of real speed: gown 86 to 90% before, 99 to 101% after; with a cape 47% and 99%.
-- The first seconds are still slow, until the switch and the re-cut.
+- The first seconds are still slow, until the switch and the re-cut. Frames count towards both by how far over they are (`tried` in `worker.js`): one at 31 ms counts four times one at 15.5. Only frames that are slow themselves count (`Math.min(cost, d)`); going by the average alone, one slow frame at the start had a dress re-cut from 18,348 to 10,122 drawn points for nothing.
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
 
@@ -238,7 +238,7 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
-4. **Full outfits are still slow for the first few seconds of any motion** (a gown with a cape starts a twirl at 51%). Next steps: body posing and surface building in their own workers, then the solver on the graphics card.
+4. **Full outfits are still slow for the first few seconds of any motion** (after dressing, a coat outfit takes 1 to 1.5 s to reach full speed, a gown with a cape 1 s in the walk and 4 s in a twirl). Next steps: body posing and surface building in their own workers, then the solver on the graphics card.
 5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
 6. In a strong wind (5 of 9) a gown still wraps itself round the turning doll. At 2.5 it now flares.
 7. Dragging the Ease slider very fast from loose to tight can still tangle a shirt, as it recuts in place; any preset, reset or undo clears it.

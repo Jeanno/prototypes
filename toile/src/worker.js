@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=e669e24a1b';
+import { Engine } from './engine.js?v=717b153da3';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
@@ -38,8 +38,8 @@ export function host(post) {
     const d = (performance.now() - t) / E.span; if (live && !E.aside && !E.refining) cost = cost ? cost * .9 + d * .1 : d; // neither the hidden stage nor cutting says how fast the clothes can move
     if (!live) { playing = false; if (!E.hidden) send(); post({ t: 'rest' }); return; }
     const now = performance.now(); due = now - due > 60 ? now : due + E.span * 1000 / 60; timer = soon(E.hidden || E.same ? 5 : due - now); // out of sight nothing has to keep time // by the clock, so that late frames do not add up
-    // too slow: first longer steps, which cannot be seen, then clothes cut from larger pieces
-    tried = live && !E.quiet && cost > (E.twice ? 15.5 : 11) ? tried + E.span : 0; if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) tried = cost = 0;
+    // too slow: first longer steps, which cannot be seen, then clothes cut from larger pieces; sooner the further behind, but not for a single slow frame
+    const over = Math.min(cost, d) / (E.twice ? 15.5 : 11); tried = !live || E.quiet ? 0 : over > 1 ? tried + E.span * Math.min(4, over * over) : Math.max(0, tried - E.span * 2); if (tried > 40 && !E.twice && E.phase === 'live') { E.twice = true; tried = cost = 0; } else if (tried > 150 && E.lighten(cost)) tried = cost = 0;
   }
   function go() { playing = true; if (!timer) timer = setTimeout(loop, 0); }
 
