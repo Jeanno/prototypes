@@ -108,6 +108,16 @@ The front neckline has to be 6 to 7.5 cm deep: at 4.5 the front rides up in a fo
 
 On the page the gown is also re-cut into fewer pieces mid-twirl by `lighten()`, and there `guard()` undid the limit. It put a tangled patch back shifted by the patch's mean motion. A patch right round the waist shifts by about 0 while the body turns under it, so it lost up to 1.3 cm a frame and ended on the far side of the body. It now goes back turned as well as shifted: the worst waist point stays within 3 cm instead of over 20. Test twirls with `lighten(36)` called mid-motion; without it the checks miss this.
 
+**Skirts flare in a twirl instead of winding round the legs.** Points of cloth were capped at 3.3 m/s in the room. The doll turned 330° (5.76 rad) a second, so cloth 57 cm from its axis was already at the cap: 5.76 × 0.57 = 3.3. No skirt could flare wider, and a train beyond that was braked and wound itself up. Still air and the cloth's own damping braked it too.
+
+| Now | Where |
+|---|---|
+| `Cloth.turning()` measures how fast the clothes turn as a whole. The cap and the damping act on speed relative to that turn, and the air goes round at the same rate | `cloth.js`, `blow()` in `wind.js` |
+| The doll turns about the middle of its body. It turned about the hip joint, 7 cm further back, so the skirt swung to one side | `twirl` in `poses.js` |
+| 240° a second, was 330°: without the cap a gown at 330° stood out 1.5 m, and one with a cape tangled | the same |
+
+Gown with a cape after 15 to 20 seconds: no crossed edges and 20 ms a frame, was 62 ms. A share of the turn below 1 for the air (.25 to .85 were tried) winds the train up again.
+
 **Skin through a bodice in a twirl.** Two causes:
 
 | Cause | Fix |
@@ -164,7 +174,8 @@ Share of real speed in the walk, on the page, about 7 and 15 seconds after the c
 | Gown, cloak | 45%, 61% | 101%, 99% |
 | Sweater, trousers, coat, scarf | 65%, 77% | 101%, 102% |
 
-- Not used in a twirl (`quick` in `poses.js`; the gown tangled), while a pose changes or while cloth is pulled, nor in a frame where a limb moves over 10 cm (5 cm with thin fabrics).
+- In a twirl (`quick` in `poses.js`) only while no cloth is crossed (`C.nHit`), as a cape tangles in long steps. Not used while a pose changes or while cloth is pulled, nor in a frame where a limb moves over 10 cm (5 cm with thin fabrics).
+- Twirl, share of real speed: gown 86 to 90% before, 99 to 101% after; with a cape 47% and 99%.
 - The first seconds are still slow, until the switch and the re-cut.
 - `TWICE=1` before any check runs it with the longer steps.
 - The page opens on one garment at a time. A page test of an outfit must set `toile.app.S.view = 'outfit'` first, or each `wear()` replaces the last.
@@ -227,9 +238,9 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 1. Phones and slower computers are untested; `lighten()` has only run on this Mac.
 2. **Look at https://aki-maron.site/skirt/**, sent as something to look at; the purpose was not stated. The owner has agreed to accepting its generative AI notice. On 24 December 2026 the cloud session's network settings blocked the site, so it has still not been read.
 3. Not tested on a real phone, in Safari or in Firefox. The live page has not been opened either, only the same files served locally.
-4. **Full outfits are still slow in a twirl**, and for the first few seconds of any motion. Next steps: body posing and surface building in their own workers, then the solver on the graphics card.
+4. **Full outfits are still slow for the first few seconds of any motion** (a gown with a cape starts a twirl at 51%). Next steps: body posing and surface building in their own workers, then the solver on the graphics card.
 5. Weak spots: a robe with crossed arms tangles a little (about 3% of edges); cloth moving in wind or a motion uses the coarser mesh.
-6. The hanfu still loses an arm in a twirl at 160% speed (`limbs.mjs twirl hanfu 1.6`).
+6. In a strong wind (5 of 9) a gown still wraps itself round the turning doll. At 2.5 it now flares.
 7. Dragging the Ease slider very fast from loose to tight can still tangle a shirt, as it recuts in place; any preset, reset or undo clears it.
 9. No overalls or armour yet. Hats are stiff: they follow the head and do not react to wind, hoods or being pulled.
 

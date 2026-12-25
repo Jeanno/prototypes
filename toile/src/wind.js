@@ -54,7 +54,7 @@ export class Wind {
     const { x, v, w, n, tri, acc, gust, time, frames } = C, wind = this.now ||= [0, 0, 0], ease = 1 - Math.exp(-dt / RISE); for (let k = 0; k < 3; k++) wind[k] += (C.wind[k] - wind[k]) * ease;
     if (!Math.hypot(...C.wind) && Math.hypot(...wind) < .05) wind.fill(0); const W = Math.hypot(...wind), { F, K, lee, area } = this, ex = W ? wind[0] / W : 0, ez = W ? wind[2] / W : 1, V = W ? field() : null;
     if (W && frames % 4 === 0) this.shelter(C, ex, ez); this.blown += W * dt; F.fill(0); K.fill(0);
-    const I = gust * (.6 - .2 * gust), far = this.blown, mean = W ? W * Math.max(.2, 1 + .9 * I * eddy(V, time * .17, 3.3, 7.7)[0]) : 0;
+    const turn = C.spin, I = gust * (.6 - .2 * gust), far = this.blown, mean = W ? W * Math.max(.2, 1 + .9 * I * eddy(V, time * .17, 3.3, 7.7)[0]) : 0;
     for (let t = 0; t < tri.length; t += 3) {
       const A = tri[t] * 3, B = tri[t + 1] * 3, D = tri[t + 2] * 3, ux = x[B] - x[A], uy = x[B + 1] - x[A + 1], uz = x[B + 2] - x[A + 2], px = x[D] - x[A], py = x[D + 1] - x[A + 1], pz = x[D + 2] - x[A + 2];
       let nx = uy * pz - uz * py, ny = uz * px - ux * pz, nz = ux * py - uy * px; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1e-9); nx *= l; ny *= l; nz *= l; let a = 0, b = 0, c = 0;
@@ -62,6 +62,7 @@ export class Wind {
         const s = (lee[tri[t]] + lee[tri[t + 1]] + lee[tri[t + 2]]) / 3, X = x[A] - ex * far, Y = x[A + 1], Z = x[A + 2] - ez * far, g = I * W; eddy(V, X, Y, Z); const g0 = T[0], g1 = T[1], g2 = T[2]; eddy(V, X / .22 + 9, Y / .22, Z / .22);
         a = (ex * mean + g * (g0 * .8 + T[0] * .5)) * s; b = g * (g1 * .8 + T[1] * .5) * .6 * s; c = (ez * mean + g * (g2 * .8 + T[2] * .5)) * s;
       }
+      a += turn * ((x[A + 2] + x[B + 2] + x[D + 2]) / 3 - C.axis[1]); c -= turn * ((x[A] + x[B] + x[D]) / 3 - C.axis[0]);
       a -= (v[A] + v[B] + v[D]) / 3; b -= (v[A + 1] + v[B + 1] + v[D + 1]) / 3; c -= (v[A + 2] + v[B + 2] + v[D + 2]) / 3;
       const sp = Math.sqrt(a * a + b * b + c * c), vn = a * nx + b * ny + c * nz, q = AIR * area[t / 3] / 6, kn = q * PRESS * ((1 - TILT) * Math.abs(vn) + TILT * sp), kt = q * SKIN * sp, f = (kn - kt) * vn, fx = nx * f + a * kt, fy = ny * f + b * kt, fz = nz * f + c * kt;
       F[A] += fx; F[A + 1] += fy; F[A + 2] += fz; F[B] += fx; F[B + 1] += fy; F[B + 2] += fz; F[D] += fx; F[D + 1] += fy; F[D + 2] += fz; K[tri[t]] += kn; K[tri[t + 1]] += kn; K[tri[t + 2]] += kn;

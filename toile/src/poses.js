@@ -1,4 +1,4 @@
-import { lerp, smooth } from './math.js?v=11bc4ecaf1';
+import { lerp, smooth } from './math.js?v=e669e24a1b';
 
 // arm: [upper arm, forearm], leg: [thigh, shin]. Directions, see Rig.build. With level, legs are aimed from the floor's
 // point of view, so a hip can drop or turn and the feet stay where they are: x -.06 brings both feet nearly together.
@@ -62,8 +62,9 @@ export const MOTIONS = {
     return rig.build({ level: true, pelvis: [7, -8 * C(a), 4 * S(a)], waist: [1, 8 * C(a), -4 * S(a)], chest: [1, 9 * C(a), -1 * S(a)], neck: [-4, -4 * C(a), 0], head: [-3, -5 * C(a), 0], legL: L.leg, legR: R.leg, footL: L.foot, footR: R.foot, armL: arm(a - TAU / 4), armR: arm(a + TAU / 4), hand: [-8, 0, 0], curl: .32 });
   } },
   twirl: { name: 'Twirl', quick: true, pose(rig, t) {
-    const w = Math.min(1, t / 1.6), k = w * w * (3 - 2 * w), yaw = (t - 1.6 * Math.min(1, t / 1.6) * .5) * 330 * k, arms = .6 * k;
-    return rig.build({ pelvis: [0, yaw % 360, 0], chest: [-5, 0, 0], head: [-3, 0, 4], arm: [[.36 + arms * 1.2, -1 + arms * 1.35, .12 + arms * .3], [.2 + arms * .7, -1 + arms * 1.35, .34 + arms * .5]], legL: [[-.04, -1, .03], [-.06, -1, -.04]], legR: [[-.05, -1, .16], [.02, -1, -.2]], hand: [-10, 0, 0], footR: [14, 14, 0], footL: [0, 8, 0], curl: .12 });
+    const w = Math.min(1, t / 1.6), k = w * w * (3 - 2 * w), yaw = (t - 1.6 * Math.min(1, t / 1.6) * .5) * 240 * k, arms = .6 * k, r = yaw / 360 * TAU;
+    // about the middle of the body, which is ahead of the hip joint
+    return rig.build({ offset: [-.07 * S(r), 0, .07 - .07 * C(r)], pelvis: [0, yaw % 360, 0], chest: [-5, 0, 0], head: [-3, 0, 4], arm: [[.36 + arms * 1.2, -1 + arms * 1.35, .12 + arms * .3], [.2 + arms * .7, -1 + arms * 1.35, .34 + arms * .5]], legL: [[-.04, -1, .03], [-.06, -1, -.04]], legR: [[-.05, -1, .16], [.02, -1, -.2]], hand: [-10, 0, 0], footR: [14, 14, 0], footL: [0, 8, 0], curl: .12 });
   } },
   sway: { name: 'Sway', pose(rig, t) {
     // the weight goes from foot to foot: the hips travel over feet that stay put, and the free knee softens
