@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=f5d1905af4';
-import { Draft, curve, polyLen } from './pattern.js?v=f5d1905af4';
-import { flat, scarf, apron, along } from './draped.js?v=f5d1905af4';
-import { creases } from './creases.js?v=f5d1905af4';
-import { Near } from './flesh.js?v=f5d1905af4';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=eb3270f8db';
+import { Draft, curve, polyLen } from './pattern.js?v=eb3270f8db';
+import { flat, scarf, apron, along } from './draped.js?v=eb3270f8db';
+import { creases } from './creases.js?v=eb3270f8db';
+import { Near } from './flesh.js?v=eb3270f8db';
 
 const PI = Math.PI;
 
@@ -96,7 +96,7 @@ export const sizing = F => ({ tall: F.m.height / 1.594, arm: F.armLen / .4885 })
  */
 function bodice(D, F, o) {
   const { m } = F, gap = o.gap;
-  const ys = m.underarm - cm(o.drop ?? 1.5) - .01, loopA = F.circ(ys);
+  const bare = !o.sleeve && !o.open && o.drop == null, ys = m.underarm - cm(o.drop ?? (bare ? 3 : 1.5)) - .01, loopA = bare ? lerp(F.circ(ys), F.circ(ys - .05), .8) : F.circ(ys); // at the armpit the loop takes in the start of the arm: a sleeveless side seam cut to it stands out in a point; the gown's armhole (drop: 4) is clear of it
   const C = loopA + cm(o.ease), hwA = C / 4;
   // necklines and cut-in armholes are given for shoulders 31 cm apart at the joints; on narrower ones both keep their share, or straps thin out
   const inset = cm(o.shoulder || 0) * (o.shoulder < 0 ? Math.min(1, F.S[0] / .155) : 1), seam = F.S[0] + .008 + inset - F.hpsX, part = Math.min(1, seam / (.163 + cm(o.shoulder || 0) - F.hpsX));
@@ -108,7 +108,7 @@ function bodice(D, F, o) {
   const hem = seat ? seat - cm(o.blouse ?? 1.4) : o.waistSeam ? Math.min(m.waist.y + cm(o.rise || 0), ys - .065) : Math.max(F.hps - cm(o.length), .015);
   const wy = m.waist.y, hy = m.hips.y;
   // half-widths down the side seam
-  const need = y => (y > m.crotch ? F.circ(y) : F.circ(m.crotch)) / 4;
+  const need = y => Math.min(y > m.crotch ? F.circ(y) : F.circ(m.crotch), bare && y > ys - .05 ? loopA : 9) / 4;
   const half = y => {
     const e = cm(o.ease) / 4, flare = cm(o.flare || 0) / 4;
     if (o.tuckY) return lerp(hwA, Math.min(hwA, need(o.tuckY) * 1.1), smooth(ys - .02, hem + .02, y)); // taken in, so only a little is left to gather
@@ -545,7 +545,7 @@ export const GARMENTS = {
   tee: { name: 'T-shirt', slot: 'top', layer: 2, fabric: 'jersey', params: [R('length', 'Length', 40, 95, 1), FITS, R('sleeve', 'Sleeve', 8, 62, 1), R('neck', 'Neckline', 5, 20, 1)],
     def: { length: 60, ease: 12, sleeve: 20, neck: 9, neckWide: 3.2, sleeveEase: 7, shoulder: .5, cap: .95 } },
   tank: { name: 'Tank', slot: 'top', layer: 2, fabric: 'jersey', params: [R('length', 'Length', 34, 90, 1), FITS, R('neck', 'Neckline', 8, 24, 1)],
-    def: { length: 58, ease: 3, sleeve: 0, neck: 15, neckBack: 9, neckWide: 4.2, shoulder: -3, shape: .8, drop: 1.5 } },
+    def: { length: 58, ease: 3, sleeve: 0, neck: 15, neckBack: 9, neckWide: 4.2, shoulder: -3, shape: .8 } },
   shirt: { name: 'Button-up shirt', slot: 'top', layer: 2, fabric: 'cotton', params: [R('length', 'Length', 45, 100, 1), FITS, UNDONE, R('sleeve', 'Sleeve', 14, 64, 1), R('fall', 'Collar', 4, 9, .5)],
     def: { ...BUTTONED, length: 65, ease: 20, sleeve: 59, cuff: 6, neck: 7, neckWide: .4, neckBack: 1.2, sleeveEase: 6, shoulder: 1, collar: 'shirt', fall: 5.5, tail: 6, undone: 1, pockets: 1 } },
   flannel: { name: 'Flannel shirt', slot: 'top', layer: 2, fabric: 'flannel', params: [R('length', 'Length', 50, 100, 1), FITS, UNDONE, R('sleeve', 'Sleeve', 14, 66, 1), R('fall', 'Collar', 4, 9, .5)],

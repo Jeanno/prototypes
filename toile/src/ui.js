@@ -1,4 +1,4 @@
-import { t, fill, inside, words, attribute } from './i18n.js?v=f5d1905af4';
+import { t, fill, inside, words, attribute } from './i18n.js?v=eb3270f8db';
 
 /** h('button.big', {id, onclick, ...}, children): a small element builder. Text, titles and aria-labels are given in English and shown in the page's language; where: see t() in i18n.js. */
 export function h(tag, props = {}, ...kids) {

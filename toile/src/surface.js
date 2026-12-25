@@ -1,6 +1,6 @@
-import { smooth } from './math.js?v=f5d1905af4';
-import { Border } from './pattern.js?v=f5d1905af4';
-import { triPoint, R as At } from './cloth.js?v=f5d1905af4';
+import { smooth } from './math.js?v=eb3270f8db';
+import { Border } from './pattern.js?v=eb3270f8db';
+import { triPoint, R as At } from './cloth.js?v=eb3270f8db';
 const SINK = .008, PULL = 9, PUSH = 22, NEAR = .2; // how fast creases flatten under tension and deepen where cloth is pushed together
 const CLEAR = .002, LIFT = .008, SHOD = .014, LACE = .005, LAP = .0015, OVER = .012, HEM = .01; // m off the skin, and the most a drawn point is moved for it; the same for cloth behind its waistband, and how far below the band it starts
 
