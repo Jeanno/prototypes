@@ -1,7 +1,7 @@
-import { FABRICS } from './fabrics.js?v=a6bb2949c3';
-import { GARMENTS } from './garments.js?v=a6bb2949c3';
-import { SHOES } from './shoes.js?v=a6bb2949c3';
-import { HATS } from './hats.js?v=a6bb2949c3';
+import { FABRICS } from './fabrics.js?v=d1942977fe';
+import { GARMENTS } from './garments.js?v=d1942977fe';
+import { SHOES } from './shoes.js?v=d1942977fe';
+import { HATS } from './hats.js?v=d1942977fe';
 
 export const SLOTS = [['top', 'Tops and dresses'], ['bottom', 'Skirts and trousers'], ['over', 'Outer layer'], ['waist', 'Waist'], ['neck', 'Neck'], ['hat', 'Hats'], ['shoes', 'Shoes']];
 export const inSlot = slot => slot === 'shoes' ? Object.keys(SHOES) : slot === 'hat' ? Object.keys(HATS) : Object.keys(GARMENTS).filter(k => GARMENTS[k].slot === slot);
@@ -53,7 +53,7 @@ const SKINS = {
   apron: dye('#d9c7a5', { c2: '#8c5a35', trim: '#c9b48d', thread: '#a88f66' }), scarf: dye('#b63a35', { c2: '#f0dfc0', c3: '#2b3a63', print: 5, thread: '#dc8f86' }),
   belt: dye('#6d452c', { thread: '#c79b6a' }), sash: dye('#d8a53f', { c2: '#8a4a2b', thread: '#f0cf85' }),
 };
-const HAT_SKINS = { sun: dye('#dcc28e', { trim: '#3a2f2a', thread: '#b99a62', stitch: 0 }), fedora: dye('#5f4a3c', { trim: '#2a2422', thread: '#8a6f5c', stitch: 0 }), bucket: dye('#7d8a5c', { thread: '#b3bd95' }), cap: dye('#2b3a63', { thread: '#8d9ab5' }), beanie: dye('#c4583a', { thread: '#e09a84', stitch: 0 }) };
+const HAT_SKINS = { sun: dye('#dcc28e', { trim: '#3a2f2a', thread: '#b99a62', stitch: 0 }), fedora: dye('#5f4a3c', { trim: '#2a2422', thread: '#8a6f5c', stitch: 0 }), bucket: dye('#7d8a5c', { thread: '#b3bd95' }), cap: dye('#2b3a63', { thread: '#8d9ab5' }), newsboy: dye('#46474b', { c2: '#94918a', print: 9, scale: .026, thread: '#77767a' }), beanie: dye('#c4583a', { thread: '#e09a84', stitch: 0 }) };
 export const fresh = type => type.startsWith('hat-') ? { params: {}, fabric: HATS[type.slice(4)].fabric, mat: {}, look: {}, skin: { ...HAT_SKINS[type.slice(4)] } } : type.startsWith('shoe-') ? { skin: { ...SHOES[type.slice(5)].skin } } : { params: {}, fabric: GARMENTS[type].fabric, mat: {}, look: {}, skin: { ...SKINS[type] } };
 export const lookOf = m => ({ ...FABRICS[m.fabric].look, ...m.look });
 
