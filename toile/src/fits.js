@@ -1,5 +1,5 @@
-import { GARMENTS } from './garments.js?v=bde93bc2ff';
-import { HATS } from './hats.js?v=bde93bc2ff';
+import { GARMENTS } from './garments.js?v=cf2e80245d';
+import { HATS } from './hats.js?v=cf2e80245d';
 
 /**
  * One-tap cuts. Each garment has a few rows, such as Fit, Length and Sleeves. A choice lists the Cut sliders it moves;
@@ -29,7 +29,8 @@ export const FITS = {
   gown: { Shape: turn({ Slim: .4, Full: null, Ballgown: 1.2 }), Train: row('train', { None: 0, Short: 25, Long: null, Cathedral: 90 }) },
   tiered: { Shape: gather({ Slim: 1.2, Regular: null, Full: 2.3 }), Length: skirt({ Mini: 40, Knee: 56, Midi: null, Maxi: 92 }), Sleeves: arms({ None: 0, Short: null, Long: 56 }) },
   mermaid: { 'Flare starts': { High: { rise: -30, skirt: 70 }, Middle: {}, Low: { rise: -54, skirt: 47 } }, Flare: turn({ Slight: .4, Regular: null, Wide: 1.3 }) },
-  qipao: { Fit: ease({ Slim: null, Regular: 12, Loose: 24 }), Length: { Mini: { length: 78, slit: 12 }, Knee: { length: 90, slit: 22 }, Long: {} }, Sleeves: arms({ Cap: null, Short: 20, Elbow: 34, Long: 56 }) },
+  qipao: { Fit: ease({ Slim: null, Regular: 12, Loose: 24 }), Length: { Mini: { length: 78, slit: 12 }, Knee: { length: 92, slit: 20 }, 'Mid-calf': {}, Long: { length: 126, slit: 46 } }, Sleeves: arms({ Cap: null, Short: 20, Elbow: 34, Long: 56 }) },
+  schoolqipao: { Fit: ease({ Slim: 8, Regular: null, Loose: 26 }), Length: long({ 'Above knee': 84, Knee: null, Midi: 106 }), Sleeves: arms({ Cap: 12, Short: null, Elbow: 34, Long: 57 }) },
   wrapdress: { Shape: flare({ Straight: 5, 'A-line': null, Full: 140 }), Length: long({ Knee: 90, Midi: null, Maxi: 130 }), Sleeves: arms({ Short: 16, 'Three-quarter': null, Long: 60 }) },
   robe: { Fit: ease({ Slim: 12, Regular: null, Oversized: 44 }), Length: long({ Knee: 90, Midi: 108, Long: null }), Sleeves: row('sleeveFlare', { Narrow: 10, Wide: null, 'Very wide': 86 }) },
   kimono: { Fit: ease({ Slim: 8, Regular: null, Loose: 30 }), Length: long({ Short: 94, Long: null }), Sleeves: row('sleeveFlare', { Narrow: 25, Regular: null, Deep: 105 }) },
