@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=131138ebaa';
-import { Shoe, SHOES } from './shoes.js?v=131138ebaa';
-import { Hat } from './hats.js?v=131138ebaa';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=131138ebaa';
+import { smooth, lerp } from './math.js?v=2623d9f640';
+import { Shoe, SHOES } from './shoes.js?v=2623d9f640';
+import { Hat } from './hats.js?v=2623d9f640';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=2623d9f640';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6, chunky: 7, cable: 8 };
@@ -21,6 +21,11 @@ function trimming(kind, r) {
 }
 const R2 = i => [(.5 + i * .7548776662) % 1, (.5 + i * .5698402910) % 1];
 
+/** The stool's seat, its edge rounded. The cloth rests on a sharp one 5 mm wider (`stool.r` in engine.js): between two points of cloth that corner would show through. */
+function seat(r, h, b) {
+  const P = [[0, 0]]; for (const [y, a] of [[-b, 0], [b - h, 1]]) for (let i = 0; i <= 6; i++) { const t = (a + i / 6) * Math.PI / 2; P.push([r - b + b * Math.sin(t), y + b * Math.cos(t)]); }
+  return new THREE.LatheGeometry(P.concat([[0, -h]]).reverse().map(p => new THREE.Vector2(...p)), 64);
+}
 /**
  * Draws the doll and its clothes. While things move, light is estimated from a
  * few shadow maps; once still, frames with shifted lights are averaged, which
@@ -57,7 +62,7 @@ export class View {
     this.clothes = new THREE.Group(); this.scene.add(this.clothes);
     this.extras = new THREE.Group(); this.scene.add(this.extras);
     const st = this.stool = new THREE.Group(), sm = this.plain('#c9b79d', { uRough: .6, uId: 14 });
-    st.add(new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .035, 48).translate(0, -.0175, 0), sm)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .6, l = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 12), sm); l.userData.a = a; st.add(l); } st.visible = false; this.scene.add(st);
+    st.add(new THREE.Mesh(seat(.165, .035, .012), sm)); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .6, l = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 12), sm); l.userData.a = a; st.add(l); } st.visible = false; this.scene.add(st);
     this.light = { az: -1.05, el: .78, soft: .4, key: 1.3, fill: .16, warm: .15 }; this.style = { mode: 0, ink: 1, width: 1.2, tones: 4, ghost: .35 };
     this.centre = new V3(0, .85, 0); this.radius = 1.25;
   }

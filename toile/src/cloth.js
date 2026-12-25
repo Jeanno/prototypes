@@ -1,9 +1,11 @@
-import { smooth, clamp } from './math.js?v=131138ebaa';
-import { normals } from './body.js?v=131138ebaa';
-import { Flesh, Grid, Pairs } from './flesh.js?v=131138ebaa';
-import { Wind } from './wind.js?v=131138ebaa';
+import { smooth, clamp } from './math.js?v=2623d9f640';
+import { normals } from './body.js?v=2623d9f640';
+import { Flesh, Grid, Pairs } from './flesh.js?v=2623d9f640';
+import { Wind } from './wind.js?v=2623d9f640';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
+/** The stool: thickness of the seat, and how far its edge is rounded. */
+const SEAT = .035, ROUND = .012;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
 const TIGHT = 1.1; // radians left open between the two sides of the sharpest fold one edge can carry
 const LEAN = .1; // cloth lying on skin gives way this much when something lies on top of it
@@ -653,6 +655,8 @@ export class Cloth {
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h, { spin, axis } = this;
+    const tri = this.tri, rim = st ? this._rimT?.length === tri.length / 3 ? this._rimT : this._rimT = new Uint32Array(tri.length / 3) : null; let rimN = 0; // triangles by the edge of the seat
+    if (st) for (let t = 0; t < tri.length; t += 3) for (let c = 0; c < 3; c++) { const o = tri[t + c] * 3; if (Math.abs(x[o + 1] - st.y) < .06 && Math.abs(Math.hypot(x[o] - st.x, x[o + 2] - st.z) - st.r) < .06) { rim[rimN++] = t; break; } }
     if (this.grabs) for (const g of this.grabs.values()) { const d = Math.hypot(g.to[0] - g.at[0], g.to[1] - g.at[1], g.to[2] - g.at[2]), k = d > .02 ? .02 / d : 1; for (let a = 0; a < 3; a++) g.at[a] += (g.to[a] - g.at[a]) * k; }
     for (let s = 0; s < sub; s++) {
       if (s % 5 === 4) yield; const f1 = (k0 + (s + 1) / sub) / m0, f0 = (k0 + s / sub) / m0;
@@ -753,6 +757,15 @@ export class Cloth {
           if (out > 0) { if (top < out) { x[o + 1] += Math.min(top, MAXPUSH); x[o] = p[o] + (x[o] - p[o]) * .5; x[o + 2] = p[o + 2] + (x[o + 2] - p[o + 2]) * .5; } else { const k = Math.min(out, MAXPUSH) / (r || 1); x[o] += dx * k; x[o + 2] += dz * k; } }
         }
         if (x[o + 1] < T) { const d = T - x[o + 1]; x[o + 1] = T; const tx = x[o] - p[o], tz = x[o + 2] - p[o + 2], L = Math.hypot(tx, tz); if (L > 1e-9) { const k = Math.min(1, .5 * d / L); x[o] -= tx * k; x[o + 2] -= tz * k; } }
+      }
+      // points alone would let the triangles between them cut across the edge of the seat, so the middles of triangles and of their sides are kept out as well
+      if (st) for (let k = 0; k < rimN; k++) for (let e = 0; e < 4; e++) {
+        const t = rim[k], i = tri[t], j = tri[t + 1], l = tri[t + 2], a = i * 3, b = j * 3, c = l * 3, A = e === 3 ? 1 / 3 : e === 1 ? 0 : .5, B = e === 3 ? 1 / 3 : e === 2 ? 0 : .5, D = 1 - A - B;
+        const dx = x[a] * A + x[b] * B + x[c] * D - st.x, dy = x[a + 1] * A + x[b + 1] * B + x[c + 1] * D - st.y, dz = x[a + 2] * A + x[b + 2] * B + x[c + 2] * D - st.z, T = th[i] * .5 + SKIN; if (dy > T || dy < -SEAT) continue;
+        const r = Math.sqrt(dx * dx + dz * dz), q = r - st.r; if (q > T || q < -.06) continue; const P = q + ROUND, Q = dy + ROUND; let nr = 0, ny = 0, d; // out over the rounded edge
+        if (P > 0 && Q > 0) { const L = Math.hypot(P, Q); d = T + ROUND - L; nr = P / L; ny = Q / L; } else if (q > dy) { d = T - q; nr = 1; } else { d = T - dy; ny = 1; }
+        const W = A * A * w[i] + B * B * w[j] + D * D * w[l]; if (d <= 0 || !W) continue; const m = Math.min(d, MAXPUSH) / W, X = dx / r * nr * m, Y = ny * m, Z = dz / r * nr * m;
+        x[a] += X * A * w[i]; x[a + 1] += Y * A * w[i]; x[a + 2] += Z * A * w[i]; x[b] += X * B * w[j]; x[b + 1] += Y * B * w[j]; x[b + 2] += Z * B * w[j]; x[c] += X * D * w[l]; x[c + 1] += Y * D * w[l]; x[c + 2] += Z * D * w[l];
       }
       const ih = 1 / h; for (let i = 0; i < n; i++) { const o = i * 3; v[o] = (x[o] - p[o]) * ih; v[o + 1] = (x[o + 1] - p[o + 1]) * ih; v[o + 2] = (x[o + 2] - p[o + 2]) * ih; }
       const kd = 1 - Math.exp(-(this.threads ?? 80) * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
