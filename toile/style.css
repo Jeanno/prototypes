@@ -5,7 +5,7 @@
 *{box-sizing:border-box;min-width:0;touch-action:manipulation}[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--panel);color:var(--ink);font:400 16px/1.45 Jost,Futura,"Century Gothic","Avenir Next",system-ui,sans-serif;overflow:hidden}
-button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button:disabled{cursor:default;opacity:.4}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}button[aria-disabled=true]{cursor:default;opacity:.4}
 :focus-visible{outline:3px solid var(--pull);outline-offset:2px}
 h1,h2,h3,p{margin:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
@@ -27,7 +27,7 @@ h1,h2,h3,p{margin:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;str
 h1{font-size:34px;line-height:1;font-weight:600;letter-spacing:-.02em}[data-ground=dark] h1,[data-ground=dark] #notes{color:#fff}
 .group{display:flex;background:var(--glass);color:var(--ink);border-radius:12px;box-shadow:0 1px 2px rgb(27 33 51/.18),0 6px 18px rgb(27 33 51/.1);overflow:hidden}
 .group button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:46px;height:46px;padding:0 13px;font-weight:500;font-size:15px;white-space:nowrap}
-.group button+button{border-inline-start:1px solid var(--line)}.group button:hover:not(:disabled,[aria-pressed=true]){background:var(--well)}.group button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
+.group button+button{border-inline-start:1px solid var(--line)}.group button:hover:not([aria-disabled=true],[aria-pressed=true]){background:var(--well)}.group button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
 .group button:focus-visible{outline-offset:-3px}
 #save-menu{position:absolute;right:16px;top:68px;width:268px;max-height:calc(100cqh - 76px);overflow:auto;background:var(--panel);color:var(--ink);border-radius:14px;padding:8px;box-shadow:0 12px 40px rgb(27 33 51/.28);z-index:3}
 #save-list button{display:block;width:100%;text-align:start;padding:9px 11px;border-radius:9px}#save-list button:hover{background:var(--well)}#save-list b{display:block;font-weight:600}#save-list span{font-size:14px;color:var(--dim)}
@@ -51,15 +51,15 @@ section{padding:18px 0 4px}h2{font-size:18px;font-weight:600;line-height:1.2;mar
 .chip:hover:not([aria-pressed=true]){background:var(--line)}.chip[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
 .worn{position:sticky;top:-4px;z-index:2;background:var(--panel);margin:0 -18px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
 .dab{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 1px rgb(128 132 145/.6)}
-.wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:500;margin:6px 0 10px}.wide:hover:not(:disabled){background:var(--well)}
+.wide{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);font-weight:500;margin:6px 0 10px}.wide:hover:not([aria-disabled=true]){background:var(--well)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .tile{display:grid;gap:3px;font-size:13px;line-height:1.2;text-align:center;align-content:start;padding-bottom:4px}
-.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=ea7faab3bf) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
+.tile i{display:block;aspect-ratio:7/9;border-radius:10px;color:#1b2133;background:url(data/thumbs.webp?v=cdad36ceea) var(--tile)}.tile i.plain{background:var(--tile);display:grid;place-items:center}.tile i.plain svg{width:34px;height:34px;opacity:.45}.tile:hover i{background-color:light-dark(#e2e6ee,#c9cdd6)}
 .tile[aria-pressed=true]{font-weight:600}.tile[aria-pressed=true] i{background-color:var(--tape);box-shadow:0 0 0 2.5px var(--ink)}
 
 .back{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}.back:hover{background:var(--well);color:var(--ink)}.back.off{visibility:hidden}.back svg{width:17px;height:17px}
 .head{display:flex;align-items:center;gap:6px;margin-bottom:10px;min-height:28px}.head h2,.head h3{margin:0}h3+.chips,.head:has(h3)+.chips{margin-top:0}.head:has(h3){margin:8px 0 6px}
-.all{float:right;position:relative;z-index:1;display:flex;align-items:center;gap:6px;min-height:36px;margin:10px 0 0 10px;padding:0 11px 0 9px;border-radius:9px;border:1.5px solid var(--line);font-size:15px;font-weight:500}.all:hover:not(:disabled){background:var(--well)}.all svg{width:18px;height:18px}.all+.worn{clear:both}
+.all{float:right;position:relative;z-index:1;display:flex;align-items:center;gap:6px;min-height:36px;margin:10px 0 0 10px;padding:0 11px 0 9px;border-radius:9px;border:1.5px solid var(--line);font-size:15px;font-weight:500}.all:hover:not([aria-disabled=true]){background:var(--well)}.all svg{width:18px;height:18px}.all+.worn{clear:both}
 .fits h2{font-size:15px;font-weight:500;margin-bottom:7px}.fits .chips{margin-bottom:14px}
 .tape{display:grid;grid-template-columns:auto minmax(28px,1fr) auto;align-items:center;column-gap:10px;margin-bottom:9px;font-size:15px}.tape output{font-weight:600;font-variant-numeric:tabular-nums}
 /* --k: width of the knob that can be grabbed, --e: how much of it on each side is empty. The tape ends under the knob's middle. */

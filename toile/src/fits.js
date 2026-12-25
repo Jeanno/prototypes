@@ -1,5 +1,5 @@
-import { GARMENTS } from './garments.js?v=ea7faab3bf';
-import { HATS } from './hats.js?v=ea7faab3bf';
+import { GARMENTS } from './garments.js?v=cdad36ceea';
+import { HATS } from './hats.js?v=cdad36ceea';
 
 /**
  * One-tap cuts. Each garment has a few rows, such as Fit, Length and Sleeves. A choice lists the Cut sliders it moves;
@@ -9,6 +9,8 @@ const row = (key, list) => Object.fromEntries(Object.entries(list).map(([name, v
 const ease = list => row('ease', list), long = list => row('length', list), arms = list => row('sleeve', list), skirt = list => row('skirt', list), turn = list => row('turn', list), gather = list => row('gather', list), flare = list => row('flare', list);
 const LONG_ARMS = arms({ Short: 22, Elbow: 34, Long: null }), TILT = row('tilt', { Forward: -8, Level: null, 'Tipped back': 18 });
 const PLEATS = (few, many) => row('pleats', { Wide: few, Regular: null, Narrow: many }), DEPTH = row('fullness', { Shallow: 2.4, Deep: null });
+
+const WORN = row('undone', { Buttoned: null, 'Half open': 3, Open: 8 });
 
 export const FITS = {
   tee: { Fit: ease({ Slim: 3, Regular: null, Relaxed: 24, Oversized: 42 }), Length: long({ Cropped: 46, Regular: null, Long: 74 }), Sleeves: arms({ Cap: 11, Short: null, Elbow: 34, Long: 58 }) },
@@ -63,7 +65,11 @@ export const FITS = {
   waistcoat: { Fit: ease({ Slim: 5, Regular: null, Loose: 24 }), Length: long({ Short: 49, Regular: null, Long: 70 }) },
   labcoat: { Fit: ease({ Slim: 11, Regular: null, Oversized: 42 }), Length: long({ Short: 78, Regular: null, Long: 118 }) },
   puffer: { Fit: ease({ Slim: 13, Regular: null, Oversized: 42 }), Length: long({ Cropped: 47, Regular: null, Long: 90 }), Filling: row('loft', { Light: .8, Regular: null, Puffy: 3 }), Sleeves: arms({ None: 0, Long: null }) },
-  cardigan: { Fit: ease({ Slim: 11, Regular: null, Oversized: 44 }), Length: long({ Cropped: 50, Regular: null, Long: 98 }) },
+  cardigan: { Fit: ease({ Slim: 7, Regular: null, Relaxed: 28, Oversized: 42 }), Length: long({ Short: 52, Regular: null, Long: 80 }), Neckline: row('neck', { High: 14, Regular: null, Deep: 31 }), Front: WORN },
+  cropknit: { Fit: ease({ Slim: 2, Regular: null, Relaxed: 20 }), Length: long({ 'Very short': 39, Cropped: null, Waist: 52 }), Neckline: row('neck', { Round: null, Scoop: 16 }), Sleeves: arms({ Short: 20, Elbow: 34, Long: null }), Front: WORN },
+  cableknit: { Fit: ease({ Regular: 18, Chunky: null, Oversized: 46 }), Length: long({ Short: 55, Regular: null, Long: 86 }), Neckline: row('neck', { High: 13, Regular: null, Deep: 31 }), Front: WORN },
+  longknit: { Fit: ease({ Slim: 10, Regular: null, Oversized: 44 }), Length: long({ Hip: 76, Knee: 90, Midi: null, Maxi: 124 }), Shape: flare({ Straight: 0, Regular: null, Swing: 70 }) },
+  shawlknit: { Fit: ease({ Slim: 12, Regular: null, Oversized: 44 }), Length: long({ Short: 56, Regular: null, Long: 88 }), Collar: row('lapel', { Slim: 6, Regular: null, Wide: 11 }), Front: WORN },
   trench: { Fit: ease({ Slim: 14, Regular: null, Oversized: 42 }), Shape: flare({ Straight: 0, 'A-line': null, Swing: 95 }), Length: long({ Knee: 86, Midi: null, Maxi: 124 }) },
   gownrobe: { Fit: ease({ Slim: 14, Regular: null, Oversized: 44 }), Length: long({ Short: 78, Midi: null, Long: 130 }) },
   haori: { Fit: ease({ Slim: 14, Regular: null, Loose: 44 }), Length: long({ Short: 62, Regular: null, Long: 108 }), Sleeves: row('sleeveFlare', { Narrow: 20, Regular: null, Deep: 85 }) },

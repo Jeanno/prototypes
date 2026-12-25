@@ -1,24 +1,24 @@
-import { h, icon, tape, chips, swatch, back } from './ui.js?v=ea7faab3bf';
-import { FABRICS } from './fabrics.js?v=ea7faab3bf';
-import { GARMENTS } from './garments.js?v=ea7faab3bf';
-import { SHOES } from './shoes.js?v=ea7faab3bf';
-import { POSES, MOTIONS } from './poses.js?v=ea7faab3bf';
-import { PRINTS } from './view.js?v=ea7faab3bf';
-import { GRIPS } from './posing.js?v=ea7faab3bf';
-import { LENSES, VIEWS } from './stage.js?v=ea7faab3bf';
-import { THUMBS } from './thumbs.js?v=ea7faab3bf';
-import { FITS, chosen, choose } from './fits.js?v=ea7faab3bf';
-import { HATS } from './hats.js?v=ea7faab3bf';
-import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=ea7faab3bf';
+import { h, icon, tape, chips, swatch, back, off } from './ui.js?v=cdad36ceea';
+import { FABRICS } from './fabrics.js?v=cdad36ceea';
+import { GARMENTS } from './garments.js?v=cdad36ceea';
+import { SHOES } from './shoes.js?v=cdad36ceea';
+import { POSES, MOTIONS } from './poses.js?v=cdad36ceea';
+import { PRINTS } from './view.js?v=cdad36ceea';
+import { GRIPS } from './posing.js?v=cdad36ceea';
+import { LENSES, VIEWS } from './stage.js?v=cdad36ceea';
+import { THUMBS } from './thumbs.js?v=cdad36ceea';
+import { FITS, chosen, choose } from './fits.js?v=cdad36ceea';
+import { HATS } from './hats.js?v=cdad36ceea';
+import { SLOTS, KINDS, ITEMS, inSlot, inView, itemOf, keyIn, nameOf, wearing, OUTFITS, DYES, dyed, fresh, lookOf, isSkirt } from './looks.js?v=cdad36ceea';
 
 export const TABS = [['clothes', 'Clothes'], ['fabric', 'Fabric'], ['fit', 'Fit'], ['pose', 'Pose'], ['doll', 'Doll'], ['draw', 'Drawing']];
-export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['felt', 'Felt'], ['grain', 'Grain']];
+export const WEAVES = [['none', 'Smooth'], ['plain', 'Plain'], ['slub', 'Slub'], ['twill', 'Twill'], ['knit', 'Knit'], ['chunky', 'Chunky knit'], ['cable', 'Cable knit'], ['felt', 'Felt'], ['grain', 'Grain']];
 const MODES = [['Colour', 0], ['Clay', 1], ['Tones', 2], ['Line', 3], ['Tension', 4]], GROUNDS = [['auto', 'Paper'], ['warm', 'Warm'], ['grey', 'Grey'], ['dark', 'Slate']];
 const pct = v => Math.round(v * 100) + '%', sec = (title, ...kids) => h('section', {}, h('h2', {}, title), ...kids);
 /** A heading over a row of buttons, with a reset beside it once the choice is not the one the page starts with. */
 const head = (tag, id, title, changed, f, name = title) => h('div.head', {}, h(tag, {}, title), changed && back(id, name, f, 'body'));
 /** On every tab with settings. */
-const all = app => h('button.all', { type: 'button', id: 'reset-all', disabled: !app.changed(), onclick: app.resetAll }, icon('undo'), 'Reset all');
+const all = app => off(h('button.all', { type: 'button', id: 'reset-all', onclick: () => app.changed() && app.resetAll() }, icon('undo'), 'Reset all'), !app.changed());
 
 function tile(key, label, on, pick, id) {
   const i = THUMBS.indexOf(key), rows = Math.ceil(THUMBS.length / 8);
@@ -135,7 +135,7 @@ export const panels = {
 const plain = (app, k, title, tag = 'h2') => head(tag, k, title, app.S[k] !== app.start[k], () => app.change(() => { app.S[k] = app.start[k]; }));
 const bare = app => h('div.empty', {}, h('p', {}, 'Nothing is worn yet.'), h('button.wide', { type: 'button', id: 'go-clothes', onclick: () => app.tab('clothes') }, icon('clothes'), 'Choose clothes'));
 const picker = app => itemOf(app.S).slot ? h('p.now', {}, h('i.dab', { style: `background:${app.make(app.sel).skin.c1}` }), nameOf(app.sel)) : chips('worn', app.worn().map(k => [k, nameOf(k), h('i.dab', { style: `background:${app.make(k).skin.c1}` })]), app.sel, k => { app.sel = k; app.draw(); }, 'worn');
-const reset = (app, f, label, off) => h('button.wide', { type: 'button', id: 'reset', disabled: !!off, onclick: () => app.change(f) }, icon('undo'), label);
+const reset = (app, f, label, no) => off(h('button.wide', { type: 'button', id: 'reset', onclick: () => no || app.change(f) }, icon('undo'), label), no);
 
 /** The sky seen from above the doll: the sun's place sets where light comes from. */
 function lamp(app) {

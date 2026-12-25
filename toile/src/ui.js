@@ -14,19 +14,23 @@ const P = {
 };
 export function icon(n) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', P[n]); s.append(p); return s; }
 
+/** Greys a button out but keeps it a live one: Safari zooms the page on a double tap over a button that is really disabled. */
+export const off = (b, no) => { b.setAttribute('aria-disabled', String(!!no)); return b; };
+
 /** The small button that puts one setting back. to: what gets the focus, as the button goes away. */
 export const back = (id, name, f, to) => h('button.back', { type: 'button', id: 'back-' + id, title: `Reset ${name.toLowerCase()}`, 'aria-label': `Reset ${name.toLowerCase()}`, onclick: () => { document.getElementById(to || id)?.focus({ preventScroll: true }); f(); } }, icon('undo'));
 
 /** A slider that pulls out like a tape measure. to/from map the stored value onto the slider. base: the value it starts with; reset: puts it back. */
 export function tape({ id, label, min, max, step = 'any', value, show = v => v, log, on, done, base, reset }) {
-  const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min), b = to(max), gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
-  const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { paint(); on(from(+inp.value)); }, onchange: () => { if (touched) inp.blur(); done?.(); } });
+  const to = log ? Math.log : x => x, from = log ? Math.exp : x => x, a = to(min); let b = to(max), want = to(value); const gap = step === 'any' || log ? (b - a) / 200 : step, home = base === undefined ? null : Math.min(b, Math.max(a, to(base))), undo = reset && back(id, label, reset), out = h('output', { for: id });
+  const inp = h('input', { id, type: 'range', min: String(a), max: String(b), step: String(log ? (b - a) / 200 : step === 'any' ? (b - a) / 200 : step), value: String(to(value)), oninput: () => { want = +inp.value; paint(); on(from(want)); }, onchange: () => { if (touched) inp.blur(); done?.(); } });
   // Safari on iPhone does not drag the knob of a slider that has the focus (WebKit bug 266283), so a finger never leaves it focused
   let touched = false; inp.addEventListener('touchstart', () => { touched = true; inp.blur(); }, { passive: true }); inp.addEventListener('keydown', () => { touched = false; });
   // a swipe that turns out to scroll the panel must not leave the slider moved
-  let start = inp.value; inp.addEventListener('pointerdown', () => { start = inp.value; }); inp.addEventListener('pointercancel', () => { if (inp.value !== start) { inp.value = start; paint(); on(from(+start)); } });
+  let start = inp.value; inp.addEventListener('pointerdown', () => { start = inp.value; }); inp.addEventListener('pointercancel', () => { if (inp.value !== start) { inp.value = start; want = +start; paint(); on(from(want)); } });
   const paint = () => { const v = from(+inp.value); inp.style.setProperty('--p', (+inp.value - a) / (b - a)); out.textContent = show(v); inp.setAttribute('aria-valuetext', show(v)); if (undo) undo.classList.toggle('off', home === null || Math.abs(+inp.value - home) < gap * .51); };
-  paint(); return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
+  paint(); inp.limit = m => { if (to(m) === b) return; b = to(m); inp.max = String(b); inp.value = String(Math.min(b, want)); paint(); }; // the end of the tape can move
+  return h('div.tape', {}, h('label', { for: id }, label), undo, out, inp);
 }
 export const chips = (name, list, current, pick, cls = '') => h('div.chips' + (cls && '.' + cls), { role: 'group', 'aria-label': name }, list.map(([k, label, extra]) => h('button.chip', { type: 'button', id: `${name}-${k}`.replace(/\W+/g, '-'), 'aria-pressed': String(k === current), onclick: () => pick(k) }, extra, label)));
 export const swatch = (id, label, value, on, done, base, reset) => h('div.swatch', {}, h('label', { for: id }, h('input', { type: 'color', id, value, oninput: e => on(e.target.value), onchange: () => done() }), h('span', {}, label)), reset && value !== base && back(id, label + ' colour', reset));
