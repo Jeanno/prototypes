@@ -1,4 +1,4 @@
-import { lerp, clamp, rng, sub } from './math.js?v=9594e49470';
+import { lerp, clamp, rng, sub } from './math.js?v=1b76ca51bb';
 
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 

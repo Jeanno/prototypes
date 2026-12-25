@@ -1,4 +1,4 @@
-import { normals } from './body.js?v=9594e49470';
+import { normals } from './body.js?v=1b76ca51bb';
 
 /** Hash grid over points. */
 export class Grid {
@@ -20,7 +20,15 @@ export class Grid {
     const { items, count } = this; if (!(this.at?.length >= count * 3)) this.at = new Float32Array(items.length * 3); const { at } = this;
     for (let e = 0; e < count; e++) { const o = e * 3, i = items[e] * 3; at[o] = x[i]; at[o + 1] = x[i + 1]; at[o + 2] = x[i + 2]; } return at;
   }
-  /** The same with a normal behind each point, and the bounds of both for each cell. */
+  /** Which runs of points lie in a cell and the 26 round it, looked up once for all points in the cell: where in runs their number stands, with start and end of each behind it. */
+  fresh(n) { this.who ||= new Int32Array(this.size * 4); this.who.fill(-1); this.used = 0; if (!(this.runs?.length >= n * 55)) this.runs = new Int32Array(n * 55); }
+  around(ix, iy, iz) {
+    const { who, runs, start } = this, w = this.key(ix, iy, iz) * 4; if (who[w + 3] >= 0 && who[w] === ix && who[w + 1] === iy && who[w + 2] === iz) return who[w + 3];
+    if (this.used + 55 > runs.length) this.used = 0, who.fill(-1);
+    const at = this.used; let m = at + 1; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) { const k = this.key(ix + a, iy + b, iz + d), s = start[k], z = start[k + 1]; if (s < z) { runs[m++] = s; runs[m++] = z; } }
+    runs[at] = (m - at - 1) / 2; this.used = m; who[w] = ix; who[w + 1] = iy; who[w + 2] = iz; return who[w + 3] = at;
+  }
+  /** sort() with a normal behind each point, and the bounds of both for each cell. */
   pack(x, m) {
     const { items, count } = this; if (!(this.six?.length >= count * 6)) this.six = new Float32Array(items.length * 6); const { six } = this;
     for (let e = 0; e < count; e++) { const o = e * 6, i = items[e] * 3; six[o] = x[i]; six[o + 1] = x[i + 1]; six[o + 2] = x[i + 2]; six[o + 3] = m[i]; six[o + 4] = m[i + 1]; six[o + 5] = m[i + 2]; }

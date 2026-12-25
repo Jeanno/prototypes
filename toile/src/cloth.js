@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=9594e49470';
-import { normals } from './body.js?v=9594e49470';
-import { Flesh, Grid, Pairs } from './flesh.js?v=9594e49470';
-import { Wind } from './wind.js?v=9594e49470';
+import { smooth, clamp } from './math.js?v=1b76ca51bb';
+import { normals } from './body.js?v=1b76ca51bb';
+import { Flesh, Grid, Pairs } from './flesh.js?v=1b76ca51bb';
+import { Wind } from './wind.js?v=1b76ca51bb';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -24,6 +24,7 @@ export class Cloth {
     this.foot = Uint8Array.from({ length: body.n }, (_, i) => /^(foot|toes)/.test(body.meta.bones[body.a.skinIndex[i * 4]]) ? 1 : 0);
     // which limb each patch of skin belongs to, as a bit: torso and head 1, arms 2 and 4, legs 8 and 16
     this.limb = Uint8Array.from({ length: body.n }, (_, i) => { const b = body.meta.bones[body.a.skinIndex[i * 4]], r = b.endsWith('.R'); return /^(upperarm|lowerarm|wrist|finger)/.test(b) ? r ? 4 : 2 : /leg|foot|toes/.test(b) ? r ? 16 : 8 : 1; });
+    this.shin = this.limb.map((l, i) => /^(lowerleg|foot|toes)/.test(body.meta.bones[body.a.skinIndex[i * 4]]) ? l : 0);
     this.off = Uint8Array.from({ length: body.n }, (_, i) => i >= body.meta.bodyVerts ? 1 : 0);
   }
 
@@ -310,23 +311,23 @@ export class Cloth {
   collide() {
     const { n, x, near, hasC, cp, b0, b1, bn, body, bodyGrid: G, onV, onW } = this;
     if (this.bodyDirty) { G.build(b0, body.meta.bodyVerts); this.cells = G.bounds(G.sort(b0), 3, this.cells); this.squeeze(this.moving ? 3 : 1); this.bodyDirty = this.moving; }
-    const { off, home, limb, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
+    const { off, home, limb, shin, cin, girt, core, brim, sunk, lid, clip, snug, lift } = this;
     const c = G.c, { start, items, at } = G, B = this.cells, { start: rS, ring: rV } = this.flesh;
     const { vtStart, vt, tris } = body;
     for (let i = 0; i < n; i++) {
-      const had = hasC[i]; hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i];
+      const had = hasC[i]; hasC[i] = 0; if (girt[i] > 1 && this.frames % 3 === 0) girt[i]--; if (!this.w[i]) continue; const hm = home[i], no = (hm & 24) === 8 ? 16 : (hm & 24) === 16 ? 8 : 0; // a trouser leg does not feel the other shin and foot, which would drag its cuff along when they pass
       const X = x[i * 3], Y = x[i * 3 + 1], Z = x[i * 3 + 2], ix = Math.floor(X / c), iy = Math.floor(Y / c), iz = Math.floor(Z / c);
       let best = c * c * 1.2, bv = near[i];
       if (bv >= 0) {
         best = (b0[bv * 3] - X) ** 2 + (b0[bv * 3 + 1] - Y) ** 2 + (b0[bv * 3 + 2] - Z) ** 2; let from = -1;
-        while (from !== bv) { from = bv; for (let e = rS[from], z = rS[from + 1]; e < z; e++) { const v = rV[e]; if (off[v] && !(hm & limb[v])) continue; const d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < best) { best = d; bv = v; } } }
-        if (best > .006 || off[bv] && !(hm & limb[bv])) { bv = -1; best = c * c * 1.2; }
+        while (from !== bv) { from = bv; for (let e = rS[from], z = rS[from + 1]; e < z; e++) { const v = rV[e]; if (shin[v] & no || off[v] && !(hm & limb[v])) continue; const d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < best) { best = d; bv = v; } } }
+        if (best > .006 || shin[bv] & no || off[bv] && !(hm & limb[bv])) { bv = -1; best = c * c * 1.2; }
       }
       if (bv < 0 || (i + this.frames) % 4 === 0) { // another part of the body takes over only when it is clearly nearer, or cloth in a crease would be thrown between the two
         if (bv >= 0 && had && (X - cp[i * 9] - cp[i * 9 + 6]) * cp[i * 9 + 3] + (Y - cp[i * 9 + 1] - cp[i * 9 + 7]) * cp[i * 9 + 4] + (Z - cp[i * 9 + 2] - cp[i * 9 + 8]) * cp[i * 9 + 5] < .009) best *= .5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) {
         const k = G.key(ix + a, iy + b, iz + d);
         const s = start[k], y = start[k + 1]; if (s === y) continue; const o = s * 6, gx = X < B[o] ? B[o] - X : X > B[o + 3] ? X - B[o + 3] : 0, gy = Y < B[o + 1] ? B[o + 1] - Y : Y > B[o + 4] ? Y - B[o + 4] : 0, gz = Z < B[o + 2] ? B[o + 2] - Z : Z > B[o + 5] ? Z - B[o + 5] : 0; if (gx * gx + gy * gy + gz * gz >= best) continue;
-        for (let e = s; e < y; e++) { const dx = at[e * 3] - X, dy = at[e * 3 + 1] - Y, dz = at[e * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q >= best) continue; const v = items[e]; if (off[v] && !(hm & limb[v])) continue; best = q; bv = v; }
+        for (let e = s; e < y; e++) { const dx = at[e * 3] - X, dy = at[e * 3 + 1] - Y, dz = at[e * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q >= best) continue; const v = items[e]; if (shin[v] & no || off[v] && !(hm & limb[v])) continue; best = q; bv = v; }
       } }
       if (bv < 0) {
         // deep inside or far away: walk from the last known vertex
@@ -335,7 +336,7 @@ export class Cloth {
         while (go) { go = false; for (let e = vtStart[bv], z = vtStart[bv + 1]; e < z && !go; e++) for (let k = 0; k < 3; k++) { const v = tris[vt[e] * 3 + k], d = (b0[v * 3] - X) ** 2 + (b0[v * 3 + 1] - Y) ** 2 + (b0[v * 3 + 2] - Z) ** 2; if (d < q - 1e-12) { q = d; bv = v; go = true; break; } } }
         if (q > (cin[i] ? .04 : .006)) { near[i] = -1; continue; }
       }
-      near[i] = bv; if (off[bv] && !(hm & limb[bv])) continue;
+      near[i] = bv; if (shin[bv] & no || off[bv] && !(hm & limb[bv])) continue;
       const r = this.closest(X, Y, Z, bv, b0), o = i * 9, { a, b, c: cc, u, v, w } = r;
       let nx = bn[a * 3] * u + bn[b * 3] * v + bn[cc * 3] * w, ny = bn[a * 3 + 1] * u + bn[b * 3 + 1] * v + bn[cc * 3 + 1] * w, nz = bn[a * 3 + 2] * u + bn[b * 3 + 2] * v + bn[cc * 3 + 2] * w;
       const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
@@ -361,9 +362,9 @@ export class Cloth {
     return own[i] = v;
   }
 
-  /** Self-contact pairs within a garment and ordered contacts between layers. */
-  pairUp() {
-    const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x);
+  /** Self-contact pairs within a garment and ordered contacts between layers. list: also what scan() needs, which looks only at the end of a step. */
+  pairUp(list = true) {
+    const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x); G.fresh(n);
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle, { ringS, ring, face, knot } = this, M = this._mr?.length === n ? this._mr.fill(-1) : this._mr = new Int32Array(n).fill(-1); let np = 0, nl = 0, nc = 0; const { cand, cnt } = this, maxC = cand.length - 2; cnt.fill(0); const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     const H = this.size, reach = (H + .0025) ** 2, tight = (H * .9) ** 2, far = Math.min(c, H * .75 + .0085), far2 = far * far;
     for (let i = 0; i < n; i++) {
@@ -371,12 +372,11 @@ export class Cloth {
       let dn = far2, jn = -1, up = far2, ju = -1, df = this.fold2, jf = -1; const still = knot[i] > 30;
       M[i] = i; for (let e = twoS[i], z = twoS[i + 1]; e < z; e++) M[two[e]] = i;
       for (let s = i * 2; s < i * 2 + 2; s++) if (face[s] >= 0) this.follow(i, s, M, still);
-      const lx = X - ix * c < far ? -1 : 0, hx = ix * c + c - X < far ? 1 : 0, ly = Y - iy * c < far ? -1 : 0, hy = iy * c + c - Y < far ? 1 : 0, lz = Z - iz * c < far ? -1 : 0, hz = iz * c + c - Z < far ? 1 : 0;
-      for (let a = lx; a <= hx; a++) for (let b = ly; b <= hy; b++) for (let d = lz; d <= hz; d++) {
-        const k = G.key(ix + a, iy + b, iz + d);
-        for (let e = start[k], z = start[k + 1]; e < z; e++) {
+      const K = G.around(ix, iy, iz), { runs } = G;
+      for (let f = K + 1, l = K + 1 + runs[K] * 2; f < l; f += 2) {
+        for (let e = runs[f], z = runs[f + 1]; e < z; e++) {
           const dx = at[e * 3] - X, dy = at[e * 3 + 1] - Y, dz = at[e * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q > far2) continue; const j = items[e]; if (j === i) continue;
-          if (j > i && q < reach && nc < maxC && !(bound[i] && bound[j]) && (gid[j] === g || home[i] & home[j]) && (M[j] !== i || q < tight)) { cand[nc++] = i; cand[nc++] = j; cnt[i + 1]++; cnt[j + 1]++; }
+          if (list && j > i && q < reach && nc < maxC && !(bound[i] && bound[j]) && (gid[j] === g || home[i] & home[j]) && (M[j] !== i || q < tight)) { cand[nc++] = i; cand[nc++] = j; cnt[i + 1]++; cnt[j + 1]++; }
           const own = gid[j] === g, over = own && lap[i] && lap[j] && lap[i] >> 3 === lap[j] >> 3 ? lap[i] - lap[j] : 0; // wrapped fronts and turned collars have a side that goes on top
           if (own && !over) {
             if (q < df && M[j] !== i && M[j] !== i + n && !still && !(cin[i] && cin[j])) { df = q; jf = j; }
@@ -416,7 +416,7 @@ export class Cloth {
         this.layF[f] = nx * s; this.layF[f + 1] = ny * s; this.layF[f + 2] = nz * s; this.layF[f + 3] = u; this.layF[f + 4] = v; this.layF[f + 5] = ww; this.layF[f + 6] = (this.th[i] + this.th[A]) * .5 + .0022 + up; nl++;
       }
     }
-    this.nPairs = np; this.nLay = nl;
+    this.nPairs = np; this.nLay = nl; if (!list) return;
     for (let i = 0; i < n; i++) cnt[i + 1] += cnt[i]; const A = this._ca?.length === n + 1 ? this._ca : this._ca = new Uint32Array(n + 1), L = this.close; A.set(cnt);
     for (let k = 0; k < nc; k += 2) { const i = cand[k], j = cand[k + 1]; L[A[i]++] = j; L[A[j]++] = i; }
     // the triangles round those neighbours, each once: what scan() tests every edge at the point against
@@ -588,7 +588,7 @@ export class Cloth {
   *steps(dt, sub, k0 = 0, m0 = 1) {
     if (!this.n) return; if (this.grow) this.grown(Math.max(0, (this.grow.t -= dt * 2.4)));
     const { n, x, p, v, w, fall, prop, eI, eL, eC, eQ, bI, bK, bC, bR, hasC, clip, cp, cpad, th, mu, acc, nrm } = this;
-    this.time += dt; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
+    this.time += dt; this.refreshNormals(); if (!k0) this.collide(); yield; if (!(this.frames & 1) || k0 || this.moving || this.speed > .2) this.pairUp(k0 === m0 - 1); if (!k0) this.was.set(x); this.breeze.blow(this, dt); yield;
     const h = dt / sub, ih2 = 1 / (h * h), ne = eL.length, nb = bC.length, { pairs, pairR, pairN, lay, layF, nPairs, nLay, rad, tS, tL } = this, slack = 1, squash = 20;
     const damp = Math.exp(-(this.damping ?? 1.5) * h), H = this.holds || [], S = this.stays || [], firm = this.firm, { b0, b1, bn } = this, st = this.stool, vmax = this.reach ? this.reach / h : .055 / dt; // slower than the contact search can see in one frame
     const g = this.gravity * h;
