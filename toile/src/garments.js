@@ -1,7 +1,7 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=239a9c463c';
-import { Draft, curve, polyLen } from './pattern.js?v=239a9c463c';
-import { flat, scarf, apron, along } from './draped.js?v=239a9c463c';
-import { creases } from './creases.js?v=239a9c463c';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=98fa82f61a';
+import { Draft, curve, polyLen } from './pattern.js?v=98fa82f61a';
+import { flat, scarf, apron, along } from './draped.js?v=98fa82f61a';
+import { creases } from './creases.js?v=98fa82f61a';
 
 const PI = Math.PI;
 

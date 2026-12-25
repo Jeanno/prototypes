@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=239a9c463c';
-import { Shoe, SHOES } from './shoes.js?v=239a9c463c';
-import { Hat } from './hats.js?v=239a9c463c';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=239a9c463c';
+import { smooth, lerp } from './math.js?v=98fa82f61a';
+import { Shoe, SHOES } from './shoes.js?v=98fa82f61a';
+import { Hat } from './hats.js?v=98fa82f61a';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=98fa82f61a';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };
-export const PRINTS = ['Plain', 'Stripes', 'Breton', 'Pinstripe', 'Gingham', 'Plaid', 'Windowpane', 'Dots', 'Argyle'];
+export const PRINTS = ['Plain', 'Stripes', 'Breton', 'Pinstripe', 'Gingham', 'Plaid', 'Windowpane', 'Dots', 'Argyle', 'Herringbone'];
 const CLOTH_U = () => ({ c1: rgb('#888'), c2: rgb('#fff'), c3: rgb('#a33'), cTrim: rgb('#444'), cThread: rgb('#ccc'), uPrint: 0, uWeave: 1, uScale: .1, uShift: 0, uRough: .8, uSheen: .1, uGloss: 0, uDepth: .5, uAlpha: 1, uSide: 1, uStitch: 1, uCon: 1, cHem: rgb('#fff'), uHem: 0, uPlacket: 0, uPocket: new THREE.Vector4(), uPockets: 0 });
 function trimming(kind, r) {
   const P = [], N = [], part = [], add = (g, k) => { const q = g.index ? g.toNonIndexed() : g; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); for (let i = 0; i < q.attributes.position.count; i++) part.push(k); }, disc = (x, y, z, a, b) => new THREE.CircleGeometry(1, 14).scale(a, b, 1).translate(x, y, z);
