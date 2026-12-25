@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=562de441bd';
-import { Draft, curve, polyLen } from './pattern.js?v=562de441bd';
-import { flat, scarf, apron, along } from './draped.js?v=562de441bd';
-import { creases } from './creases.js?v=562de441bd';
-import { Near } from './flesh.js?v=562de441bd';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=819bbfb921';
+import { Draft, curve, polyLen } from './pattern.js?v=819bbfb921';
+import { flat, scarf, apron, along } from './draped.js?v=819bbfb921';
+import { creases } from './creases.js?v=819bbfb921';
+import { Near } from './flesh.js?v=819bbfb921';
 
 const PI = Math.PI;
 
@@ -154,7 +154,7 @@ function bodice(D, F, o) {
       const M = s > 0 ? p => p : mir, n = s > 0 ? 'FrontL' : 'FrontR';
       const e = [['hem', M(hemLine(x0))], ...up('', M), ['hole', M(fr.hole)], ['shoulder', M(fr.sh)], ['neck', M(fr.nk)], ...(!o.wrap && x0 ? [['ext', M([cf, [x0, cf[1]]])]] : []), ['centre', M([o.wrap ? cf : [x0, cf[1]], [x0, hem]])]];
       D.panel(n, s > 0 ? e : e.reverse(), s > 0 ? over : place(1), stT(kF), { label: s > 0 ? 'Front left' : 'Front right', lift: s > 0 ? lift : null, lap: (lapW || o.lapel) && (x => s * x < lapW + .04 || o.lapel ? s > 0 ? 4 : 2 : 0),
-        ...(band && { firm: (x, y) => s * x < x0 + band || knit([x, y]) ? 4 : 1 }), ...(holes && { placket: s, firm: (x, y) => s * x < -x0 + .004 || band && knit([x, y]) ? 5 : 1, fix: h => rows(holes, hem + .02, cf[1] - .02, h).map(y => [0, y]) }) });
+        ...(band && { firm: (x, y) => s * x < x0 + band || knit([x, y]) ? 12 : 1 }), ...(holes && { placket: s, firm: (x, y) => band && (s * x < -x0 + .004 || knit([x, y])) ? 16 : s * x < -x0 + .004 ? 5 : 1, fix: h => rows(holes, hem + .02, cf[1] - .02, h).map(y => [0, y]) }) });
     }
   } else D.panel('Front', [['hem', [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', fr.hole], ['shoulderL', fr.sh], ['neckL', fr.nk], ['neckR', mir(fr.nk)], ['shoulderR', mir(fr.sh)], ['holeR', mir(fr.hole)], ...down('R')], place(1), stT(kF));
   D.panel('Back', [['hem', tail ? mir(hemLine(0)).concat(hemLine(0).slice(1)) : [[-hemHalf, hem], [hemHalf, hem]]], ...up('L'), ['holeL', bk.hole], ['shoulderL', bk.sh], ['neckL', bk.nk], ['neckR', mir(bk.nk)], ['shoulderR', mir(bk.sh)], ['holeR', mir(bk.hole)], ...down('R')], place(-1), stT(kB), { lap: o.lapel && ((x, y) => y > ys ? 8 : 0) });
@@ -518,7 +518,7 @@ function belt(D, F, o) {
 const R = (key, label, min, max, step, unit = 'cm') => ({ key, label, min, max, step, unit });
 const FITS = R('ease', 'Ease', 0, 50, 1), UNDONE = R('undone', 'Buttons undone', 0, 16, 1, '');
 const KNOBS = R('undone', 'Buttons undone', 0, 8, 1, ''), KNITTED = { open: true, buttons: true, undone: 0, overlap: 1.5, rib: true, band: 3, button: .9 }; // cardigans: a ribbed band, band cm wide, runs along every free edge of the fronts; ribs: cm from one rib to the next
-const BUTTONED = { open: true, buttons: true, overlap: 1.7 };
+const BUTTONED = { undone: 0, open: true, buttons: true, overlap: 1.7 };
 
 /**
  * slot: which picker it lives in. layer: inner garments have lower numbers.
@@ -694,12 +694,12 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   }
   const M = D.build();
   F.eject(M, gap);
-  if (o.open && !(o.buttons && !o.lapel)) { hold = ['Back.neckL', 'Back.neckR']; holdK = 'strap'; }
+  if (o.open && !(o.buttons && o.collar)) { hold = ['Back.neckL', 'Back.neckR']; holdK = 'strap'; }
   if (!o.sleeve && !G.block && (G.slot === 'top' || G.slot === 'over' && !G.cloak && type !== 'cape')) { hold = ['Back.shoulderL', 'Back.shoulderR']; holdK = 'strap'; }
   // tops hang from the points where neck and shoulder seams meet
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
-  if (o.buttons) M.shirt = { placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
+  if (o.buttons) M.shirt = { count: M.marks.filter(b => b.kind === 'hole' && /^(FrontL|Collar|RibL)$/.test(M.panels[b.panel].name)).length, placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
   if (o.band) M.knit = { band: cm(o.band), rib: cm(o.ribs ?? .65), pocket: o.pockets ? [.105, F.m.hips.y + .1, .07, .15, 2] : null };
   if (slant) M.slant = slant; if (o.piping) M.piping = o.piping;
   if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };

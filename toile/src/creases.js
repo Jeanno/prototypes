@@ -1,4 +1,4 @@
-import { clamp, lerp, smooth } from './math.js?v=562de441bd';
+import { clamp, lerp, smooth } from './math.js?v=819bbfb921';
 
 /**
  * Creases that wear has set into the cloth, finer than the simulated mesh can carry: a height
@@ -75,8 +75,6 @@ export function creases(M, F, o, U, PO) {
         const q = nearest(L, [s * .16, yw + .01, .02]); // the bend at the waist
         for (const [a, l, h] of [[-22, .12, .004], [2, .13, .0045], [26, .13, .004]]) fold(L, ...q, (s > 0 ? 180 + jit(a, .1) : -jit(a, .1)) * D, jit(l), jit(h) * loose, .014);
       }
-      const shut = front && M.shirt ? M.marks.filter(b => b.kind === 'shirt' && panels[b.panel].name === 'FrontL') : [], s = sides[0], tight = clamp(1.5 - cm(o.ease) / .3, .6, 1.4);
-      for (const b of shut) for (const [a, l, h] of [[17, .085, .0022], [-13, .1, .0026]]) fold(L, s * .019, b.y, (s > 0 ? jit(a, .5) : 180 - jit(a, .5)) * D, jit(l, .4), jit(h, .4) * tight, .0085); // the cloth is drawn towards each button that is done up
       crumple(L, .0026 * loose);
     } else crumple(L, .002);
   });
