@@ -1,4 +1,4 @@
-import { lerp } from './math.js?v=d1942977fe';
+import { lerp } from './math.js?v=9200b89b8d';
 
 // arm: [upper arm, forearm], leg: [thigh, shin]. Directions, see Rig.build.
 const down = [[.24, -1, -.04], [.16, -1, .2]], stand = [[.1, -1, .02], [.04, -1, -.05]];
@@ -50,7 +50,7 @@ function at(K, p, k) { p = ((p % 1) + 1) % 1; const n = K.length; let i = n - 1;
 function stride(K, p, lean) { const D = Math.PI / 180, h = (at(K, p, 1) + lean) * D, k = h - at(K, p, 2) * D; return { leg: [[.045, -C(h), S(h)], [.02, -C(k), S(k)]], foot: [-at(K, p, 3), 5, 0] }; }
 export const MOTIONS = {
   walk: { name: 'Walk', beat: 1 / .85, pose(rig, t) {
-    const p = t * .85, a = p * TAU, L = stride(WALK, p, 3), R = stride(WALK, p + .5, 3), arm = q => [[.2, -1, .36 * S(q)], [.08, -1, .3 + .42 * S(q)]];
+    const p = t * .85, a = p * TAU, L = stride(WALK, p, 3), R = stride(WALK, p + .5, 3), arm = q => [[.3, -1, .36 * S(q)], [.2, -1, .3 + .42 * S(q)]];
     return rig.build({ pelvis: [3, 7 * C(a), 3 * S(a)], waist: [1, -7 * C(a), -3 * S(a)], chest: [1, -8 * C(a), 0], head: [-2, 7 * C(a), 0], legL: L.leg, legR: R.leg, footL: L.foot, footR: R.foot, armL: arm(a - TAU / 4), armR: arm(a + TAU / 4), curl: .4 });
   } },
   run: { name: 'Run', beat: 1 / .8, bounce: .03, pose(rig, t) {

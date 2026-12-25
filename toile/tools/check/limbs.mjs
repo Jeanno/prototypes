@@ -13,7 +13,7 @@ for (const motion of motions.split(',')) for (const type of types.split(',')) {
   const e = engine(); e.pace = +pace; const set = t => [{ type: t }], rest = { q: {}, offset: [0, 0, 0], curlL: .2, curlR: .2 }; e.configure({ shape: {}, items: set('tee'), tuck: true, quality: 'normal', pose: rest, motion, wind: { w: [0, 0, 0], gust: .5 }, detail: false, shoes: null });
   for (let f = 0; f < 200 + type.length * 13; f++) e.tick(); e.dress(set(type), true); let out = 0, first = -1, n = 0, low = 9;
   for (let f = 0; f < 420; f++) { e.tick(); if (e.phase !== 'live' || f % 6) continue; const J = e.jointPositions(), g = e.list[0]; n++; let m = 9;
-    for (const s of ['L', 'R']) for (const [a, b, k] of /jeans|trousers/.test(type) ? LEG : ARM) { const A = J[a + s] || J[a + '.' + s], B = J[b + s] || J[b + '.' + s]; if (!A || !B) throw Error('joints: ' + Object.keys(J)); m = Math.min(m, wind(e.cloth, g, A.map((q, i) => q + (B[i] - q) * k))); }
+    for (const s of ['L', 'R']) for (const [a, b, k] of /jeans|trousers|wide|harem|hakama|joggers|bell|leggings/.test(type) ? LEG : ARM) { const A = J[a + s] || J[a + '.' + s], B = J[b + s] || J[b + '.' + s]; if (!A || !B) throw Error('joints: ' + Object.keys(J)); m = Math.min(m, wind(e.cloth, g, A.map((q, i) => q + (B[i] - q) * k))); }
     low = Math.min(low, m); if (m < .4) { out++; if (first < 0) first = f; } }
   bad += out > 0; console.log(motion.padEnd(6), type.padEnd(9), out ? 'OUT' : 'ok ', 'samples', out + '/' + n, 'first', first, 'lowest', low.toFixed(2));
 }
