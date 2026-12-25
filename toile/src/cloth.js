@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=16ca5f0676';
-import { normals } from './body.js?v=16ca5f0676';
-import { Flesh, Grid, Pairs } from './flesh.js?v=16ca5f0676';
-import { Wind } from './wind.js?v=16ca5f0676';
+import { smooth, clamp } from './math.js?v=451156bee5';
+import { normals } from './body.js?v=451156bee5';
+import { Flesh, Grid, Pairs } from './flesh.js?v=451156bee5';
+import { Wind } from './wind.js?v=451156bee5';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -626,11 +626,6 @@ export class Cloth {
         const j = tS[i]; if (j < 0 || !w[i]) continue; const a = i * 3, b = j * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], q = dx * dx + dy * dy + dz * dz, L = tL[i] * slack;
         if (q > L * L) { const l = Math.sqrt(q), m = .6 * (l - L) / l; x[a] += dx * m; x[a + 1] += dy * m; x[a + 2] += dz * m; }
       }
-      for (const { i, k, gap } of this.pins) { // a button keeps the two fronts one cloth apart at one point
-        let S = 0, ex = 0, ey = 0, ez = 0, nx = 0, ny = 0, nz = 0; for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = k[c]; S += w[i[c]] * m * m; ex += x[o] * m; ey += x[o + 1] * m; ez += x[o + 2] * m; if (c > 2) { nx -= nrm[o] * m; ny -= nrm[o + 1] * m; nz -= nrm[o + 2] * m; } }
-        if (!S) continue; const l = gap / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); ex = (ex - nx * l) / S; ey = (ey - ny * l) / S; ez = (ez - nz * l) / S; const far = MAXPUSH / Math.max(MAXPUSH, S * Math.sqrt(ex * ex + ey * ey + ez * ez));
-        for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = w[i[c]] * k[c] * far; x[o] -= ex * m; x[o + 1] -= ey * m; x[o + 2] -= ez * m; }
-      }
       if (this.grabs) for (const g of this.grabs.values()) for (const q of g.P) { const a = q.i * 3, k = .22 * q.k; for (let c = 0; c < 3; c++) x[a + c] += (g.at[c] + q.o[c] * .85 - x[a + c]) * k; }
       for (let k = 0; k < nPairs; k++) {
         const i = pairs[k * 2], j = pairs[k * 2 + 1]; const a = i * 3, b = j * 3, dx = x[a] - x[b], dy = x[a + 1] - x[b + 1], dz = x[a + 2] - x[b + 2], r = pairR[k], N = k * 3;
@@ -661,6 +656,11 @@ export class Cloth {
         const T = Math.sqrt(tx * tx + ty * ty + tz * tz); if (T < 1e-9) continue;
         const z = Math.min(1, mu[i] * Math.min(-q, MAXPUSH) / T) / S;
         x[a] -= tx * z * wi; x[a + 1] -= ty * z * wi; x[a + 2] -= tz * z * wi; x[b] += tx * z * wa; x[b + 1] += ty * z * wa; x[b + 2] += tz * z * wa; x[c] += tx * z * wb; x[c + 1] += ty * z * wb; x[c + 2] += tz * z * wb; x[d] += tx * z * wc; x[d + 1] += ty * z * wc; x[d + 2] += tz * z * wc;
+      }
+      for (let r = 0; r < 3; r++) for (const { i, k, gap } of this.pins) { // a button keeps the two fronts one cloth apart at one point; after the tethers and the stretch, which would pull it open again
+        let S = 0, ex = 0, ey = 0, ez = 0, nx = 0, ny = 0, nz = 0; for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = k[c]; S += w[i[c]] * m * m; ex += x[o] * m; ey += x[o + 1] * m; ez += x[o + 2] * m; if (c > 2) { nx -= nrm[o] * m; ny -= nrm[o + 1] * m; nz -= nrm[o + 2] * m; } }
+        if (!S) continue; const l = gap / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); ex = (ex - nx * l) / S; ey = (ey - ny * l) / S; ez = (ez - nz * l) / S; const far = MAXPUSH / Math.max(MAXPUSH, S * Math.sqrt(ex * ex + ey * ey + ez * ez));
+        for (let c = 0; c < 6; c++) { const o = i[c] * 3, m = w[i[c]] * k[c] * far; x[o] -= ex * m; x[o + 1] -= ey * m; x[o + 2] -= ez * m; }
       }
       // a fitted waist hangs, rises and stands off as it likes, but slides round the body no more than PLAY; after the stretch, which would drag it on
       for (const q of S) {

@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=16ca5f0676';
-import { Draft, curve, polyLen } from './pattern.js?v=16ca5f0676';
-import { flat, scarf, apron, along } from './draped.js?v=16ca5f0676';
-import { creases } from './creases.js?v=16ca5f0676';
-import { Near } from './flesh.js?v=16ca5f0676';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=451156bee5';
+import { Draft, curve, polyLen } from './pattern.js?v=451156bee5';
+import { flat, scarf, apron, along } from './draped.js?v=451156bee5';
+import { creases } from './creases.js?v=451156bee5';
+import { Near } from './flesh.js?v=451156bee5';
 
 const PI = Math.PI;
 
@@ -514,7 +514,7 @@ function belt(D, F, o) {
 
 const R = (key, label, min, max, step, unit = 'cm') => ({ key, label, min, max, step, unit });
 const FITS = R('ease', 'Ease', 0, 50, 1), UNDONE = R('undone', 'Buttons undone', 0, 16, 1, '');
-const BUTTONED = { open: true, buttons: true, overlap: 1.7 };
+const BUTTONED = { undone: 0, open: true, buttons: true, overlap: 1.7 };
 
 /**
  * slot: which picker it lives in. layer: inner garments have lower numbers.
@@ -687,7 +687,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   // tops hang from the points where neck and shoulder seams meet
   const hps = G.slot === 'top' && o.sleeve && !G.block ? ['L', 'R'].flatMap(s => { const a = M.edgeIds['Back.shoulder' + s], b = M.edgeIds['Back.neck' + s], c = b.includes(a[0]) ? a : a.slice().reverse(); return c.slice(0, 2); }) : [];
   if (M.panels.some(p => p.lap)) { M.lap = new Uint8Array(M.n); M.part.forEach((p, i) => { const f = M.panels[M.panelOf[i]].lap; if (f) M.lap[p] = Math.max(M.lap[p], f(M.uv[i * 2], M.uv[i * 2 + 1])); }); }
-  if (o.buttons) M.shirt = { placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
+  if (o.buttons) M.shirt = { count: M.marks.filter(b => b.kind === 'hole' && /^(FrontL|Collar|RibL)$/.test(M.panels[b.panel].name)).length, placket: cm(o.wrap || o.overlap), pocket: o.pockets ? [.088, yPocket(F, o), .056, .125, o.pockets] : null };
   if (slant) M.slant = slant; if (o.piping) M.piping = o.piping;
   if (o.loft) M.quilt = { pitch: cm(o.pitch), loft: cm(o.loft) };
   M.type = type; M.tube = o.riseAt !== undefined; M.creases = (uv, panel) => creases(M, F, o, uv, panel);

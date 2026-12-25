@@ -67,7 +67,9 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 **Button-up shirts.** Six styles share one front (`BUTTONED`, `fasten()` and `rows()` in `garments.js`): `shirt`, `flannel`, `fitted`, `camp`, `grandad` (band collar) and `shirtdress`. What to know:
 - The two fronts overlap by 1.7 cm past the middle. Each done-up button is a `pin`: the solver keeps those two points together, one cloth thickness apart. `undone` opens buttons from the top down.
 - Buttons and buttonholes are small meshes on the cloth (`trimming()` in `view.js`), coloured by `button` in the skin. The placket, its stitching and the chest pocket are drawn by the cloth shader.
-- The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
+- The pins run last in the solver, after stretch, tethers and the push between layers, three times over. Run earlier, those undid them: the top two pins sat 24 and 18 mm apart sideways, and buttoning a shirt back up left a hole between two done-up buttons. All pins now rest within about 5 mm.
+- The pull at the buttons is no longer drawn. It read as a row of `><` marks down the front.
+- The Buttons undone slider ends at the garment's own button count (`M.shirt.count`, sent with the layout; `limit()` in `tape()`). It used to run on past the last button.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
 
 **Qipaos.** `qipao` is the fitted dress, `schoolqipao` the loose cotton one worn as a uniform at some Hong Kong girls' schools. The owner said the first cut was wrong and asked for online references, so both follow photographs:
