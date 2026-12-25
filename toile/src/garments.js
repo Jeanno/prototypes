@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=82e78175aa';
-import { Draft, curve, polyLen } from './pattern.js?v=82e78175aa';
-import { flat, scarf, apron, along } from './draped.js?v=82e78175aa';
-import { creases } from './creases.js?v=82e78175aa';
-import { Near } from './flesh.js?v=82e78175aa';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=19c3399380';
+import { Draft, curve, polyLen } from './pattern.js?v=19c3399380';
+import { flat, scarf, apron, along } from './draped.js?v=19c3399380';
+import { creases } from './creases.js?v=19c3399380';
+import { Near } from './flesh.js?v=19c3399380';
 
 const PI = Math.PI;
 
@@ -145,7 +145,7 @@ function bodice(D, F, o) {
   const yw = wy + cm(o.wrapAt ?? 2), ov = -cm(o.wrap || 0), sideUp = rev(side);
   const hemLine = x0 => tail ? Array.from({ length: 17 }, (_, i) => { const x = lerp(x0, hemHalf, i / 16); return [x, hem + tail * smooth(.35, 1, Math.abs(x) / hemHalf)]; }) : [[x0, hem], [hemHalf, hem]]; // shirt tails are cut up at the sides
 
-  const fall = !o.sleeve || o.lapel && !o.buttons || o.collar === 'shirt' ? 0 : .025; // the front is this much shorter than the back beside the neck, or it stands up there in a point; shirt collars and open lapels need the length, and so does what hangs from its whole shoulder seam
+  const fall = !o.sleeve || o.lapel && !o.buttons || o.collar === 'shirt' || o.cross ? cm(o.neckFall || 0) : .025; // the front is this much shorter than the back beside the neck, or it stands up there in a point; shirt collars and open lapels need the length, and so does what hangs from its whole shoulder seam
   const half1 = (dep, v, back) => { const k = back ? kB : kF, drop = back ? 0 : fall, low = p => p.map(([x, y]) => [x, y - drop * smooth(yN - .09, yN, y)]), nl = raise(low(o.wrap && !back ? curve([ov, yw], [lerp(ov, neckX, .55) + .004, lerp(yw, yN, .52)], [neckX, yN]) : neckLine(dep, v)), k); return { hole: raise(hole(back), k), sh: raise([[xs, yS], [neckX, yN - drop]], k), nk: rev(nl) }; };
   const fr = half1(frontDepth, o.vneck, 0), bk = half1(backDepth, false, 1);
   const x0 = o.wrap ? ov : o.open ? -cm(o.overlap ?? 0) : 0, lapW = cm(o.wrap || o.overlap || 0), up1 = o.lapel ? .016 : o.edging ? .013 : o.overlap ? .007 : .011, xh = o.across ? Math.min(x0, -hemHalf * o.across) : x0, // the edge runs out to the far side seam below the waist
@@ -185,7 +185,7 @@ function bodice(D, F, o) {
   else if (o.edging) edging(D, o, fe, fr, bk, { over, lift, right: place(1), back: place(-1) });
   if (o.hood) hood(D, F, o, fe, neckLen);
   else if (o.collar) collar(D, F, o, fe, neckLen, { neckX, yN, frontDepth });
-  const slant = o.slant ? [fr.nk.at(-1)[1], chest + .004, fr.nk.at(-1)[1] - ys - .012, o.slant] : null;
+  const slant = o.slant ? [fr.nk.at(-1)[1], chest + .004, fr.nk.at(-1)[1] - ys - (o.cross ? .062 : .012), o.slant] : null; // the school one ends in the armhole, the fitted one runs on under the arm
   if (o.frogs) for (const t of [.5, .97]) frog(D, slant, t);
   return { hem, hemHalf, slant };
 }
@@ -581,7 +581,7 @@ export const GARMENTS = {
     def: { length: 112, ease: 6, shape: 1, taper: .13, tail: 1.5, slit: 32, sleeve: 11, sleeveEase: 4, neck: 6, neckWide: 0, neckBack: 1, shoulder: -.5, collar: 'band', stand: 5.5, slant: .7, hook: .5, frogs: true, piping: 3.5 } },
   // references: qipaos made in Hong Kong in the 1950s and 60s (V&A, collections.vam.ac.uk/item/O86142 and O1287393), and a 1986 press photo of the school uniform
   schoolqipao: { name: 'School qipao', slot: 'top', layer: 2, fabric: 'cotton', dress: true, params: [R('length', 'Length', 75, 125, 1), FITS, R('slit', 'Side slit', 0, 40, 1), R('sleeve', 'Sleeve', 8, 60, 1), R('stand', 'Collar', 2.5, 6, .5)],
-    def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 7.5, neckWide: -.7, neckBack: .4, neckLow: 2.4, shoulder: 0, collar: 'band', stand: 4, slant: .25, cross: .5, lean: .18, pressed: true } },
+    def: { length: 94, ease: 14, shape: .45, taper: .05, slit: 14, sleeve: 21, sleeveEase: 7, neck: 8.8, neckWide: -.7, neckBack: .4, neckLow: 1.4, neckFall: 1, shoulder: 0, collar: 'band', stand: 4, slant: .25, cross: .5, lean: .18, pressed: true } },
   wrapdress: { name: 'Wrap dress', slot: 'top', layer: 2, fabric: 'jersey', dress: true, params: [R('length', 'Length', 80, 140, 1), FITS, R('flare', 'Flare', 0, 160, 5), R('sleeve', 'Sleeve', 8, 66, 1)],
     def: { length: 108, ease: 5, shape: 1, flare: 60, sleeve: 40, sleeveEase: 6, neckWide: 2.2, neckBack: 1.5, shoulder: 0, open: true, across: .85, wrap: 15 } },
   robe: { name: 'Robe', slot: 'top', layer: 2, fabric: 'linen', dress: true, params: [R('length', 'Length', 80, 150, 1), FITS, R('sleeve', 'Sleeve', 25, 70, 1), R('sleeveFlare', 'Sleeve width', 0, 90, 2)],
