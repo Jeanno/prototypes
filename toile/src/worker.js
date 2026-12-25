@@ -1,4 +1,4 @@
-import { Engine } from './engine.js?v=bde93bc2ff';
+import { Engine } from './engine.js?v=c1bb1e8cb6';
 
 /** Runs the solver. post sends a message out; the returned function takes one in. */
 export function host(post) {
@@ -16,7 +16,7 @@ export function host(post) {
   }
 
   function layout(fade) {
-    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
+    const g = E.list.map((q, i) => { const s = E.surfaces[i]; return { type: q.type, layer: q.layer, thick: q.fabric.thick, creased: q.mesh.panels.some(p => p.pleat), count: s.count, index: s.index, uv: s.uv, tex: s.tex, edge: s.edge, hem: s.hem, rim: s.rim, trim: Uint8Array.from(s.panel, p => { const P = q.mesh.panels[p]; return P.trim ? 1 : P.placket ? P.placket > 0 ? 2 : 3 : P.narrow ? 5 : q.mesh.slant && P.name === 'Front' ? 6 : q.mesh.shirt ? 4 : 0; }), shirt: q.mesh.shirt, slant: q.mesh.slant, piping: q.mesh.piping, marks: s.marks.map(m => ({ kind: m.kind, r: m.r })), panels: q.mesh.panels.map(p => ({ label: p.label || p.name, outline: p.outline })) }; });
     post({ t: 'layout', v: E.version, fade, g, n: E.cloth.n, h: E.h });
   }
 

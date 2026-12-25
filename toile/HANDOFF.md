@@ -70,6 +70,15 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 - The pull at the buttons is drawn (`creases.js`), stronger with less ease. The moving mesh is too coarse to fold that finely.
 - `limbs.mjs` reports `OUT` for `camp` and `shirtdress`, as for `tee`: it looks for forearms, and their sleeves are short.
 
+**Qipaos.** `qipao` is the fitted dress, `schoolqipao` the loose cotton one worn as a uniform at some Hong Kong girls' schools. The owner said the first cut was wrong and asked for online references, so both follow photographs:
+
+| Garment | Reference | What was taken from it |
+|---|---|---|
+| Fitted | Made in Hong Kong, 1950s to 1961: V&A [O86142](https://collections.vam.ac.uk/item/O86142/qipao-unknown), [O1287393](https://collections.vam.ac.uk/item/O1287393/qipao-unknown); knotted buttons and bound edges from [O86008](https://collections.vam.ac.uk/item/O86008/qipao-qipao-unknown) | Closing from the neck to the right armhole, high collar with rounded corners, skirt narrowing to mid-calf, slits of about 30 cm, hem a little higher at the sides |
+| School | [Press photo of 1986](https://www.scmp.com/postmag/culture/article/3369177/pictures-evolution-school-uniforms-hong-kong) | Straight and loose, hem at the knee, short set-in sleeves, lower collar, no binding or visible buttons. No school's badge |
+
+The closing is drawn, not cut: `slant()` in `shaders.js` and `frog()` in `garments.js` share one curve, so change both. `hook` is the share of the collar's height that is sewn shut. The front neckline has to be 6 to 7 cm deep: at 4.5 the front rides up in a fold under the collar.
+
 **Fit presets.** `FITS` in `fits.js` gives each garment and hat a few rows of one-tap cuts (Fit, Length, Sleeves, Shape...). A choice only sets sliders that are already in the Fit tab, now headed "Fine tuning"; a row shows no choice once its sliders are moved by hand. A new garment needs an entry there: `fits.mjs data` reports a missing one. The Length row is hidden for a tucked top, where length does nothing.
 
 **A jump in size dresses the doll afresh.** Presets, resets and undo send `dress` instead of `alter` (`sync(true)` in `main.js`). Recutting in place from a loose shirt straight to a tight, cropped one left it tangled (3.7% of edges, 51 sunken points). Dragging a slider still recuts in place.
@@ -78,7 +87,7 @@ Lifting sunken cloth out of the skin without giving it speed was tried and dropp
 
 **Peaky cap.** `newsboy` in `hats.js` is an eight-panel cap, stiff like the other hats. With `gores` a sheet is cut into wedges, each with its own grain, so the print turns at every seam as it does on a real cap; normals are shared across the seams. The front of the crown ends on the peak, wherever Peak droop puts it, so no gap opens between them. The Herringbone print was added for it and works on every garment.
 
-**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th. So was the pleated skirt's when it went from navy to bottle green plaid; `mend()` in `main.js` moves stored navy skirts nobody recoloured to the new colours.
+**Thumbnails.** They dated from an older solver, in plain cream, so some no longer looked like the garment (haori, hakama, hanfu, scarf). `node toile/tools/thumbs.mjs` now redraws the whole sheet in about 3 minutes. The Peaky cap's was drawn alone and pasted in as the 89th.
 
 **Fitted dresses keep facing front.** In a twirl the heavy skirt dragged the bodice round the body, 130° for the gown. `cut()` lists the points round a fitted dress's waist in `M.stay`, and `Cloth.step()` lets each slide at most `PLAY` (8 mm) sideways from the skin it was cut over. Up, down and outwards stay free: pinning the points completely pressed a visible line into the slip, qipao and mermaid. The limit has to run after the stretch pass and before skin contact: before the stretch the waist creeps on (34° after 25 seconds of twirl, now 16°, both without `lighten()`), after the contact it ends up under the skin. `slip` and `dress` hold at 5 and 9°, `mermaid` and `qipao` at 21 and 14°. The empire shows 50° at the natural waist, because its seam sits well above it.
 

@@ -1,16 +1,18 @@
 import * as THREE from 'three';
-import { smooth, lerp } from './math.js?v=bde93bc2ff';
-import { Shoe, SHOES } from './shoes.js?v=bde93bc2ff';
-import { Hat } from './hats.js?v=bde93bc2ff';
-import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=bde93bc2ff';
+import { smooth, lerp } from './math.js?v=c1bb1e8cb6';
+import { Shoe, SHOES } from './shoes.js?v=c1bb1e8cb6';
+import { Hat } from './hats.js?v=c1bb1e8cb6';
+import { SKY, VERT, DEPTH_VERT, DEPTH_FRAG, CLOTH, DOLL, SHOE, PLAIN, FLOOR, QUAD, COMPOSE, SHOW } from './shaders.js?v=c1bb1e8cb6';
 
 const V3 = THREE.Vector3, rgb = h => new THREE.Color(h); // three stores colours linear
 const WEAVES = { none: 0, plain: 1, slub: 2, twill: 3, knit: 4, felt: 5, grain: 6 };
 export const PRINTS = ['Plain', 'Stripes', 'Breton', 'Pinstripe', 'Gingham', 'Plaid', 'Windowpane', 'Dots', 'Argyle', 'Herringbone'];
-const CLOTH_U = () => ({ c1: rgb('#888'), c2: rgb('#fff'), c3: rgb('#a33'), cTrim: rgb('#444'), cThread: rgb('#ccc'), uPrint: 0, uWeave: 1, uScale: .1, uShift: 0, uRough: .8, uSheen: .1, uGloss: 0, uDepth: .5, uAlpha: 1, uSide: 1, uStitch: 1, uCon: 1, cHem: rgb('#fff'), uHem: 0, uPlacket: 0, uPocket: new THREE.Vector4(), uPockets: 0 });
+const CLOTH_U = () => ({ c1: rgb('#888'), c2: rgb('#fff'), c3: rgb('#a33'), cTrim: rgb('#444'), cThread: rgb('#ccc'), uPrint: 0, uWeave: 1, uScale: .1, uShift: 0, uRough: .8, uSheen: .1, uGloss: 0, uDepth: .5, uAlpha: 1, uSide: 1, uStitch: 1, uCon: 1, cHem: rgb('#fff'), uHem: 0, uPlacket: 0, uPocket: new THREE.Vector4(), uPockets: 0, uSlant: new THREE.Vector3(), uPiping: 0 });
 function trimming(kind, r) {
   const P = [], N = [], part = [], add = (g, k) => { const q = g.index ? g.toNonIndexed() : g; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); for (let i = 0; i < q.attributes.position.count; i++) part.push(k); }, disc = (x, y, z, a, b) => new THREE.CircleGeometry(1, 14).scale(a, b, 1).translate(x, y, z);
-  if (kind === 'hole') { const l = r * 1.32; add(disc(0, 0, .0003, .0013, l), 2); add(disc(0, 0, .0005, .00045, l * .84), 1); }
+  if (kind === 'frog') { // two rolled cords side by side and a knot in the middle
+    for (const x of [-.0017, .0017]) add(new THREE.CapsuleGeometry(.0017, r * 2, 4, 8).translate(x, 0, .0012), 0); add(new THREE.SphereGeometry(.0042, 14, 10).scale(1, 1, .8).translate(0, 0, .003), 0);
+  } else if (kind === 'hole') { const l = r * 1.32; add(disc(0, 0, .0003, .0013, l), 2); add(disc(0, 0, .0005, .00045, l * .84), 1); }
   else {
     add(new THREE.LatheGeometry([[1, 0], [1, .22], [.9, .34], [.72, .32], [.6, .22], [0, .24]].map(([x, y]) => new THREE.Vector2(x * r, y * r)), 22).rotateX(Math.PI / 2), 0);
     const q = r * .24, z = q + .0002; for (const x of [-q, q]) { for (const y of [-q, q]) add(disc(x, y, z, r * .13, r * .13), 1); add(new THREE.PlaneGeometry(r * .13, q * 2).translate(x, 0, z + .0002), 2); }
@@ -73,6 +75,7 @@ export class View {
       this.attr(geo, 'position', new Float32Array(n * 3), 3, true); this.attr(geo, 'normal', new Float32Array(n * 3), 3, true); this.attr(geo, 'strain', new Float32Array(n), 1, true);
       this.attr(geo, 'uv', l.uv, 2); this.attr(geo, 'tex', l.tex, 2); this.attr(geo, 'edge', l.edge, 2); this.attr(geo, 'hem', l.hem, 1); this.attr(geo, 'trim', Float32Array.from(l.trim), 1); geo.setIndex(new THREE.BufferAttribute(l.index, 1));
       const u = { ...CLOTH_U(), uId: 2 + i }; if (l.shirt) { u.uPlacket = l.shirt.placket; if (l.shirt.pocket) { u.uPocket.set(...l.shirt.pocket); u.uPockets = l.shirt.pocket[4]; } }
+      if (l.slant) u.uSlant.set(...l.slant); u.uPiping = l.piping || 0;
       const t = l.thick, back = (top - l.layer) * .0012, under = (top - l.layer) * .005;
       const f = this.mat(CLOTH, { ...u, uPush: l.creased ? 0 : t / 2, uBack: back, uUnder: under }), b = this.mat(CLOTH, { ...u, uPush: l.creased ? -.0003 : -t / 2, uBack: back, uSide: -1 }, { side: THREE.BackSide });
       for (const k in u) if (k !== 'uSide') b.uniforms[k] = f.uniforms[k];
@@ -110,14 +113,14 @@ export class View {
   }
 
   fitting({ kind, r }, mats) {
-    if (kind === 'hole' || kind === 'shirt') return this.shirting(kind, r, mats);
+    if (kind === 'hole' || kind === 'shirt' || kind === 'frog') return this.shirting(kind, r, mats);
     const g = new THREE.Group(), brass = this.plain(kind === 'button' ? '#a8782e' : '#b9b9bf', { uRough: .34, uGloss: 1, uId: 13 }); brass.userData.fitting = 1;
     const p = [[0, .22], [.72, .2], [.8, .3], [.93, .3], [1, .16], [1, 0]].map(([x, y]) => new THREE.Vector2(x * r, y * r)); const m = new THREE.Mesh(new THREE.LatheGeometry(p.reverse(), 28).rotateX(Math.PI / 2), brass); m.frustumCulled = false; brass.side = THREE.DoubleSide; g.add(m); return g;
   }
 
   /** A shirt button with four holes and its thread, or a stitched buttonhole, whose long side is the second axis. One mesh each, colours by part: 0 main, 1 dark, 2 thread. */
   shirting(kind, r, mats) {
-    const g = new THREE.Group(), key = kind + r, geo = (this.trims ||= new Map()).get(key) || this.trims.set(key, trimming(kind, r)).get(key), m = mats[kind] ||= this.mat(PLAIN, { c1: rgb('#eee'), c2: rgb('#ccc'), uRough: kind === 'hole' ? .9 : .35, uSheen: 0, uGloss: kind === 'hole' ? 0 : .5, uSide: 1, uId: 13 }, { side: THREE.DoubleSide });
+    const g = new THREE.Group(), key = kind + r, geo = (this.trims ||= new Map()).get(key) || this.trims.set(key, trimming(kind, r)).get(key), m = mats[kind] ||= this.mat(PLAIN, { c1: rgb('#eee'), c2: rgb('#ccc'), uRough: kind === 'shirt' ? .35 : .9, uSheen: 0, uGloss: kind === 'shirt' ? .5 : 0, uSide: 1, uId: 13 }, { side: THREE.DoubleSide });
     m.userData.fitting = 1; const o = new THREE.Mesh(geo, m); o.frustumCulled = false; return g.add(o);
   }
 
@@ -146,7 +149,7 @@ b.position.needsUpdate = b.normal.needsUpdate = true;
   /** Colours and surface of garment i. */
   dressUp(i, m) {
     const q = this.G[i]; if (!q) return; this.paint(q.u, m);
-    for (const k in q.trims) { const u = q.trims[k].uniforms; u.c1.value.set(k === 'hole' ? m.c1 : m.button || m.thread); u.c2.value.set(m.thread); }
+    for (const k in q.trims) { const u = q.trims[k].uniforms; u.c1.value.set(k === 'hole' ? m.c1 : k.startsWith('frog') ? m.trim : m.button || m.thread); u.c2.value.set(m.thread); }
   }
   paint(u, m) {
     const L = m.look;
