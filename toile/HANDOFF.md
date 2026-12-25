@@ -238,6 +238,11 @@ A wide sleeveless gown swallowed both arms in the walk: its points sit 27 to 32 
 
 - Each garment is drawn 6 mm deeper for every layer worn over it (`uBack` + `uUnder` in view.js), so it does not graze through. Every face has to move by the same amount: only the outside did, so under a jacket or coat the dark inside of a skirt's folds showed through the front as ragged black slots.
 
+## Which garments touch
+
+- `home` marks each cloth point with the limbs it covers (torso 1, sleeves 2 and 4, trouser legs 8 and 16). Two garments only touch where they share a limb, so a sleeve and the body of another garment pass each other. That is right for a waistcoat, but every sleeve came through ponchos, tabards, capes and cloaks, which hang over the arms.
+- `mantle` (set in `cut()`) marks those garments, and `meets` in cloth.js is `home` with both sleeves added for them. Points of the sweater passing through the poncho: 861 to 81 standing, 604 to 23 walking. The cape over the gown did not change (321 standing).
+
 ## High waists and necklines
 
 - `rise` puts a waist seam above the waist. At 11 cm the seam met the bottom of the armhole and left 1 cm of side seam, which kinked. `bodice()` now keeps it 6.5 cm below the armhole, just under the bust, and the skirt is cut shorter by the same amount, so the hem stays where it was.
