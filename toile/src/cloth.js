@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=baacf30cc2';
-import { normals } from './body.js?v=baacf30cc2';
-import { Flesh, Grid, Pairs } from './flesh.js?v=baacf30cc2';
-import { Wind } from './wind.js?v=baacf30cc2';
+import { smooth, clamp } from './math.js?v=5f2f24aeba';
+import { normals } from './body.js?v=5f2f24aeba';
+import { Flesh, Grid, Pairs } from './flesh.js?v=5f2f24aeba';
+import { Wind } from './wind.js?v=5f2f24aeba';
 
 const MAXPUSH = .007, SKIN = .0032;
 const AIR = .04; // the layer of air that moves with cloth, kg/m²: sheers float down, wool drops
@@ -79,8 +79,9 @@ export class Cloth {
         // orient the second triangle's edge like the first
         const [e0, e1] = P[s[1][0]] === P[a] ? [s[1][0], s[1][1]] : [s[1][1], s[1][0]];
         const c1 = cot(a, b, c), c2 = cot(e0, e1, d), c3 = cot(b, a, c), c4 = cot(e1, e0, d);
-        const stiff = (pn.stiff || 1) * (pn.firm ? pn.firm((uv[a * 2] + uv[b * 2]) / 2, (uv[a * 2 + 1] + uv[b * 2 + 1]) / 2) : 1) * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
-        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * bend * .4 * stiff)); bR.push(across(a, b, c, e0, e1, d, TIGHT));
+        // collars, cuffs and button bands are interfaced: they stay stiff in soft cloth
+        const own = (pn.stiff || 1) * (pn.firm ? pn.firm((uv[a * 2] + uv[b * 2]) / 2, (uv[a * 2 + 1] + uv[b * 2 + 1]) / 2) : 1), stiff = own * (seam ? 1.6 : 1) * (m.dH[a] < .025 && m.dH[b] < .025 ? 1.8 : 1);
+        bI.push(o + P[a], o + P[b], o + P[c], o + P[d]); bK.push(c3 + c4, c1 + c2, -c1 - c3, -c2 - c4); bC.push((A0 + A1) / (3 * (own > 1 ? Math.max(bend, 9e-6) : bend) * .4 * stiff)); bR.push(across(a, b, c, e0, e1, d, TIGHT));
       }
     });
     // pressed fold lines behave like thin rods, tied across each face so it stays flat; the cloth between them is free to give
@@ -634,7 +635,7 @@ export class Cloth {
         if (x[o + 1] < T) { const d = T - x[o + 1]; x[o + 1] = T; const tx = x[o] - p[o], tz = x[o + 2] - p[o + 2], L = Math.hypot(tx, tz); if (L > 1e-9) { const k = Math.min(1, .5 * d / L); x[o] -= tx * k; x[o + 2] -= tz * k; } }
       }
       const ih = 1 / h; for (let i = 0; i < n; i++) { const o = i * 3; v[o] = (x[o] - p[o]) * ih; v[o + 1] = (x[o + 1] - p[o + 1]) * ih; v[o + 2] = (x[o + 2] - p[o + 2]) * ih; }
-      const kd = 1 - Math.exp(-80 * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
+      const kd = 1 - Math.exp(-(this.threads ?? 80) * h); // threads resist moving against each other: ripples die out, the swing of the whole cloth stays
       for (let k = 0; k < ne; k++) {
         const i = eI[k * 2], j = eI[k * 2 + 1], a = i * 3, b = j * 3, wi = w[i], wj = w[j], W = wi + wj; if (!W) continue; const m = kd / W, dx = (v[b] - v[a]) * m, dy = (v[b + 1] - v[a + 1]) * m, dz = (v[b + 2] - v[a + 2]) * m;
         v[a] += dx * wi; v[a + 1] += dy * wi; v[a + 2] += dz * wi; v[b] -= dx * wj; v[b + 1] -= dy * wj; v[b + 2] -= dz * wj;

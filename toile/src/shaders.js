@@ -30,7 +30,7 @@ uniform int uMode; uniform float uTones;
 /** Evenly spread noise: neighbouring pixels differ, so blurred shadows show no pattern. */
 float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
 float keyShadow(vec3 P, vec3 N) {
-  vec3 q = (keyM * vec4(P + N * .0035 + keyDir * .002, 1.)).xyz; if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 1.;
+  vec3 q = (keyM * vec4(P + N * .0035 + keyDir * .002, 1.)).xyz; if (any(lessThan(q, vec3(0.))) || any(greaterThan(q.xy, vec2(1.)))) return 1.; q.z = min(q.z, 1.); // the floor runs on behind the clothes, still in their shadow
   float s = 0., a = grain() * 6.283 * step(.0016, keyBlur);
   for (int i = 0; i < KEY; i++) { float r = sqrt((float(i) + .5) / float(KEY)) * keyBlur, t = float(i) * 2.39996 + a; s += texture(keyMap, vec3(q.xy + vec2(cos(t), sin(t)) * r, q.z - .0006)); }
   return s / float(KEY);
@@ -40,7 +40,7 @@ vec2 skyLight(vec3 P, vec3 N) {
   float s = 0., o = 0., w = 0., a = grain() * 6.283;
   for (int i = 0; i < SKY; i++) {
     vec3 q = (skyM[i] * vec4(P + N * .005 + skyDir[i] * .003, 1.)).xyz; float c = dot(N, skyDir[i]), k = max(c, 0.), v = 1.;
-    if (all(greaterThan(q, vec3(0.))) && all(lessThan(q, vec3(1.)))) {
+    if (all(greaterThan(q, vec3(0.))) && all(lessThan(q.xy, vec2(1.)))) { q.z = min(q.z, 1.);
       v = 0.; vec2 cell = vec2(float(i % 4), float(i / 4)); // each light has its own tile, and the blur stays inside it
       for (int j = 0; j < TAPS; j++) { float r = sqrt((float(j) + .5) / float(TAPS)) * skyBlur, t = float(j) * 2.39996 + a + float(i); v += texture(skyMap, vec3((clamp(q.xy + vec2(cos(t), sin(t)) * r, .001, .999) + cell) * vec2(.25, .5), q.z - .0012 - r * .35)); }
       v /= float(TAPS);

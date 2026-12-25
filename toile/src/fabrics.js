@@ -1,7 +1,7 @@
 // Mechanical values are SI: density kg/m2, stretch and shear N/m, bend N m, thick m.
 // look: colour, roughness, sheen, weave scale and strength, opacity.
 export const FABRICS = {
-  cotton:  { name: 'Cotton poplin', density: .13, stretch: 900, shear: 60, bend: 9e-6, thick: .0012, mu: .35, crease: .8, look: { rough: .85, sheen: .15, weave: 'plain', depth: .35 } },
+  cotton:  { name: 'Cotton poplin', density: .13, stretch: 900, shear: 60, bend: 2.7e-6, thick: .0012, mu: .35, crease: .8, look: { rough: .85, sheen: .15, weave: 'plain', depth: .35 } },
   linen:   { name: 'Linen', density: .19, stretch: 1100, shear: 45, bend: 2.2e-5, thick: .0014, mu: .4, crease: 1.1, look: { rough: .92, sheen: .1, weave: 'slub', depth: .7 } },
   jersey:  { name: 'Jersey', density: .18, stretch: 130, shear: 60, bend: 6e-6, thick: .0014, mu: .45, crease: .45, look: { rough: .9, sheen: .25, weave: 'knit', depth: .3 } },
   silk:    { name: 'Silk charmeuse', density: .085, stretch: 700, shear: 14, bend: 5.5e-6, thick: .0008, mu: .18, crease: .35, look: { rough: .34, sheen: .5, weave: 'none', depth: 0, gloss: 1 } },
