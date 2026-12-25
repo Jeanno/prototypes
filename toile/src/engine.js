@@ -1,13 +1,13 @@
-import { Body } from './body.js?v=717b153da3';
-import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=717b153da3';
-import { MOTIONS } from './poses.js?v=717b153da3';
-import { Fit, GARMENTS, cut, waistline } from './garments.js?v=717b153da3';
-import { transfer } from './pattern.js?v=717b153da3';
-import { Cloth } from './cloth.js?v=717b153da3';
-import { Surface } from './surface.js?v=717b153da3';
-import { FABRICS } from './fabrics.js?v=717b153da3';
-import { Shoe } from './shoes.js?v=717b153da3';
-import { smooth, lerp, clamp } from './math.js?v=717b153da3';
+import { Body } from './body.js?v=ce97af2407';
+import { Rig, JOINTS, ANCHOR, blend, clonePose } from './pose.js?v=ce97af2407';
+import { MOTIONS } from './poses.js?v=ce97af2407';
+import { Fit, GARMENTS, cut, waistline } from './garments.js?v=ce97af2407';
+import { transfer } from './pattern.js?v=ce97af2407';
+import { Cloth } from './cloth.js?v=ce97af2407';
+import { Surface } from './surface.js?v=ce97af2407';
+import { FABRICS } from './fabrics.js?v=ce97af2407';
+import { Shoe } from './shoes.js?v=ce97af2407';
+import { smooth, lerp, clamp } from './math.js?v=ce97af2407';
 
 const HEAVY = 10000; // points of cloth in an outfit cut at full size: with more, a computer already behind is not asked to keep cloth off the hands as well
 const CLEAR = .012; // metres kept free between a hand and the body, for the cloth between them
@@ -106,9 +106,15 @@ export class Engine {
   }
   /** Cuts the same clothes from fewer, larger pieces when a frame takes longer than it lasts. Returns false when it cannot help. */
   lighten(ms) {
-    if (this.phase !== 'live' || this.target || this.morph || this.stale || this.refining || this.refined || !this.list.length || this.scale < .5 || this.cloth.grabs?.size) return false;
+    if (!this.settled || this.scale < .5) return false;
     this.scale = Math.max(.45, this.scale * clamp(13 / ms, .55, .85)); this.recut = true; this.alter(this.items); return true;
   }
+  /** The way back, once a frame leaves time to spare: about 5 ms of it goes to the body and does not grow with the clothes. */
+  enrich(ms) {
+    const to = Math.min(1, this.scale * 8.5 / Math.max(1, ms - 5)); if (!this.settled || to < this.scale * 1.15) return false;
+    this.scale = to; this.recut = true; this.alter(this.items); return true;
+  }
+  get settled() { return this.phase === 'live' && !this.target && !this.morph && !this.stale && !this.refining && !this.refined && this.list.length > 0 && !this.cloth.grabs?.size; }
   creased() { this.list.forEach((g, i) => { g.fabric = this.stuff(this.items[i]); this.surfaces[i].crease = g.fabric.crease || 0; }); }
   reload() { this.creased(); this.cloth.load(this.list).bind(this.body.rest, this.body.restNrm); this.wake(); this.version++; }
 
