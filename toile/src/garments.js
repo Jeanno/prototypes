@@ -1,8 +1,8 @@
-import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=0cd454fef7';
-import { Draft, curve, polyLen } from './pattern.js?v=0cd454fef7';
-import { flat, scarf, apron, along } from './draped.js?v=0cd454fef7';
-import { creases } from './creases.js?v=0cd454fef7';
-import { Near } from './flesh.js?v=0cd454fef7';
+import { lerp, clamp, smooth, add, mul, sub, norm, orth, cross, mix } from './math.js?v=82e78175aa';
+import { Draft, curve, polyLen } from './pattern.js?v=82e78175aa';
+import { flat, scarf, apron, along } from './draped.js?v=82e78175aa';
+import { creases } from './creases.js?v=82e78175aa';
+import { Near } from './flesh.js?v=82e78175aa';
 
 const PI = Math.PI;
 
@@ -737,6 +737,7 @@ export function cut(type, params, F, h, gap, tuckAt, beltAt) {
   if (G.dress && o.shape >= .7 && o.ease <= 6 && !o.open) { const y = m.waist.y + Math.max(0, cm(o.rise || 0)); M.stay = o.waistSeam && !(o.rise < 0) ? [...new Set(['Front', 'Back'].flatMap(p => ['hem', 'hem1', 'hem2', 'hem3'].flatMap(e => M.edgeIds[p + '.' + e] || [])))] : Array.from({ length: M.n }, (_, i) => i).filter(i => Math.abs(M.x[i * 3 + 1] - y) < h * .5); }
   // held on the ridge of the shoulder: where the flat pieces were laid out is up to 4 cm in front of it
   for (const i of hps) { const [y, z] = F.top(Math.abs(M.x[i * 3])); M.x[i * 3 + 1] = y + .004; M.x[i * 3 + 2] = z; }
+  M.mantle = !!G.cloak || type === 'cape' || G.block === 'flat' && G.slot === 'over';
   M.neck = new Set(Object.entries(M.edgeIds).flatMap(([e, ids]) => /^(Front|Back)[LR]?\.neck[LR]?$/.test(e) ? ids : []));
   M.tucked = o.tuckY; M.hold.push(...bandIds, ...hps); M.flush = hps.length || !o.open || o.collar || o.lapel ? hps : M.hold.slice(); if (hps.length) M.holdKind = 'strap';
   return M;

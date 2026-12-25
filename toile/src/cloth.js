@@ -1,7 +1,7 @@
-import { smooth, clamp } from './math.js?v=0cd454fef7';
-import { normals } from './body.js?v=0cd454fef7';
-import { Flesh, Grid, Pairs } from './flesh.js?v=0cd454fef7';
-import { Wind } from './wind.js?v=0cd454fef7';
+import { smooth, clamp } from './math.js?v=82e78175aa';
+import { normals } from './body.js?v=82e78175aa';
+import { Flesh, Grid, Pairs } from './flesh.js?v=82e78175aa';
+import { Wind } from './wind.js?v=82e78175aa';
 
 const MAXPUSH = .007, SKIN = .0032, PLAY = .008;
 /** The stool: thickness of the seat, and how far its edge is rounded. */
@@ -112,6 +112,7 @@ export class Cloth {
     this.loft = new Float32Array(n); for (const g of list) if (g.mesh.quilt) this.loft.fill(g.mesh.quilt.loft * .8, g.at, g.at + g.mesh.n);
     this.lap = new Uint8Array(n); this.lapped = false; for (const g of list) if (g.mesh.lap) { this.lap.set(g.mesh.lap, g.at); this.lapped = true; }
     for (const g of list) g.mesh.part.forEach((p, i) => { const k = g.mesh.panels[g.mesh.panelOf[i]].name, r = k.endsWith('R'); this.home[g.at + p] |= /^(Sleeve|Cuff)/.test(k) ? r ? 4 : 2 : g.mesh.tube && k !== 'Band' ? r ? 17 : 9 : 1; });
+    this.meets = this.home.slice(); for (const g of list) if (g.mesh.mantle) for (let i = g.at; i < g.at + g.mesh.n; i++) this.meets[i] |= 6; // a sleeve and the body of another garment pass each other, but what hangs over the arms rests on every sleeve
     this.edges(); this.cpad = new Float32Array(n); this.cp = new Float64Array(n * 9);
     this.pairs = new Int32Array(n * 24); this.pairR = new Float32Array(n * 12); this.pairN = new Float32Array(n * 36); this.size = Math.max(...list.map(g => g.h)); this.grid.c = Math.max(.02, ...list.map(g => g.h * .75 + .009)); this.breeze.load(this); this.nPairs = 0; this.cand = new Int32Array(n * 24); this.close = new Uint32Array(n * 24); this.cnt = new Uint32Array(n + 1); this.was = new Float64Array(n * 3); this.zone = new Int32Array(n);
     this.lay = new Int32Array(n * 16); this.layF = new Float64Array(n * 28); this.nLay = 0; this.face = new Int32Array(n * 2).fill(-1); this.faceS = new Int8Array(n * 2); this.knot = new Uint8Array(n);
@@ -417,7 +418,7 @@ export class Cloth {
 
   /** Self-contact pairs within a garment and ordered contacts between layers. list: also what scan() needs, which looks only at the end of a step. */
   pairUp(list = true, from = 0, to = 1) {
-    const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x); G.fresh(n);
+    const { twoS, two, n, x, gid, limb, hasC, layer, lap, rad, nrm, gap, home, meets, near, off, cin, bound, bn, pairs, pairR, pairN, grid: G, vtS, vt, tri, w } = this; G.build(x, n, this.idle); const at = G.sort(x); G.fresh(n);
     const tucked = this.garments.some(g => g.mesh.tucked), c = G.c, { start, items } = G, idle = this.idle, { ringS, ring, face, knot } = this, M = this._mr?.length === n ? this._mr.fill(-1) : this._mr = new Int32Array(n).fill(-1); let np = 0, nl = 0, nc = 0; const { cand, cnt } = this, maxC = cand.length - 2; cnt.fill(0); const maxP = this.pairs.length / 2, multi = this.garments.length > 1 || this.lapped;
     const H = this.size, reach = (H + .0025) ** 2, tight = (H * .9) ** 2, far = Math.min(c, H * .75 + .0085), far2 = far * far;
     for (let i = 0; i < n; i++) {
@@ -429,7 +430,7 @@ export class Cloth {
       for (let f = K + 1, l = K + 1 + runs[K] * 2; f < l; f += 2) {
         for (let e = runs[f], z = runs[f + 1]; e < z; e++) {
           const dx = at[e * 3] - X, dy = at[e * 3 + 1] - Y, dz = at[e * 3 + 2] - Z, q = dx * dx + dy * dy + dz * dz; if (q > far2) continue; const j = items[e]; if (j === i) continue;
-          if (list && j > i && q < reach && nc < maxC && !(bound[i] && bound[j]) && (gid[j] === g || home[i] & home[j]) && (M[j] !== i || q < tight)) { cand[nc++] = i; cand[nc++] = j; cnt[i + 1]++; cnt[j + 1]++; }
+          if (list && j > i && q < reach && nc < maxC && !(bound[i] && bound[j]) && (gid[j] === g || meets[i] & meets[j]) && (M[j] !== i || q < tight)) { cand[nc++] = i; cand[nc++] = j; cnt[i + 1]++; cnt[j + 1]++; }
           const own = gid[j] === g, over = own && lap[i] && lap[j] && lap[i] >> 3 === lap[j] >> 3 ? lap[i] - lap[j] : 0; // wrapped fronts and turned collars have a side that goes on top
           if (own && !over) {
             if (q < df && M[j] !== i && M[j] !== i + n && !still && !(cin[i] && cin[j])) { df = q; jf = j; }
@@ -445,7 +446,7 @@ export class Cloth {
             }
             if (q < r * r) { pairN[np * 3] = 9; pairs[np * 2] = i; pairs[np * 2 + 1] = j; const g0 = gap.get(i, j); pairR[np++] = g0 < 0 ? rad[i] : Math.min(g0, rad[i]); }
           }
-          else if (!own && !(home[i] & home[j])) continue; else if (own ? over > 0 : layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
+          else if (!own && !(meets[i] & meets[j])) continue; else if (own ? over > 0 : layer[j] < layer[i]) { if (q < dn) { dn = q; jn = j; } } else if (q < up) { up = q; ju = j; }
         }
       }
       if (jf >= 0) { const s = face[i * 2] < 0 ? i * 2 : face[i * 2 + 1] < 0 ? i * 2 + 1 : -1; if (s >= 0) this.meet(i, jf, s); }
