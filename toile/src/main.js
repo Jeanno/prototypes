@@ -1,18 +1,18 @@
-import { Body } from './body.js?v=96dc33064c';
-import { Rig, ANCHOR, clonePose } from './pose.js?v=96dc33064c';
-import { POSES, MOTIONS } from './poses.js?v=96dc33064c';
-import { GARMENTS } from './garments.js?v=96dc33064c';
-import { FABRICS } from './fabrics.js?v=96dc33064c';
-import { SHOES } from './shoes.js?v=96dc33064c';
-import { HATS } from './hats.js?v=96dc33064c';
-import { View, PRINTS } from './view.js?v=96dc33064c';
-import { Playback } from './playback.js?v=96dc33064c';
-import { Stage, LENSES, VIEWS } from './stage.js?v=96dc33064c';
-import { Posing, GRIPS } from './posing.js?v=96dc33064c';
-import { panels, pieces, TABS, WEAVES } from './panels.js?v=96dc33064c';
-import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=96dc33064c';
-import { h, icon, chips } from './ui.js?v=96dc33064c';
-import { clamp } from './math.js?v=96dc33064c';
+import { Body } from './body.js?v=a8c2cf8b8d';
+import { Rig, ANCHOR, clonePose } from './pose.js?v=a8c2cf8b8d';
+import { POSES, MOTIONS } from './poses.js?v=a8c2cf8b8d';
+import { GARMENTS } from './garments.js?v=a8c2cf8b8d';
+import { FABRICS } from './fabrics.js?v=a8c2cf8b8d';
+import { SHOES } from './shoes.js?v=a8c2cf8b8d';
+import { HATS } from './hats.js?v=a8c2cf8b8d';
+import { View, PRINTS } from './view.js?v=a8c2cf8b8d';
+import { Playback } from './playback.js?v=a8c2cf8b8d';
+import { Stage, LENSES, VIEWS } from './stage.js?v=a8c2cf8b8d';
+import { Posing, GRIPS } from './posing.js?v=a8c2cf8b8d';
+import { panels, pieces, TABS, WEAVES } from './panels.js?v=a8c2cf8b8d';
+import { fresh, lookOf, shoeKey, hatKey, keyIn, shuffle, ITEMS, itemOf, homeOf, inView, wearing } from './looks.js?v=a8c2cf8b8d';
+import { h, icon, chips } from './ui.js?v=a8c2cf8b8d';
+import { clamp } from './math.js?v=a8c2cf8b8d';
 
 const $ = id => document.getElementById(id), copy = x => JSON.parse(JSON.stringify(x)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b), KEY = 'toile-1', V = new URL(import.meta.url).search; // the version tools/stamp.mjs gave this file
 const START = {
@@ -40,8 +40,11 @@ function remake(k, m) {
   sift(o.params, m?.params, Object.fromEntries(G.params.map(p => [p.key, [p.min, p.max]]))); sift(o.mat, m?.mat, RULES.mat); sift(o.look, m?.look, RULES.look); return o;
 }
 const standing = p => typeof p === 'string' ? has(POSES, p) : !!p?.q && nums(p.offset, 3) && nums([p.curlL, p.curlR], 2) && Object.values(p.q).every(q => nums(q, 4));
+/** The pleated skirt's first colours, navy. Opening the Fabric tab stores a garment's colours, so an unchanged copy may still be kept in the browser. */
+const NAVY = { c1: '#2b3a63', c2: '#8d9ab5', c3: '#b5404c', trim: '#2b3658', thread: '#b9c2d6' };
 /** Fills gaps in a stored state, and drops anything this version does not know. */
 function mend(s) {
+  const dyed = s?.make?.pleats?.skin; if (dyed && Object.keys(NAVY).every(k => dyed[k] === NAVY[k])) for (const k in NAVY) dyed[k] = fresh('pleats').skin[k];
   // someone who never changed the first version's outfit or light gets today's
   if (s?.wear?.top === 'shirt' && s.wear.bottom === 'pleats' && !s.wear.over && !s.wear.waist && !s.wear.neck && ['shirt', 'pleats'].every(k => !s.make?.[k] || same(remake(k, s.make[k]), fresh(k)))) s.wear = START.wear;
   if (s?.light?.az === -.7 && s.light.el === .85 && s.light.key === 1 && s.light.fill === .5) s.light = START.light;
@@ -246,8 +249,8 @@ async function start(hot) {
 }
 /** The solver runs in a worker, or on the page itself where workers are blocked. */
 async function solver() {
-  const here = async () => { const { host } = await import('./worker.js?v=96dc33064c'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
-  try { const w = new Worker(new URL('./worker.js?v=96dc33064c', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
+  const here = async () => { const { host } = await import('./worker.js?v=a8c2cf8b8d'), take = host(m => setTimeout(() => receive(m))); return m => { const c = m.t === 'back' ? m : structuredClone(m); setTimeout(() => take(c)); }; };
+  try { const w = new Worker(new URL('./worker.js?v=a8c2cf8b8d', import.meta.url), { type: 'module' }); const ok = await new Promise(f => { w.onmessage = e => { if (e.data.t === 'ready') f(true); }; w.onerror = () => f(false); setTimeout(() => f(false), 6000); }); if (!ok) { w.terminate(); return here(); } w.onmessage = e => receive(e.data); w.onerror = e => console.error(e.message); return (m, t) => w.postMessage(m, t); } catch { return here(); }
 }
 
 $('mode-one').onclick = () => app.open(app.S.alone); $('mode-all').onclick = () => app.open('outfit');
